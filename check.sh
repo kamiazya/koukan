@@ -1,0 +1,396 @@
+#!/usr/bin/env bash
+# Runs the checks of this repository. Usage: bash check.sh [--no-gpu] [STEP...]
+#
+# Without STEP, runs every step in this order (all but the GPU steps with --no-gpu):
+#
+#   lean     Builds the proofs (lean/) and prints their axioms; fails on sorryAx, and on
+#            Lean.ofReduceBool in a theorem that does not use bv_decide or native_decide (the
+#            list below; each must be printed by lean/Axioms.lean).
+#   energy   The package lean/energy (the stability of the exact water step, mathlib): fetches
+#            the mathlib build cache, builds it and prints its axioms; fails on any axiom but
+#            propext, Classical.choice and Quot.sound.
+#   gen      Regenerates the outputs into out/gen and fails if they differ from
+#            crates/generated, including cost.json (the static cost of the functions on words);
+#            negative control: a copy of cost.json with one count changed must differ.
+#   naga     Validates the WESL modules with naga, and the hand copy of the original sumi line
+#            (crates/generated/tests/sumi_original.wgsl).
+#   cpu      cargo test --release with -D warnings: the generated code against the original
+#            (crates/original) and the vectors of the Lean model; the sky and water tests also in
+#            the debug profile (the original's sky coefficients depend on the optimization level).
+#   cpu-neg  CPU negative controls: copies of the crate, each with one change to a generated
+#            file, must fail the CPU test.
+#   gpu      The GPU test on Mesa lavapipe, then GPU negative controls: copies of the WESL
+#            modules, each with one change, must make it fail, with mismatches only in the
+#            expected kernels.
+#   speed    Speed of the generated code against the original: on the CPU (cargo bench) and,
+#            unless --no-gpu, the sumi ink on lavapipe. Writes the Markdown table to
+#            out/speed.md. A measurement, not a check: it fails only if it cannot run.
+#
+# Needs: elan (the Lean of lean/lean-toolchain), Rust 1.97.1, naga-cli 30.0.2, the crates of
+# crates/generated/Cargo.lock in the cargo cache (cargo fetch --locked; cargo runs with
+# --offline), for energy the network (the mathlib cache), and for the GPU steps the Vulkan
+# loader and lavapipe (LVP_ICD overrides the ICD path).
+set -euo pipefail
+cd "$(dirname "$0")"
+export PATH="$HOME/.elan/bin:$PATH"
+export RUSTUP_TOOLCHAIN=1.97.1
+gpu=1
+steps=()
+for a in "$@"; do
+  case "$a" in
+    --no-gpu) gpu=0 ;;
+    lean|energy|gen|naga|cpu|cpu-neg|gpu|speed) steps+=("$a") ;;
+    *) echo "unknown argument: $a" >&2; exit 2 ;;
+  esac
+done
+if [ "${#steps[@]}" = 0 ]; then
+  steps=(lean energy gen naga cpu cpu-neg)
+  [ "$gpu" = 1 ] && steps+=(gpu)
+  steps+=(speed)
+fi
+mkdir -p out
+# Keep the cargo target directories (out/target*) between runs; remove everything else.
+find out -mindepth 1 -maxdepth 1 ! -name 'target*' -exec rm -rf {} +
+
+lavapipe() {
+  icd="${LVP_ICD:-/usr/share/vulkan/icd.d/lvp_icd.json}"
+  [ -f "$icd" ] || { echo "lavapipe ICD not found: $icd" >&2; exit 2; }
+  export VK_DRIVER_FILES="$icd" VK_ICD_FILENAMES="$icd"
+}
+
+step_lean() {
+  echo "== proofs and axioms"
+  (cd lean && lake build)
+  (cd lean && lake env lean Axioms.lean) > out/axioms.txt 2>&1
+  cat out/axioms.txt
+  if grep -q sorryAx out/axioms.txt; then echo "sorryAx found" >&2; exit 1; fi
+  # Theorems that must not depend on Lean.ofReduceBool (no bv_decide on their path).
+  for t in Evidentc.Ir.Program.toRust_eval Evidentc.Ir.Program.toWgsl_eval \
+    Evidentc.Ir.Program.toWgsl_noConstArith \
+    KoukanEvident.mix32Program_eval \
+    Evidentc.Ir.U64.Pair.eval_add Evidentc.Ir.U64.Pair.eval_mul Evidentc.Ir.U64.Pair.eval_shr \
+    Evidentc.Ir.U64.Pair.eval_shl KoukanEvident.xorShr_eq_zero KoukanEvident.eq_zero_of_lo_hi \
+    KoukanEvident.seedState_eq_raw KoukanEvident.mixBody_exec KoukanEvident.mixLo_tail \
+    KoukanEvident.mixHi_tail KoukanEvident.unitOf_tail KoukanEvident.seedS0Program_eval \
+    KoukanEvident.seedS1Program_eval KoukanEvident.seedS2Program_eval KoukanEvident.seedS3Program_eval \
+    KoukanEvident.mixLoProgram_eval KoukanEvident.mixHiProgram_eval KoukanEvident.unitOfProgram_eval \
+    KoukanEvident.xorshift64LoProgram_eval KoukanEvident.xorshift64HiProgram_eval \
+    KoukanEvident.seedS0Rust_eval KoukanEvident.seedS3Wgsl_eval KoukanEvident.mixHiWgsl_eval \
+    KoukanEvident.unitOfRust_eval KoukanEvident.xorshift64HiWgsl_eval \
+    KoukanEvident.nextS0Program_eval KoukanEvident.nextS1Program_eval KoukanEvident.nextS2Program_eval \
+    KoukanEvident.nextS3Program_eval KoukanEvident.outputProgram_eval \
+    KoukanEvident.xorshift32Program_eval KoukanEvident.nextS0Rust_eval KoukanEvident.nextS0Wgsl_eval \
+    KoukanEvident.nextS3Rust_eval KoukanEvident.nextS3Wgsl_eval KoukanEvident.outputRust_eval \
+    KoukanEvident.outputWgsl_eval KoukanEvident.mix32Rust_eval KoukanEvident.mix32Wgsl_eval \
+    KoukanEvident.Sky.skyPrograms_checked KoukanEvident.Sky.bandProgram_eval \
+    KoukanEvident.Sky.nmProgram_eval KoukanEvident.Sky.bandRust_evalF32 KoukanEvident.Sky.bandWgsl_evalF32 \
+    KoukanEvident.Sky.nmRust_evalF32 KoukanEvident.Sky.nmWgsl_evalF32 KoukanEvident.Sky.skyWgsl_noConstArith \
+    KoukanEvident.F32.f32Programs_checked KoukanEvident.F32.unitProgram_evalWith \
+    KoukanEvident.F32.signedProgram_evalWith KoukanEvident.F32.unitOfF32Program_evalWith \
+    KoukanEvident.F32.unitRust_evalF32 KoukanEvident.F32.unitWgsl_evalF32 \
+    KoukanEvident.F32.signedRust_evalF32 KoukanEvident.F32.signedWgsl_evalF32 \
+    KoukanEvident.F32.unitOfF32Rust_evalF32 KoukanEvident.F32.unitOfF32Wgsl_evalF32 \
+    KoukanEvident.F32.f32Wgsl_noConstArith KoukanEvident.F32.roundMag_int \
+    KoukanEvident.F32.exactRat_mul KoukanEvident.F32.unit_exact KoukanEvident.F32.unit_value \
+    KoukanEvident.F32.signed_exact KoukanEvident.F32.signed_value KoukanEvident.F32.signed_half \
+    KoukanEvident.F32.unitOf_exact KoukanEvident.F32.unitOf_value \
+    KoukanEvident.F32.unitOfNumerator_lt KoukanEvident.F32.unitF32_rounding \
+    KoukanEvident.F32.signedF32_rounding KoukanEvident.F32.unitOfF32_rounding \
+    KoukanEvident.F32.f32Asts_rounding \
+    KoukanEvident.Water.program_runWith KoukanEvident.Water.side_checked \
+    KoukanEvident.Water.stepRust_next KoukanEvident.Water.stepWgsl_next \
+    Evidentc.Ir.ArrayProgram.rewrite_eval Evidentc.Ir.ArrayProgram.rewrite_checked \
+    Evidentc.Ir.ArrayProgram.toRust_eval Evidentc.Ir.ArrayProgram.toWgsl_eval \
+    Evidentc.Ir.ArrayProgram.toWgsl_noConstArith KoukanEvident.mixBodyN_exec KoukanEvident.mixOut_eval \
+    KoukanEvident.seedWordsSource_eval KoukanEvident.mixWordsSource_eval \
+    KoukanEvident.xorshift64WordsSource_eval KoukanEvident.arraySources_checked \
+    KoukanEvident.arrayPrograms_checked KoukanEvident.seedWordsProgram_eval \
+    KoukanEvident.mixWordsProgram_eval KoukanEvident.xorshift64WordsProgram_eval \
+    KoukanEvident.seedWordsRust_eval KoukanEvident.seedWordsWgsl_eval KoukanEvident.mixWordsRust_eval \
+    KoukanEvident.mixWordsWgsl_eval KoukanEvident.xorshift64WordsRust_eval \
+    KoukanEvident.xorshift64WordsWgsl_eval KoukanEvident.arrayWgsl_noConstArith \
+    Evidentc.Ir.Exp.program_evalWith KoukanEvident.Sumi.programs_checked KoukanEvident.Sumi.program_checked \
+    KoukanEvident.Sumi.program_evalWith KoukanEvident.Sumi.program_eval KoukanEvident.Sumi.rust_evalF32 \
+    KoukanEvident.Sumi.wgsl_evalF32 KoukanEvident.Sumi.wgsl_noConstArith; do
+    grep -q "'$t' depends on axioms" out/axioms.txt || { echo "$t is not printed by Axioms.lean" >&2; exit 1; }
+    if grep -E "'$t' depends on axioms: .*ofReduceBool" out/axioms.txt; then
+      echo "$t unexpectedly depends on Lean.ofReduceBool" >&2; exit 1
+    fi
+  done
+}
+
+step_energy() {
+  echo "== lean/energy (mathlib): stability of the exact water step"
+  (cd lean/energy && lake exe cache get > /dev/null && lake build && lake env lean Axioms.lean) > out/energy-axioms.txt 2>&1 \
+    || { cat out/energy-axioms.txt; echo "lean/energy failed" >&2; exit 1; }
+  grep 'depends on axioms' out/energy-axioms.txt
+  [ "$(grep -c 'depends on axioms' out/energy-axioms.txt)" = 6 ] || { echo "expected 6 energy theorems" >&2; exit 1; }
+  if grep 'depends on axioms' out/energy-axioms.txt | grep -v 'axioms: \[propext, Classical.choice, Quot.sound\]$'; then
+    echo "an energy theorem depends on another axiom" >&2; exit 1
+  fi
+}
+
+step_gen() {
+  echo "== generated files are up to date"
+  bash lean/gen.sh "$PWD/out/gen"
+  for f in src/lib.rs src/rng.wesl manifest.json tests/vectors.txt cost.json \
+    src/sky.rs src/sky.wesl sky-manifest.json tests/sky-vectors.txt \
+    src/water.rs src/water.wesl water-manifest.json tests/water-vectors.txt \
+    src/sumi.rs src/sumi.wesl sumi-manifest.json tests/sumi-vectors.txt; do
+    cmp "out/gen/$f" "crates/generated/$f" || { echo "crates/generated/$f differs from the generator output" >&2; exit 1; }
+  done
+
+  echo "== static cost (cost.json) drift check, negative control"
+  # cost.json is compared with the generator output above, so a change of the emitted code that
+  # changes the counts fails there. Negative control: the committed file with one count changed
+  # must differ from the generator output.
+  sed '0,/"u32.mul": 28/s//"u32.mul": 27/' crates/generated/cost.json > out/neg-cost.json
+  cmp -s out/neg-cost.json crates/generated/cost.json && { echo "cost negative control: the change was not applied" >&2; exit 1; }
+  if cmp -s out/neg-cost.json out/gen/cost.json; then
+    echo "cost negative control: a changed count was not detected" >&2; exit 1
+  fi
+  echo "cost negative control: detected"
+}
+
+step_naga() {
+  echo "== naga"
+  naga --version
+  naga --input-kind wgsl crates/generated/src/rng.wesl
+  naga --input-kind wgsl crates/generated/src/sky.wesl
+  naga --input-kind wgsl crates/generated/src/water.wesl
+  naga --input-kind wgsl crates/generated/src/sumi.wesl
+  # The original line of sumi.wgsl, copied by hand into a WGSL function (the GPU comparison uses it).
+  naga --input-kind wgsl crates/generated/tests/sumi_original.wgsl
+}
+
+step_cpu() {
+  echo "== CPU tests"
+  rustc --version
+  RUSTFLAGS="-D warnings" cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml \
+    --target-dir out/target -- --nocapture 2>&1 | tee out/cpu.txt | grep -E '^test |test result|compared|model vectors|^sky|^water|^sumi'
+  echo "== CPU sky test, debug profile"
+  RUSTFLAGS="-D warnings" cargo test --locked --offline --manifest-path crates/generated/Cargo.toml \
+    --target-dir out/target-debug --test sky -- --nocapture 2>&1 | tee out/cpu-debug.txt | grep -E '^sky|test result'
+  grep -q 'test result: ok. 3 passed' out/cpu-debug.txt
+  echo "== CPU water test, debug profile"
+  RUSTFLAGS="-D warnings" cargo test --locked --offline --manifest-path crates/generated/Cargo.toml \
+    --target-dir out/target-debug --test water -- --nocapture 2>&1 | tee out/water-debug.txt | grep -E '^water|test result'
+  grep -q 'test result: ok. 5 passed' out/water-debug.txt
+}
+
+step_cpu_neg() {
+  echo "== CPU negative controls"
+  # name | sed expression on src/lib.rs | text that must appear after the change
+  mutants=(
+    "state-shift|s/(s2 ^ s0) ^ (s1 << 9u32)/(s2 ^ s0) ^ (s1 << 10u32)/|(s1 << 10u32)"
+    "output-rotation|s/rotate_left(7u32)/rotate_left(6u32)/|rotate_left(6u32)"
+    "seed-constant|0,/seed_lo.wrapping_add(2135587861u32)/s//seed_lo.wrapping_add(2135587860u32)/|seed_lo.wrapping_add(2135587860u32)"
+    "seed-carry|0,/{ 1u32 } else { 0u32 }/s//{ 0u32 } else { 0u32 }/|{ 0u32 } else { 0u32 }"
+    "mulhi-digit|0,/(58809u32)/s//(58808u32)/|(58808u32)"
+    "f32-shift|s/(u >> 8u32) as f32/(u >> 7u32) as f32/g|(u >> 7u32) as f32"
+  )
+  for m in "${mutants[@]}"; do
+    IFS='|' read -r name expr mark <<< "$m"
+    d="out/neg-cpu/$name"
+    mkdir -p "$d"
+    cp -r crates/generated/Cargo.toml crates/generated/Cargo.lock crates/generated/src crates/generated/tests crates/generated/benches "$d/"
+    sed -i "s#path = \"../original/#path = \"$PWD/crates/original/#" "$d/Cargo.toml"
+    sed -i "$expr" "$d/src/lib.rs"
+    if ! grep -qF -- "$mark" "$d/src/lib.rs"; then
+      echo "negative control $name: the change was not applied" >&2; exit 1
+    fi
+    if cargo test --release --locked --offline --manifest-path "$d/Cargo.toml" --target-dir out/target-neg \
+      --test original > "out/neg-cpu-$name.txt" 2>&1; then
+      echo "negative control $name: the CPU test passed on the changed code" >&2; exit 1
+    fi
+    grep -qE '^test .* FAILED$' "out/neg-cpu-$name.txt" \
+      || { cat "out/neg-cpu-$name.txt"; echo "negative control $name: no failing test (did the copy build?)" >&2; exit 1; }
+    echo "negative control $name: detected ($(grep -cE '^test .* FAILED$' "out/neg-cpu-$name.txt") failing tests)"
+  done
+
+  echo "== CPU sky negative controls"
+  # name | sed expression on src/sky.rs | text that must appear after the change
+  smutants=(
+    "sky-k|/fn rayleigh_band/,/^}/s/(0.00124062)/(0.00124063)/|(0.00124063)"
+    "sky-nm-thousand|/fn rayleigh_nm/,/^}/s/((wavelength_nm) \/ (1000.))/((wavelength_nm) \/ (999.))/|(999.)"
+  )
+  for m in "${smutants[@]}"; do
+    IFS='|' read -r name expr mark <<< "$m"
+    d="out/neg-cpu/$name"
+    mkdir -p "$d"
+    cp -r crates/generated/Cargo.toml crates/generated/Cargo.lock crates/generated/src crates/generated/tests crates/generated/benches "$d/"
+    sed -i "s#path = \"../original/#path = \"$PWD/crates/original/#" "$d/Cargo.toml"
+    sed -i "$expr" "$d/src/sky.rs"
+    if ! grep -qF -- "$mark" "$d/src/sky.rs"; then
+      echo "negative control $name: the change was not applied" >&2; exit 1
+    fi
+    if cargo test --release --locked --offline --manifest-path "$d/Cargo.toml" --target-dir out/target-neg \
+      --test sky > "out/neg-cpu-$name.txt" 2>&1; then
+      echo "negative control $name: the CPU test passed on the changed code" >&2; exit 1
+    fi
+    grep -qE '^test .* FAILED$' "out/neg-cpu-$name.txt" \
+      || { cat "out/neg-cpu-$name.txt"; echo "negative control $name: no failing test (did the copy build?)" >&2; exit 1; }
+    echo "negative control $name: detected ($(grep -E '^test .* FAILED$' "out/neg-cpu-$name.txt" | sed -E 's/^test ([a-z_]+) .*/\1/' | tr '\n' ' '))"
+  done
+
+  echo "== CPU water negative controls"
+  # name | sed expression on src/water.rs | text that must appear after the change
+  wmutants=(
+    "water-half|s/\* (0.5)/* (0.51)/|* (0.51)"
+    "water-north|s/wrapping_add(4294967168u32)/wrapping_add(4294967169u32)/|wrapping_add(4294967169u32)"
+  )
+  for m in "${wmutants[@]}"; do
+    IFS='|' read -r name expr mark <<< "$m"
+    d="out/neg-cpu/$name"
+    mkdir -p "$d"
+    cp -r crates/generated/Cargo.toml crates/generated/Cargo.lock crates/generated/src crates/generated/tests crates/generated/benches "$d/"
+    sed -i "s#path = \"../original/#path = \"$PWD/crates/original/#" "$d/Cargo.toml"
+    sed -i "$expr" "$d/src/water.rs"
+    if ! grep -qF -- "$mark" "$d/src/water.rs"; then
+      echo "negative control $name: the change was not applied" >&2; exit 1
+    fi
+    if cargo test --release --locked --offline --manifest-path "$d/Cargo.toml" --target-dir out/target-neg \
+      --test water > "out/neg-cpu-$name.txt" 2>&1; then
+      echo "negative control $name: the CPU test passed on the changed code" >&2; exit 1
+    fi
+    grep -qE '^test .* FAILED$' "out/neg-cpu-$name.txt" \
+      || { cat "out/neg-cpu-$name.txt"; echo "negative control $name: no failing test (did the copy build?)" >&2; exit 1; }
+    echo "negative control $name: detected ($(grep -E '^test .* FAILED$' "out/neg-cpu-$name.txt" | sed -E 's/^test ([a-z_]+) .*/\1/' | tr '\n' ' '))"
+  done
+
+  echo "== CPU sumi negative controls"
+  # name | sed expression on src/sumi.rs | text that must appear after the change
+  umutants=(
+    "sumi-k|/fn sumi_ink_r/,/^}/s/(3.2470467)/(3.2470472)/|(3.2470472)"
+    "sumi-sign|/fn sumi_ink_b/,/^}/s/((0.) - (v))/((0.) + (v))/|((0.) + (v))"
+  )
+  for m in "${umutants[@]}"; do
+    IFS='|' read -r name expr mark <<< "$m"
+    d="out/neg-cpu/$name"
+    mkdir -p "$d"
+    cp -r crates/generated/Cargo.toml crates/generated/Cargo.lock crates/generated/src crates/generated/tests crates/generated/benches "$d/"
+    sed -i "s#path = \"../original/#path = \"$PWD/crates/original/#" "$d/Cargo.toml"
+    sed -i "$expr" "$d/src/sumi.rs"
+    if ! grep -qF -- "$mark" "$d/src/sumi.rs"; then
+      echo "negative control $name: the change was not applied" >&2; exit 1
+    fi
+    if cargo test --release --locked --offline --manifest-path "$d/Cargo.toml" --target-dir out/target-neg \
+      --test sumi > "out/neg-cpu-$name.txt" 2>&1; then
+      echo "negative control $name: the CPU test passed on the changed code" >&2; exit 1
+    fi
+    grep -qE '^test .* FAILED$' "out/neg-cpu-$name.txt" \
+      || { cat "out/neg-cpu-$name.txt"; echo "negative control $name: no failing test (did the copy build?)" >&2; exit 1; }
+    echo "negative control $name: detected ($(grep -E '^test .* FAILED$' "out/neg-cpu-$name.txt" | sed -E 's/^test ([a-z_]+) .*/\1/' | tr '\n' ' '))"
+  done
+}
+
+step_gpu() {
+  lavapipe
+  echo "== GPU test on lavapipe ($icd)"
+  if command -v dpkg-query > /dev/null; then
+    dpkg-query -W -f='package: ${Package} ${Version}\n' mesa-vulkan-drivers libvulkan1 || true
+  fi
+  cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml --target-dir out/target \
+    --features gpu-test --test gpu -- --nocapture 2>&1 | tee out/gpu.txt | grep -E '^adapter|^gpu |test result'
+  grep -q 'test result: ok. 4 passed' out/gpu.txt
+
+  echo "== GPU negative controls"
+  # name | sed expression on src/rng.wesl | expected mismatch flags for sequence, free, f32 (1 = some, 0 = none)
+  gmutants=(
+    "state-shift|s/(s2 ^ s0) ^ (s1 << 9u)/(s2 ^ s0) ^ (s1 << 10u)/|1 0 0"
+    "f32-shift|s/f32(u >> 8u)/f32(u >> 7u)/g|1 0 1"
+    "mix-constant|/fn splitmix64_mix(/,/^}/s/321982955u/321982954u/|0 1 0"
+  )
+  for m in "${gmutants[@]}"; do
+    IFS='|' read -r name expr want <<< "$m"
+    f="out/neg-gpu-$name.wesl"
+    sed "$expr" crates/generated/src/rng.wesl > "$f"
+    cmp -s "$f" crates/generated/src/rng.wesl && { echo "GPU negative control $name: the change was not applied" >&2; exit 1; }
+    if RNG_WESL="$PWD/$f" cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml \
+      --target-dir out/target --features gpu-test --test gpu wesl_on_gpu_equals_reference -- --nocapture \
+      > "out/neg-gpu-$name.txt" 2>&1; then
+      echo "GPU negative control $name: the GPU test passed on the changed WESL" >&2; exit 1
+    fi
+    got=""
+    for k in sequence free f32; do
+      n=$(sed -nE "s/^gpu $k: [0-9]+ words, ([0-9]+) mismatched.*/\1/p" "out/neg-gpu-$name.txt")
+      [ -n "$n" ] || { cat "out/neg-gpu-$name.txt"; echo "GPU negative control $name: no line for $k" >&2; exit 1; }
+      if [ "$n" -gt 0 ]; then got="$got 1"; else got="$got 0"; fi
+    done
+    if [ "${got# }" != "$want" ]; then
+      grep '^gpu ' "out/neg-gpu-$name.txt"
+      echo "GPU negative control $name: mismatch pattern ${got# }, expected $want" >&2; exit 1
+    fi
+    echo "GPU negative control $name: detected ($(grep '^gpu ' "out/neg-gpu-$name.txt" | sed -E 's/^gpu ([a-z0-9]+): ([0-9]+) words, ([0-9]+) mismatched.*/\1 \3\/\2/' | tr '\n' ' '))"
+  done
+  echo "== GPU sky negative control"
+  f="out/neg-gpu-sky-nm-thousand.wesl"
+  sed '/fn rayleigh_nm/,/^}/s/((wavelength_nm) \/ (1000.))/((wavelength_nm) \/ (999.))/' crates/generated/src/sky.wesl > "$f"
+  cmp -s "$f" crates/generated/src/sky.wesl && { echo "GPU sky negative control: the change was not applied" >&2; exit 1; }
+  if SKY_WESL="$PWD/$f" cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml \
+    --target-dir out/target --features gpu-test --test gpu sky_on_gpu -- --nocapture > out/neg-gpu-sky.txt 2>&1; then
+    echo "GPU sky negative control: the GPU test passed on the changed WESL" >&2; exit 1
+  fi
+  nm=$(sed -nE 's/^gpu sky-nm: .* max ([0-9]+) ULP.*/\1/p' out/neg-gpu-sky.txt)
+  band=$(sed -nE 's/^gpu sky-band: .* max ([0-9]+) ULP.*/\1/p' out/neg-gpu-sky.txt)
+  if [ -z "$nm" ] || [ "$nm" -le 42 ] || [ "$band" != 0 ]; then
+    cat out/neg-gpu-sky.txt; echo "GPU sky negative control: expected sky-nm beyond 42 ULP and sky-band 0" >&2; exit 1
+  fi
+  echo "GPU sky negative control: detected (sky-nm max $nm ULP, sky-band max $band ULP)"
+  echo "== GPU water negative control"
+  f="out/neg-gpu-water-half.wesl"
+  sed 's/\* (0.5)/* (0.51)/' crates/generated/src/water.wesl > "$f"
+  cmp -s "$f" crates/generated/src/water.wesl && { echo "GPU water negative control: the change was not applied" >&2; exit 1; }
+  if WATER_WESL="$PWD/$f" cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml \
+    --target-dir out/target --features gpu-test --test gpu water_on_gpu -- --nocapture > out/neg-gpu-water.txt 2>&1; then
+    echo "GPU water negative control: the GPU test passed on the changed WESL" >&2; exit 1
+  fi
+  grep '^gpu water' out/neg-gpu-water.txt
+  grep -qE '^gpu water: [0-9]+ words, [1-9][0-9]* mismatched' out/neg-gpu-water.txt \
+    || { cat out/neg-gpu-water.txt; echo "GPU water negative control: no mismatch reported" >&2; exit 1; }
+  echo "== GPU sumi negative control"
+  f="out/neg-gpu-sumi-k.wesl"
+  sed '/fn sumi_ink_g/,/^}/s/(3.1575754)/(3.1575760)/' crates/generated/src/sumi.wesl > "$f"
+  cmp -s "$f" crates/generated/src/sumi.wesl && { echo "GPU sumi negative control: the change was not applied" >&2; exit 1; }
+  if SUMI_WESL="$PWD/$f" cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml \
+    --target-dir out/target --features gpu-test --test gpu sumi_on_gpu -- --nocapture > out/neg-gpu-sumi.txt 2>&1; then
+    echo "GPU sumi negative control: the GPU test passed on the changed WESL" >&2; exit 1
+  fi
+  grep '^gpu sumi:' out/neg-gpu-sumi.txt
+  grep -qE '^gpu sumi: [0-9]+ words, [1-9][0-9]* mismatched' out/neg-gpu-sumi.txt \
+    || { cat out/neg-gpu-sumi.txt; echo "GPU sumi negative control: no mismatch reported" >&2; exit 1; }
+}
+
+step_speed() {
+  echo "== speed: generated / original"
+  RUSTFLAGS="-D warnings" cargo bench --locked --offline --manifest-path crates/generated/Cargo.toml \
+    --target-dir out/target --bench speed > out/speed-cpu.txt 2> out/speed-cpu.err \
+    || { cat out/speed-cpu.err; echo "the CPU speed comparison failed" >&2; exit 1; }
+  {
+    echo "### CPU ($(uname -m), rustc $(rustc --version | cut -d' ' -f2))"
+    echo
+    sed -n '/^CPU speed/,$p' out/speed-cpu.txt
+  } > out/speed.md
+  if [ "$gpu" = 1 ]; then
+    lavapipe
+    cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml --target-dir out/target \
+      --features gpu-test --test gpu sumi_speed_on_gpu -- --ignored --exact --nocapture > out/speed-gpu.txt 2>&1 \
+      || { cat out/speed-gpu.txt; echo "the GPU speed comparison failed" >&2; exit 1; }
+    {
+      echo
+      echo "### GPU (Mesa lavapipe)"
+      echo
+      echo "Median of 31 dispatches (ns per pixel, the three channels; shader compilation and upload not timed). The other generated WESL kernels have no GPU original to compare with."
+      echo
+      echo "| kernel | original | generated ns | original ns | generated / original |"
+      echo "|---|---|---:|---:|---:|"
+      sed -nE 's/^gpu speed: //p' out/speed-gpu.txt
+    } >> out/speed.md
+  fi
+  cat out/speed.md
+}
+
+for s in "${steps[@]}"; do
+  "step_${s//-/_}"
+done
+echo "all requested checks passed: ${steps[*]}"

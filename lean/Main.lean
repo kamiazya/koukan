@@ -1,0 +1,911 @@
+import KoukanEvident
+import Evidentc
+
+/-!
+Generator. Prints the Rust module, the WESL module, the claims manifest and test vectors.
+
+* The functions on words (state update, output word, `unit_of` numerator, mix32,
+  xorshift32) are printed from the Rust and WGSL ASTs of `KoukanEvident.Lower`, which come
+  from `Evidentc.Ir` programs through the proven lowerings of evidentc. The seeding, SplitMix64
+  and xorshift64, which return several words, are printed from the ASTs of
+  `KoukanEvident.Array`: `Evidentc.Ir.ArrayProgram`s after the proven rewrite of evidentc
+  (`Evidentc.Ir.ArrayProgram.rewrite`), through the proven lowerings. The per-word programs
+  that they replace (`seedS0Program`, ..., in `KoukanEvident.Kernel`) are no longer printed;
+  their cost is the baseline of `cost`.
+* The `f32` functions (`xoshiro128pp_unit_f32`, `xoshiro128pp_signed_f32`, `unit_of_f32`)
+  are printed from the Rust and WGSL ASTs of `KoukanEvident.F32`, which come from
+  `Evidentc.Ir.F32Program`s through the proven lowerings of evidentc.
+* The rest is fixed text below (`rustGlue`, `weslGlue`): the `Rng` type, the free
+  functions that split and join 64-bit values and the four state words, and the functions
+  that return one word of a function that returns several (`xoshiro128pp_seed_s0`,
+  `splitmix64_mix_lo`, `xorshift64_lo`, ...), kept so that the public functions stay the same.
+
+The sky module (`KoukanEvident.Sky`, the Rayleigh scattering coefficient) is printed from
+the Rust and WGSL ASTs of `Evidentc.Ir.F32Program`s, with its own manifest and vectors.
+
+The water module (`KoukanEvident.Water`, one step of the water surface grid) is printed from
+the Rust and WGSL ASTs of an `Evidentc.Ir.F32IndexedProgram`, with its own manifest and
+vectors.
+
+Usage: `lake exe generate (rust | wesl | manifest | vectors | cost | sky-rust | sky-wesl |
+sky-manifest | sky-vectors | water-rust | water-wesl | water-manifest | water-vectors |
+sumi-rust | sumi-wesl | sumi-manifest | sumi-vectors)`.
+-/
+
+open KoukanEvident Evidentc
+
+/-- The functions on words that return one word. -/
+def u32RustAsts : List Rust.U32FnDef :=
+  [nextS0Rust, nextS1Rust, nextS2Rust, nextS3Rust, xorshift32Rust, outputRust, unitOfRust,
+   mix32Rust]
+
+def u32WgslAsts : List Wgsl.U32FnDef :=
+  [nextS0Wgsl, nextS1Wgsl, nextS2Wgsl, nextS3Wgsl, xorshift32Wgsl, outputWgsl, unitOfWgsl,
+   mix32Wgsl]
+
+/-- The functions on words that return several words (`KoukanEvident.Array`): the seeding,
+`mix64` and `xorshift64`, each the rewritten `ArrayProgram`. -/
+def arrayRustAsts : List Rust.ArrayFnDef := [xorshift64WordsRust, seedWordsRust, mixWordsRust]
+
+def arrayWgslAsts : List Wgsl.ArrayFnDef := [xorshift64WordsWgsl, seedWordsWgsl, mixWordsWgsl]
+
+def irRustFns : List String :=
+  [nextS0Rust.print, nextS1Rust.print, nextS2Rust.print, nextS3Rust.print,
+   xorshift32Rust.print, xorshift64WordsRust.print,
+   outputRust.print, seedWordsRust.print, mixWordsRust.print, unitOfRust.print, mix32Rust.print]
+
+def irWgslFns : List String :=
+  [nextS0Wgsl.print, nextS1Wgsl.print, nextS2Wgsl.print, nextS3Wgsl.print,
+   xorshift32Wgsl.print, xorshift64WordsWgsl.print,
+   outputWgsl.print, seedWordsWgsl.print, mixWordsWgsl.print, unitOfWgsl.print, mix32Wgsl.print]
+
+/-- The `f32` functions, from the ASTs of `KoukanEvident.F32`. -/
+def f32RustFns : List String := [F32.unitRust.print, F32.signedRust.print, F32.unitOfF32Rust.print]
+
+def f32WgslFns : List String := [F32.unitWgsl.print, F32.signedWgsl.print, F32.unitOfF32Wgsl.print]
+
+def hex64 (v : BitVec 64) : String := s!"0x{String.mk (Nat.toDigits 16 v.toNat)}"
+
+def rustHeader : String :=
+  "//! xoshiro128++ with SplitMix64 seeding, and the free functions `mix64`, `unit_of`,\n" ++
+  "//! `mix32`, `xorshift32` and `xorshift64`. Generated from a Lean model by koukan-evident;\n" ++
+  "//! do not edit. The claims about this file, with their evidence, are in manifest.json.\n" ++
+  "//!\n" ++
+  "//! Functions on words come first, then the `f32` functions; all are printed from Rust ASTs\n" ++
+  "//! that evidentc's lowerings prove to return the model's values. The `Rng` type and the\n" ++
+  "//! free functions at the end, including the one-word forms of the functions that return\n" ++
+  "//! several words, are fixed text of the generator.\n"
+
+def rustGlue : String :=
+  s!"/// The SplitMix64 increment (the golden ratio times 2^64).
+pub const GOLDEN: u64 = {hex64 golden};
+/// The first multiplier of the SplitMix64 finalizer.
+pub const MIX: u64 = {hex64 mix1};
+
+/// A sequence of pseudo-random numbers (xoshiro128++), determined by its seed.
+#[derive(Clone, Debug)]
+pub struct Rng \{
+    s: [u32; 4],
+}
+
+impl Rng \{
+    /// The sequence of `seed`: two SplitMix64 outputs from `seed`, split into four words.
+    #[must_use]
+    pub fn new(seed: u64) -> Self \{
+        Self \{
+            s: xoshiro128pp_seed_words(seed as u32, (seed >> 32) as u32),
+        }
+    }
+
+    /// The current state.
+    #[must_use]
+    pub fn state(&self) -> [u32; 4] \{
+        self.s
+    }
+
+    /// The next 32 bits.
+    pub fn next_u32(&mut self) -> u32 \{
+        let [s0, s1, s2, s3] = self.s;
+        self.s = [
+            xoshiro128pp_next_s0(s0, s1, s3),
+            xoshiro128pp_next_s1(s0, s1, s2),
+            xoshiro128pp_next_s2(s0, s1, s2),
+            xoshiro128pp_next_s3(s1, s3),
+        ];
+        xoshiro128pp_output(s0, s3)
+    }
+
+    /// In [0, 1): the top 24 bits of `next_u32` times 2^-24 (exact).
+    pub fn next_f32(&mut self) -> f32 \{
+        xoshiro128pp_unit_f32(self.next_u32())
+    }
+
+    /// In [-1, 1): `next_f32() * 2 - 1` (exact).
+    pub fn signed(&mut self) -> f32 \{
+        xoshiro128pp_signed_f32(self.next_u32())
+    }
+}
+
+/// The SplitMix64 finalizer.
+#[must_use]
+pub fn mix64(v: u64) -> u64 \{
+    let [lo, hi] = splitmix64_mix(v as u32, (v >> 32) as u32);
+    u64::from(lo) | (u64::from(hi) << 32)
+}
+
+/// In [0, 1), determined by `key`: the top 16 bits of `mix64(key + GOLDEN)` times 2^-16.
+#[must_use]
+pub fn unit_of(key: u64) -> f32 \{
+    unit_of_f32(unit_of_numerator(key as u32, (key >> 32) as u32))
+}
+
+/// One xorshift32 step (13, 17, 5): stores the new state and returns it.
+pub fn xorshift32(state: &mut u32) -> u32 \{
+    *state = xorshift32_step(*state);
+    *state
+}
+
+/// One xorshift64 step (13, 7, 17): stores the new state and returns it.
+pub fn xorshift64(state: &mut u64) -> u64 \{
+    let [lo, hi] = xorshift64_step(*state as u32, (*state >> 32) as u32);
+    *state = u64::from(lo) | (u64::from(hi) << 32);
+    *state
+}
+
+/// State word 0 of the seed (seed_lo, seed_hi); the four words at once: `xoshiro128pp_seed_words`.
+#[must_use]
+pub fn xoshiro128pp_seed_s0(seed_lo: u32, seed_hi: u32) -> u32 \{
+    xoshiro128pp_seed_words(seed_lo, seed_hi)[0]
+}
+
+/// State word 1 of the seed.
+#[must_use]
+pub fn xoshiro128pp_seed_s1(seed_lo: u32, seed_hi: u32) -> u32 \{
+    xoshiro128pp_seed_words(seed_lo, seed_hi)[1]
+}
+
+/// State word 2 of the seed.
+#[must_use]
+pub fn xoshiro128pp_seed_s2(seed_lo: u32, seed_hi: u32) -> u32 \{
+    xoshiro128pp_seed_words(seed_lo, seed_hi)[2]
+}
+
+/// State word 3 of the seed.
+#[must_use]
+pub fn xoshiro128pp_seed_s3(seed_lo: u32, seed_hi: u32) -> u32 \{
+    xoshiro128pp_seed_words(seed_lo, seed_hi)[3]
+}
+
+/// The low word of `mix64` of (x_lo, x_hi); both words at once: `splitmix64_mix`.
+#[must_use]
+pub fn splitmix64_mix_lo(x_lo: u32, x_hi: u32) -> u32 \{
+    splitmix64_mix(x_lo, x_hi)[0]
+}
+
+/// The high word of `mix64` of (x_lo, x_hi).
+#[must_use]
+pub fn splitmix64_mix_hi(x_lo: u32, x_hi: u32) -> u32 \{
+    splitmix64_mix(x_lo, x_hi)[1]
+}
+
+/// The low word of one xorshift64 step; both words at once: `xorshift64_step`.
+#[must_use]
+pub fn xorshift64_lo(state_lo: u32, state_hi: u32) -> u32 \{
+    xorshift64_step(state_lo, state_hi)[0]
+}
+
+/// The high word of one xorshift64 step.
+#[must_use]
+pub fn xorshift64_hi(state_lo: u32, state_hi: u32) -> u32 \{
+    xorshift64_step(state_lo, state_hi)[1]
+}
+"
+
+def weslHeader : String :=
+  "// xoshiro128++ with SplitMix64 seeding, and the free functions on words. Generated from a\n" ++
+  "// Lean model by koukan-evident; do not edit. Claims and evidence: manifest.json.\n" ++
+  "// A 64-bit value is passed as two words (lo, hi). WGSL only; no WESL-only syntax.\n"
+
+def weslGlue : String :=
+  "// The state of the sequence of the seed (seed_lo, seed_hi).
+fn xoshiro128pp_seed(seed_lo: u32, seed_hi: u32) -> vec4<u32> {
+    let w = xoshiro128pp_seed_words(seed_lo, seed_hi);
+    return vec4<u32>(w[0], w[1], w[2], w[3]);
+}
+
+// The next 32 bits; advances the state.
+fn xoshiro128pp_next_u32(s: ptr<function, vec4<u32>>) -> u32 {
+    let s0 = (*s).x;
+    let s1 = (*s).y;
+    let s2 = (*s).z;
+    let s3 = (*s).w;
+    *s = vec4<u32>(
+        xoshiro128pp_next_s0(s0, s1, s3),
+        xoshiro128pp_next_s1(s0, s1, s2),
+        xoshiro128pp_next_s2(s0, s1, s2),
+        xoshiro128pp_next_s3(s1, s3));
+    return xoshiro128pp_output(s0, s3);
+}
+
+// In [0, 1); advances the state.
+fn xoshiro128pp_next_f32(s: ptr<function, vec4<u32>>) -> f32 {
+    return xoshiro128pp_unit_f32(xoshiro128pp_next_u32(s));
+}
+
+// In [-1, 1); advances the state.
+fn xoshiro128pp_signed(s: ptr<function, vec4<u32>>) -> f32 {
+    return xoshiro128pp_signed_f32(xoshiro128pp_next_u32(s));
+}
+
+// One word of the functions that return several (each call computes all of them).
+fn xoshiro128pp_seed_s0(seed_lo: u32, seed_hi: u32) -> u32 {
+    let w = xoshiro128pp_seed_words(seed_lo, seed_hi);
+    return w[0];
+}
+
+fn xoshiro128pp_seed_s1(seed_lo: u32, seed_hi: u32) -> u32 {
+    let w = xoshiro128pp_seed_words(seed_lo, seed_hi);
+    return w[1];
+}
+
+fn xoshiro128pp_seed_s2(seed_lo: u32, seed_hi: u32) -> u32 {
+    let w = xoshiro128pp_seed_words(seed_lo, seed_hi);
+    return w[2];
+}
+
+fn xoshiro128pp_seed_s3(seed_lo: u32, seed_hi: u32) -> u32 {
+    let w = xoshiro128pp_seed_words(seed_lo, seed_hi);
+    return w[3];
+}
+
+fn splitmix64_mix_lo(x_lo: u32, x_hi: u32) -> u32 {
+    let w = splitmix64_mix(x_lo, x_hi);
+    return w[0];
+}
+
+fn splitmix64_mix_hi(x_lo: u32, x_hi: u32) -> u32 {
+    let w = splitmix64_mix(x_lo, x_hi);
+    return w[1];
+}
+
+fn xorshift64_lo(state_lo: u32, state_hi: u32) -> u32 {
+    let w = xorshift64_step(state_lo, state_hi);
+    return w[0];
+}
+
+fn xorshift64_hi(state_lo: u32, state_hi: u32) -> u32 {
+    let w = xorshift64_step(state_lo, state_hi);
+    return w[1];
+}
+"
+
+def rustModule : String :=
+  rustHeader ++ "\n" ++ "pub mod sky;\npub mod sumi;\npub mod water;\n\n" ++
+  "\n\n".intercalate (irRustFns ++ f32RustFns) ++ "\n\n" ++ rustGlue
+
+def weslModule : String :=
+  weslHeader ++ "\n" ++
+  "\n\n".intercalate (irWgslFns ++ f32WgslFns) ++ "\n\n" ++ weslGlue
+
+/-! ## Test vectors from the model -/
+
+def vectorSeeds : List (BitVec 64) :=
+  let edges : List (BitVec 64) :=
+    [0, 1, 42, 0xFFFFFFFFFFFFFFFF, 0x8000000000000000, 0xFFFFFFFF, 0x100000000,
+     0 - golden, 0 - (golden + golden), 0xDEADBEEFCAFEF00D]
+  edges ++ (List.range 200).map fun i => mix64 (BitVec.ofNat 64 (i + 1000))
+
+def vectorLines : List String :=
+  vectorSeeds.flatMap fun seed =>
+    let s := seedState seed
+    let outs := outputs 16 s
+    [s!"rng {seed.toNat} {s.s0.toNat} {s.s1.toNat} {s.s2.toNat} {s.s3.toNat} " ++
+       " ".intercalate (outs.map (toString ·.toNat)),
+     s!"mix64 {seed.toNat} {(mix64 seed).toNat}",
+     s!"unit_of {seed.toNat} {unitOfNumerator seed}",
+     s!"mix32 {(lo seed).toNat} {(mix32 (lo seed)).toNat}",
+     s!"xorshift32 {(lo seed).toNat} {(xorshift32 (lo seed)).toNat}",
+     s!"xorshift64 {seed.toNat} {(xorshift64 seed).toNat}"]
+
+/-! ## Claims -/
+
+-- Evidence names below must exist; the build fails if a theorem is renamed or removed.
+example := @seedState_eq_raw
+example := @rawSeedState_ne_zero
+example := @mix64_eq_zero
+example := @Evidentc.Ir.U64.Pair.eval_add
+example := @Evidentc.Ir.U64.Pair.eval_mul
+example := @Evidentc.Ir.U64.Pair.eval_xor
+example := @Evidentc.Ir.U64.Pair.eval_shr
+example := @Evidentc.Ir.U64.Pair.eval_shl
+example := @Evidentc.Ir.U64.Pair.eval_hi
+example := @Evidentc.Ir.U64.Pair.eval_lo
+example := @Evidentc.Ir.U64.execStmts_pairDecl
+example := @hi_eq
+example := @hi_xor_shr
+example := @lo_xor_shl
+example := @mixBody_exec
+example := @mixLo_tail
+example := @mixHi_tail
+example := @unitOf_tail
+example := @xorShr_eq_zero
+example := @eq_zero_of_lo_hi
+example := @nextS0Program_eval
+example := @nextS3Program_eval
+example := @outputProgram_eval
+example := @seedS0Program_eval
+example := @seedS3Program_eval
+example := @mixLoProgram_eval
+example := @unitOfProgram_eval
+example := @mix32Program_eval
+example := @xorshift64HiProgram_eval
+example := @nextS0Rust_eval
+example := @nextS3Wgsl_eval
+example := @xorshift64HiWgsl_eval
+example := @Evidentc.Ir.Program.toRust_eval
+example := @Evidentc.Ir.Program.toWgsl_eval
+example := @arithPrograms_checked
+example := @outputRust_eval
+example := @seedS0Rust_eval
+example := @seedS3Wgsl_eval
+example := @mixHiWgsl_eval
+example := @unitOfRust_eval
+example := @mix32Wgsl_eval
+example := @Evidentc.Ir.Program.toWgsl_noConstArith
+example := @F32.f32Programs_checked
+example := @F32.unitProgram_evalWith
+example := @F32.signedProgram_evalWith
+example := @F32.unitOfF32Program_evalWith
+example := @F32.unitRust_evalF32
+example := @F32.unitWgsl_evalF32
+example := @F32.signedRust_evalF32
+example := @F32.signedWgsl_evalF32
+example := @F32.unitOfF32Rust_evalF32
+example := @F32.unitOfF32Wgsl_evalF32
+example := @F32.f32Wgsl_noConstArith
+example := @F32.unit_exact
+example := @F32.unit_value
+example := @F32.signed_exact
+example := @F32.signed_value
+example := @F32.signed_half
+example := @F32.unitOf_exact
+example := @F32.unitOf_value
+example := @F32.unitOfNumerator_lt
+example := @F32.unitF32_rounding
+example := @F32.signedF32_rounding
+example := @F32.unitOfF32_rounding
+example := @F32.f32Asts_rounding
+example := @Evidentc.Ir.F32Program.toRust_evalF32
+example := @Evidentc.Ir.F32Program.toWgsl_evalF32
+example := @Evidentc.Binary32.mulWith_eq_of_exact
+example := @mixBodyN_exec
+example := @mixOut_eval
+example := @seedWordsSource_eval
+example := @mixWordsSource_eval
+example := @xorshift64WordsSource_eval
+example := @arraySources_checked
+example := @arrayPrograms_checked
+example := @seedWordsProgram_eval
+example := @mixWordsProgram_eval
+example := @xorshift64WordsProgram_eval
+example := @seedWordsRust_eval
+example := @seedWordsWgsl_eval
+example := @mixWordsRust_eval
+example := @mixWordsWgsl_eval
+example := @xorshift64WordsRust_eval
+example := @xorshift64WordsWgsl_eval
+example := @arrayWgsl_noConstArith
+example := @Evidentc.Ir.ArrayProgram.rewrite_eval
+example := @Evidentc.Ir.ArrayProgram.rewrite_checked
+example := @Evidentc.Ir.ArrayProgram.toRust_eval
+example := @Evidentc.Ir.ArrayProgram.toWgsl_eval
+example := @Evidentc.Ir.ArrayProgram.toWgsl_noConstArith
+
+def claims : List Claim := [
+  ⟨"seed_fallback_unreachable", .proven,
+    "KoukanEvident.seedState_eq_raw (through rawSeedState_ne_zero, mix64_eq_zero, xorShr_eq_zero and eq_zero_of_lo_hi; omega on natural numbers, no bv_decide, no Lean.ofReduceBool)",
+    "no 64-bit seed gives the all-zero state, so the fallback [1, 0, 0, 0] of the model is never taken and the programs omit it"⟩,
+  ⟨"pair_arithmetic_exact", .proven,
+    "Evidentc.Ir.U64 (takakazu #126): Pair.eval_add, Pair.eval_mul, Pair.eval_xor, Pair.eval_shr, Pair.eval_shl, Pair.eval_hi, Pair.eval_lo, execStmts_pairDecl (no bv_decide, no Lean.ofReduceBool); here KoukanEvident.hi_eq, hi_xor_shr, lo_xor_shl, mixBody_exec, mixBodyN_exec, mixOut_eval, mixLo_tail, mixHi_tail, unitOf_tail",
+    "64-bit addition (carry by an unsigned comparison and select), multiplication by a 64-bit constant (16-bit partial products), xor and shifts by constants, written as pairs of 32-bit words with 32-bit operations by the pair expressions of Evidentc.Ir.U64, equal the 64-bit operations for every input; the seeding, mix64 and xorshift64 programs declare each 64-bit intermediate value up to the last one as two u32 variables (Evidentc.Ir.U64.Pair.decl) and write the last step in their results"⟩,
+  ⟨"ir_programs_match_model", .proven,
+    "KoukanEvident.nextS0Program_eval .. nextS3Program_eval, xorshift32Program_eval, outputProgram_eval, unitOfProgram_eval, mix32Program_eval; seedWordsSource_eval, mixWordsSource_eval, xorshift64WordsSource_eval (through pair_arithmetic_exact); nextPrograms_checked, xorshiftPrograms_checked, arithPrograms_checked (decide), arraySources_checked (decide +kernel). The per-word programs that the generated code no longer uses (seedS0Program_eval .. seedS3Program_eval, mixLoProgram_eval, mixHiProgram_eval, xorshift64LoProgram_eval, xorshift64HiProgram_eval) stay proven; they are the baseline of cost.json",
+    "the Evidentc.Ir programs return the four words of the xoshiro128++ state update, the output word, the numerator of unit_of, mix32 and one xorshift32 step (Evidentc.Ir.Program.eval), and the four seeded state words (for every 64-bit seed), the two words of mix64 and the two words of one xorshift64 step, each from one Evidentc.Ir.ArrayProgram (Evidentc.Ir.ArrayProgram.eval), for every input; every program passes its check (Program.checked, ArrayProgram.checked)"⟩,
+  ⟨"rewrite_preserves_value", .proven,
+    "Evidentc.Ir.ArrayProgram.rewrite_eval, rewrite_checked (takakazu #124, sharing across the trailing body declarations since takakazu #128; no Lean.ofReduceBool); instances KoukanEvident.seedWordsProgram_eval, mixWordsProgram_eval, xorshift64WordsProgram_eval, arrayPrograms_checked",
+    "the generated seeding, mix64 and xorshift64 functions come from the programs after the rewrite of evidentc (constant folding, then each subexpression that occurs more than once in the results and the declarations of the body computed once, by a declaration cse_N, also inside shared expressions; the member rewrites lists what it applied), which return the same words on every input and pass ArrayProgram.checked. Each 64-bit product by a constant then computes each of its four 16-bit partial products once (7 u32 multiplications: the four partial products, the two cross products into the upper word and the lower word)"⟩,
+  ⟨"ir_lowering_exact", .proven,
+    "Evidentc.Ir.Program.toRust_eval, Evidentc.Ir.Program.toWgsl_eval, Evidentc.Ir.ArrayProgram.toRust_eval, Evidentc.Ir.ArrayProgram.toWgsl_eval; instances KoukanEvident.nextS0Rust_eval .. xorshift32Wgsl_eval, outputRust_eval, outputWgsl_eval, unitOfRust_eval, unitOfWgsl_eval, mix32Rust_eval, mix32Wgsl_eval, seedWordsRust_eval, seedWordsWgsl_eval, mixWordsRust_eval, mixWordsWgsl_eval, xorshift64WordsRust_eval, xorshift64WordsWgsl_eval",
+    "the Rust and WGSL ASTs of the printed programs return the model's words for every input, under Evidentc.Rust.U32FnDef.eval, Evidentc.Wgsl.U32FnDef.eval, Evidentc.Rust.ArrayFnDef.eval and Evidentc.Wgsl.ArrayFnDef.eval"⟩,
+  ⟨"ir_target_semantics_faithful", .assumed, "Rust reference, WGSL specification (as recorded by evidentc); that no WGSL + or * is a const-expression is proven for these ASTs by Evidentc.Ir.Program.toWgsl_noConstArith and, for the functions that return several words, Evidentc.Ir.ArrayProgram.toWgsl_noConstArith (KoukanEvident.arrayWgsl_noConstArith)",
+    "Evidentc.Rust.U32FnDef.eval and Evidentc.Wgsl.U32FnDef.eval agree with rustc and with WGSL implementations on the emitted subset (u32 ^, << and >> by constants below 32, wrapping_add, wrapping_mul, rotate_left by 1 to 31, < and if-else in Rust; +, *, < and select in WGSL; let and let mut in Rust, let and var in WGSL; assignment; returning [u32; N] in Rust and array<u32, N> in WGSL)"⟩,
+  ⟨"ir_printers_faithful", .assumed, "none: the evidentc printers are not proven to print text that parses back to the same AST",
+    "the printed functions on words (xoshiro128pp_next_s*, xoshiro128pp_output, xoshiro128pp_seed_words, splitmix64_mix, unit_of_numerator, mix32, xorshift32_step, xorshift64_step) and f32 functions (xoshiro128pp_unit_f32, xoshiro128pp_signed_f32, unit_of_f32) are the ASTs the proofs are about"⟩,
+  ⟨"f32_ir_programs", .proven,
+    "KoukanEvident.F32.unitProgram_evalWith, signedProgram_evalWith, unitOfF32Program_evalWith (rfl, for every Evidentc.Binary32Ops); f32Programs_checked (decide)",
+    "the Evidentc.Ir.F32Program programs xoshiro128pp_unit_f32(u) = (u >> 8) as f32 * 2^-24, xoshiro128pp_signed_f32(u) = that * 2.0 - 1.0 and unit_of_f32(n) = n as f32 * 2^-16 return the f32 reading with one rounding per conversion, literal and operation, over every binary32 interface; 2^-24 and 2^-16 are written as exact decimal literals (the reference writes 1.0 / 16777216.0 and divides by 65536.0; the IR has no operation on two literals, and WGSL's / is not correctly rounded)"⟩,
+  ⟨"f32_lowering_exact", .proven,
+    "Evidentc.Ir.F32Program.toRust_evalF32, toWgsl_evalF32, toWgsl_noConstArith; instances KoukanEvident.F32.unitRust_evalF32, unitWgsl_evalF32, signedRust_evalF32, signedWgsl_evalF32, unitOfF32Rust_evalF32, unitOfF32Wgsl_evalF32, f32Wgsl_noConstArith",
+    "the Rust and WGSL ASTs of the three f32 programs return the f32 reading on every input for every binary32 interface, and no WGSL +, -, * or / of them is a const-expression"⟩,
+  ⟨"f32_exact", .proven,
+    "KoukanEvident.F32.unit_exact, unit_value, signed_exact, signed_value, signed_half, unitOf_exact, unitOf_value, unitOfNumerator_lt (symbolic proofs through roundMag_int, from Nat.log2 lemmas of Lean core; no rounding is evaluated, no Lean.ofReduceBool)",
+    "under the IR's semantics (Evidentc.Binary32.rne), for every u: ofU32Exact (u >> 8), ofDecimalExact of 2^-24, 2.0 and 1.0, mulExact of (u >> 8) as f32 * 2^-24 and of that * 2.0; the unit result is finite, nonnegative and exactly (u >> 8) * 2^-24, in [0, 1 - 2^-24]; the signed result is finite and exactly 2 (u >> 8) 2^-24 - 1, in [-1, 1 - 2^-23]; subExact of the final - 1.0 holds for every u with u >> 8 != 2^23, and fails at u >> 8 = 2^23, where 1.0 - 1.0 is a zero sum of operands with different signs (its sign depends on the rounding direction) and the result is +0. For every n < 2^24, ofU32Exact n, ofDecimalExact of 2^-16 and mulExact of n as f32 * 2^-16, with the result exactly n * 2^-16; the numerator of unit_of is below 2^16"⟩,
+  ⟨"f32_rounding_independent", .proven,
+    "KoukanEvident.F32.f32Asts_rounding (through unitF32_rounding, signedF32_rounding, unitOfF32_rounding and Evidentc.Binary32.ofU32With_eq_of_exact, ofDecimalWith_eq_of_exact, mulWith_eq_of_exact, subWith_eq_of_exact)",
+    "for every rounding function that keeps representable values (Evidentc.Binary32.KeepsRepresentable: every IEEE 754 rounding direction, and WGSL's rounded up or down), the Rust and WGSL ASTs of the three f32 functions return the round-to-nearest-even bits (unit_of_f32 for n < 2^24), also at u >> 8 = 2^23, because the model's zero sum does not consult the rounding function. Not covered: an IEEE 754 roundTowardNegative subtraction there (-0), an implementation that ignores or flips the sign of a zero, and operations less accurate than correct rounding (none is used: no division)"⟩,
+  ⟨"f32_targets_keep_representable", .assumed,
+    "Rust reference (f32 arithmetic, as-casts and literals are IEEE 754 binary32, round to nearest even); WGSL § 15.7.4 (* and - correctly rounded, that is rounded up or down; u32 to f32 conversion rounded up or down; literals through AbstractFloat)",
+    "rustc computes Evidentc.Binary32.rne and the WGSL implementations compute some rounding that keeps representable values, with +0 for 1.0 - 1.0; so f32_exact and f32_rounding_independent apply to the generated code. Checked bit for bit by f32_tail_exhaustive_cpu and gpu_matches_original (lavapipe only)"⟩,
+  ⟨"glue_fixed_text", .assumed, "none: fixed text of the generator (Rng, mix64, unit_of, xorshift32, xorshift64 in Rust; xoshiro128pp_seed, _next_u32, _next_f32, _signed in WESL; in both, the one-word forms xoshiro128pp_seed_s0 .. _s3, splitmix64_mix_lo, splitmix64_mix_hi, xorshift64_lo, xorshift64_hi of the functions that return several words)",
+    "the glue splits a u64 into (lo, hi) words, joins words into a u64, passes the four state words to the per-word functions in the order of the model, and takes word k of the array functions; checked only by the tests below (crate/tests/original.rs calls the Rust one-word forms, the GPU test the WGSL splitmix64_mix_lo/_hi and xorshift64_lo/_hi; the WGSL xoshiro128pp_seed_s0 .. _s3 are not called by any test)"⟩,
+  ⟨"rust_matches_original", .tested,
+    "crate/tests/original.rs (cargo test --release, rustc 1.97.1, x86_64-unknown-linux-gnu): the reference Rng and free functions (path dependency, feature rng) against the generated module",
+    "for the seeds 0, 1, 42, u64::MAX, 2^63, 2^32 - 1, 2^32, -GOLDEN and -2 GOLDEN (3000 calls each) and 100000 further seeds from SplitMix64 (1000 calls each), cycling next_u32, next_f32, signed: equal results (f32 compared by bits) and equal state() after seeding and after every call; mix64, unit_of (by bits), mix32, xorshift32 and xorshift64 equal on 2^20 + 9 inputs each, and so do the one-word forms splitmix64_mix_lo/_hi, xorshift64_lo/_hi and xoshiro128pp_seed_s0 .. _s3 (against the words of the reference mix64, xorshift64 and Rng::new(v).state()); GOLDEN and MIX equal"⟩,
+  ⟨"f32_tail_exhaustive_cpu", .tested, "crate/tests/original.rs, same toolchain",
+    "xoshiro128pp_unit_f32 and xoshiro128pp_signed_f32 equal the reference expressions bit for bit on all 2^24 values of u >> 8 (the low 8 bits of u set to a fixed pattern of the value); unit_of_f32 on all 2^16 values of n"⟩,
+  ⟨"model_matches_original", .tested, "crate/tests/original.rs against `lake exe generate vectors` (compiled Lean evaluation of the model)",
+    s!"the model gives the reference state and first 16 outputs for {vectorSeeds.length} seeds, and the reference mix64, unit_of numerator, mix32, xorshift32 and xorshift64 on {vectorSeeds.length} inputs each"⟩,
+  ⟨"outputs_parse", .tested, "check.sh: cargo build with RUSTFLAGS=-D warnings (rustc 1.97.1); naga-cli 30.0.2 on the WESL module",
+    "the emitted Rust compiles without warnings and the emitted WESL validates as a WGSL module with this naga"⟩,
+  ⟨"gpu_matches_original", .tested,
+    "crate/tests/gpu.rs (cargo test --release --features gpu-test, wgpu 30.0.2, Vulkan backend) run by check.sh on Mesa lavapipe: mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, libvulkan1 1.3.275.0-1build1, adapter llvmpipe (LLVM 20.1.2, 256 bits)",
+    "on lavapipe only, every output word equals the reference: the WESL sequence (xoshiro128pp_seed, then 512 calls cycling next_u32, next_f32 and signed as bits, then the 4 state words) for the 9 edge seeds and 16384 SplitMix64 seeds (8458788 words); mix64, unit_of, mix32, xorshift32 and xorshift64 on 2^20 inputs (7340032 words); the f32 tails on all 2^24 values of u >> 8 (50331648 words)"⟩,
+  ⟨"negative_controls", .tested, "check.sh, on copies of the generated files",
+    "CPU: each of 6 single changes to src/lib.rs (state-update shift 9 to 10, output rotation 7 to 6, a seed constant, the seed carry set to 0, one 16-bit multiplier digit, the f32 shift 8 to 7) fails crate/tests/original.rs. GPU (lavapipe): each of 3 single changes to src/rng.wesl (state-update shift, f32 shift, a multiplier of splitmix64_mix) fails crate/tests/gpu.rs with mismatches exactly in the kernels that use the changed function. Says nothing about other changes"⟩,
+  ⟨"other_gpus", .unknown, "not tested",
+    "the WESL on any driver or GPU other than lavapipe, and with another wgpu or naga version"⟩
+]
+
+def manifest : String :=
+  Json.objectLines 0 [
+    ("model", Json.str "xoshiro128++ (output rotl(s0 + s3, 7) + s0), seeded by two SplitMix64 outputs split into four words; next_f32 = (u >> 8) * 2^-24; signed = next_f32 * 2 - 1; free functions mix64, unit_of, mix32, xorshift32, xorshift64"),
+    ("evidentc", Json.str "git cebfafab8a847fc747ea6c0793236c374a0444fc"),
+    ("claims", claimsJson 1 claims),
+    ("rewrites", Ir.Log.manifestMember 1
+      [("xoshiro128pp_seed_words", seedWordsSource.rewrite.2), ("splitmix64_mix", mixWordsSource.rewrite.2),
+       ("xorshift64_step", xorshift64WordsSource.rewrite.2)]),
+    ("cost", Json.str "cost.json: the static cost (Evidentc.Cost) of every emitted function on words, and of the per-word functions that the array functions replaced")]
+
+/-! ## The static cost -/
+
+/-- The sum of the operations of several functions (the per-word functions that one call of
+an array function replaces). -/
+def costTotal (cs : List Cost.FnCost) : String := Cost.countsJson (cs.flatMap (·.tally.ops))
+
+def rustFnCosts : List Cost.FnCost :=
+  u32RustAsts.map Cost.ofRustU32 ++ arrayRustAsts.map Cost.ofRustArray
+
+def wgslFnCosts : List Cost.FnCost :=
+  u32WgslAsts.map Cost.ofWgslU32 ++ arrayWgslAsts.map Cost.ofWgslArray
+
+/-- What one call computes before (the per-word functions that the generated code used up to
+the commit before this one, all called) and after (the array function), per target. -/
+def costComparison (depth : Nat) : String :=
+  let pair (before : List Cost.FnCost) (after : Cost.FnCost) : String :=
+    Json.inlineObject [("before", costTotal before), ("after", costTotal [after])]
+  Json.objectLines depth [
+    ("note", Json.str "per call of the seeding (Rng::new, xoshiro128pp_seed), mix64 and xorshift64 (both words): before, the sum of the per-word functions of KoukanEvident.Kernel (seedS0Program .. seedS3Program, mixLoProgram and mixHiProgram, xorshift64LoProgram and xorshift64HiProgram, lowered by the same lowerings, no longer printed); after, the function printed from the rewritten ArrayProgram"),
+    ("rust", Json.objectLines (depth + 1) [
+      ("xoshiro128pp_seed_words", pair [Cost.ofRustU32 seedS0Rust, Cost.ofRustU32 seedS1Rust,
+        Cost.ofRustU32 seedS2Rust, Cost.ofRustU32 seedS3Rust] (Cost.ofRustArray seedWordsRust)),
+      ("splitmix64_mix", pair [Cost.ofRustU32 mixLoRust, Cost.ofRustU32 mixHiRust]
+        (Cost.ofRustArray mixWordsRust)),
+      ("xorshift64_step", pair [Cost.ofRustU32 xorshift64LoRust, Cost.ofRustU32 xorshift64HiRust]
+        (Cost.ofRustArray xorshift64WordsRust))]),
+    ("wgsl", Json.objectLines (depth + 1) [
+      ("xoshiro128pp_seed_words", pair [Cost.ofWgslU32 seedS0Wgsl, Cost.ofWgslU32 seedS1Wgsl,
+        Cost.ofWgslU32 seedS2Wgsl, Cost.ofWgslU32 seedS3Wgsl] (Cost.ofWgslArray seedWordsWgsl)),
+      ("splitmix64_mix", pair [Cost.ofWgslU32 mixLoWgsl, Cost.ofWgslU32 mixHiWgsl]
+        (Cost.ofWgslArray mixWordsWgsl)),
+      ("xorshift64_step", pair [Cost.ofWgslU32 xorshift64LoWgsl, Cost.ofWgslU32 xorshift64HiWgsl]
+        (Cost.ofWgslArray xorshift64WordsWgsl))])]
+
+/-- `cost.json`: the cost of every emitted function on words, and the comparison. -/
+def costJson : String :=
+  Json.objectLines 0 [
+    ("emitted", Cost.manifestMember 1 rustFnCosts wgslFnCosts),
+    ("before_after", costComparison 1)]
+
+/-! ## The sky module -/
+
+section SkyGen
+open KoukanEvident.Sky
+
+def skyRustModule : String :=
+  "//! The Rayleigh scattering coefficient of air, `K / λ⁴` (1/km, λ in µm, K = 0.00124062),\n" ++
+  "//! per band of koukan-nature's clear-sky model (`rayleigh_band`, λ = (415 + 30 k) / 1000)\n" ++
+  "//! and per wavelength in nm (`rayleigh_nm`). Generated from a Lean model by koukan-evident\n" ++
+  "//! through the shared IR of evidentc; do not edit. Claims: sky-manifest.json.\n\n" ++
+  "#[must_use]\n" ++ bandRust.print ++ "\n\n#[must_use]\n" ++ nmRust.print ++ "\n"
+
+def skyWeslModule : String :=
+  "// The Rayleigh scattering coefficient of air, K / λ⁴ (1/km, λ in µm, K = 0.00124062), per\n" ++
+  "// band (rayleigh_band, λ = (415 + 30 k) / 1000) and per wavelength in nm (rayleigh_nm).\n" ++
+  "// Generated from a Lean model by koukan-evident through the shared IR of evidentc; do not\n" ++
+  "// edit. Claims: sky-manifest.json. WGSL only; no WESL-only syntax.\n\n" ++
+  bandWgsl.print ++ "\n\n" ++ nmWgsl.print ++ "\n"
+
+/-- `band k bits`: the model's binary32 bits (round to nearest even) of each band. -/
+def skyVectorLines : List String :=
+  (List.range 10).map fun k => s!"band {k} {(bandBits k).toNat}"
+
+example := @skyPrograms_checked
+example := @bandProgram_eval
+example := @nmProgram_eval
+example := @bandRust_evalF32
+example := @bandWgsl_evalF32
+example := @nmRust_evalF32
+example := @nmWgsl_evalF32
+example := @skyWgsl_noConstArith
+example := @band_error_bound
+example := @band_error_bound_tight
+example := @Evidentc.Ir.F32Program.toRust_evalF32
+example := @Evidentc.Ir.F32Program.toWgsl_evalF32
+
+def skyClaims : List Claim := [
+  ⟨"ir_programs_denote_f32_reading", .proven,
+    "KoukanEvident.Sky.bandProgram_eval, nmProgram_eval (and _evalWith for every Evidentc.Binary32Ops); skyPrograms_checked (decide)",
+    "the Evidentc.Ir.F32Program programs rayleigh_band(k: u32) and rayleigh_nm(wavelength_nm: f32) return the model's f32 reading K / ((λ / 1000)²)² (λ = 415 + 30 k for the band) with one rounding per literal and per operation, on every input; under the IR's semantics that is IEEE 754 binary32 with round to nearest, ties to even (Evidentc.Binary32.rne)"⟩,
+  ⟨"ir_lowering_exact", .proven,
+    "Evidentc.Ir.F32Program.toRust_evalF32, toWgsl_evalF32, toWgsl_noConstArith; instances KoukanEvident.Sky.bandRust_evalF32, bandWgsl_evalF32, nmRust_evalF32, nmWgsl_evalF32, skyWgsl_noConstArith",
+    "the Rust and WGSL ASTs return the f32 reading on every input for every binary32 interface (so in particular for every rounding, as long as each operation is a function of its operands), and no WGSL +, * or / is a const-expression"⟩,
+  ⟨"rust_f32_is_rne", .assumed, "Rust reference (f32 arithmetic and decimal literals are IEEE 754 binary32, round to nearest even)",
+    "the Rust AST's binary32 semantics with Evidentc.Binary32.rne is what rustc computes; so the proven statements about Binary32.rne apply to the generated Rust"⟩,
+  ⟨"wgsl_f32_is_rne", .unknown, "WGSL § 15.7.4: + and * may round up or down, / is accurate to 2.5 ULP, literals go through AbstractFloat",
+    "the WGSL code computes the binary32 round-to-nearest-even reading. Not guaranteed by the specification; see cpu_gpu_tolerance"⟩,
+  ⟨"ir_printers_faithful", .assumed, "none: the evidentc printers are not proven to print text that parses back to the same AST",
+    "the printed rayleigh_band and rayleigh_nm are the ASTs the proofs are about"⟩,
+  ⟨"band_error_bound", .proven,
+    "KoukanEvident.Sky.band_error_bound (native_decide: trusts the Lean compiler, Lean.ofReduceBool); band_error_bound_tight",
+    "for k = 0 .. 9 (every band of the original), the binary32 round-to-nearest-even result is finite, positive and within 4 · 2^-24 (2.4e-7) of the real number K / λ⁴ (λ = (415 + 30 k) / 1000 µm), relative; 3 · 2^-24 does not hold for k = 8. Stated by cross-multiplication in Nat (every quantity is rational); applies to the generated Rust under rust_f32_is_rne"⟩,
+  ⟨"nm_error_bound_cpu", .assumed,
+    "argument, not proven: the standard model of floating point arithmetic (each correctly rounded operation and literal is x (1 + δ), |δ| ≤ u = 2^-24, when no intermediate is subnormal or overflows; true for 1 ≤ λ ≤ 10^6 nm): one literal and one division in the numerator, four divisions and three multiplications in the denominator give |result / (K / λ⁴) - 1| ≤ (1 + u)² / (1 - u)⁷ - 1 < 9.0001 u (5.4e-7). Needs a theorem relating Evidentc.Binary32.rne to ℝ (takakazu #73)",
+    "for every f32 wavelength_nm in [1, 10^6], the generated rayleigh_nm in Rust is within 9.0001 · 2^-24 of K / λ⁴, relative"⟩,
+  ⟨"nm_error_measured_cpu", .tested,
+    "crate/tests/sky.rs (cargo test --release, rustc 1.97.1, x86_64-unknown-linux-gnu): every f32 in [360, 830] against K / λ⁴ in f64 (the f64 reference itself is within 1e-15 relative)",
+    "over all 10190849 f32 in [360, 830] nm, the generated rayleigh_nm is within 7.9533 · 2^-24 of K / λ⁴, relative (largest at 504.44666 nm), and within 6.9528 ULP of it (largest at 531.59454 nm); 25.79% of the results are the f32 nearest to K / λ⁴"⟩,
+  ⟨"rust_matches_original_debug", .tested,
+    "crate/tests/sky.rs in the debug profile (cargo test, rustc 1.97.1, x86_64-unknown-linux-gnu): koukan-nature (path dependency, feature sky) Atmosphere::new(..) Debug output, field rayleigh (the private coefficients, printed with Rust's shortest round-trip formatting and parsed back)",
+    "built without optimizations, the original's coefficient of every band k = 0 .. 9 (its whole input range) equals rayleigh_band(k) and rayleigh_nm(415 + 30 k) bit for bit: the original's powi(4) squares twice in f32, as the model does. The original has no per-wavelength function, so rayleigh_nm is not compared with it at other wavelengths"⟩,
+  ⟨"rust_matches_original_release", .tested,
+    "crate/tests/sky.rs in the release profile (cargo test --release, same toolchain), same reading of the original",
+    "built with optimizations, the original differs from the generated code by 1 ULP on 5 of the 10 bands (k = 0, 1, 2, 5, 9) and equals it on the others: LLVM folds powi(x, 4) of the constant x to one rounding of x⁴ computed in f64, which the IR cannot express (no pow, no f64). Both are within band_error_bound: the largest relative error against K / λ⁴ is 3.7414 · 2^-24 for both (band 8, where they agree); where they differ, the original is closer on bands 1, 2, 5 and 9 and the generated code on band 0 So the original's own bits depend on the optimization level, and the generated code's do not"⟩,
+  ⟨"model_matches_generated", .tested, "crate/tests/sky.rs against `lake exe generate sky-vectors` (compiled Lean evaluation of the f32 reading under Binary32.rne)",
+    "the model's bits of the 10 bands equal the generated Rust's, which tests rust_f32_is_rne on these inputs"⟩,
+  ⟨"cpu_gpu_tolerance", .assumed,
+    "argument, not proven: the WGSL accuracies (§ 15.7.4: + and * rounded up or down, |δ| ≤ 2^-23; / within 2.5 ULP, |δ| ≤ 2.5 · 2^-23; a literal through AbstractFloat to one of the two nearest f32) in the same standard-model bound give a GPU relative error below (1 + 2^-23)(1 + 2.5 · 2^-23) / ((1 - 2.5 · 2^-23)⁴ (1 - 2^-23)³) - 1 < 33.0001 · 2^-24; with nm_error_bound_cpu the two results differ by less than 42.0001 · 2^-24 of the real value, and since every positive f32 y has ulp(y) > y · 2^-24, by at most 42 ULP (bit distance). Also assumes no reassociation that changes the operation count, no fusion (none applies: the only + adds exact integers), and normal intermediates. Needs takakazu #73 and a model of the WGSL accuracies",
+    "for every f32 wavelength_nm in [1, 10^6] and every band k = 0 .. 9, the WGSL result on any conforming implementation is within 42 ULP (bit distance) of the generated Rust result"⟩,
+  ⟨"cpu_gpu_measured", .tested,
+    "crate/tests/gpu.rs (cargo test --release --features gpu-test, wgpu 30.0.2, Vulkan) on Mesa lavapipe: mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter llvmpipe (LLVM 20.1.2, 256 bits)",
+    "on lavapipe only, the WESL rayleigh_nm equals the generated Rust bit for bit on all 10190849 f32 in [360, 830] nm, and rayleigh_band on k = 0 .. 9 (max distance 0 ULP; the tolerance 42 ULP is not approached)"⟩,
+  ⟨"outputs_parse", .tested, "check.sh: cargo build with RUSTFLAGS=-D warnings (rustc 1.97.1); naga-cli 30.0.2 on src/sky.wesl",
+    "the emitted Rust compiles without warnings and the emitted WESL validates as a WGSL module with this naga"⟩,
+  ⟨"negative_controls", .tested, "check.sh, on copies of the generated files",
+    "CPU: changing K from 0.00124062 to 0.00124063 in rayleigh_band of src/sky.rs fails crate/tests/sky.rs (more than 1 ULP from the original, and the model vectors differ); changing one 1000. to 999. in rayleigh_nm fails the measured error bound. GPU (lavapipe): changing one 1000. to 999. in rayleigh_nm of src/sky.wesl fails crate/tests/gpu.rs (beyond 42 ULP). Says nothing about other changes"⟩,
+  ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩,
+  ⟨"exact_reading_is_formula", .unknown, "not stated: koukan-evident has no real-number library (no mathlib); takakazu's derive-rayleigh proves it for the same expression over ℝ",
+    "read with exact real arithmetic in place of binary32, the ASTs return K / λ⁴. Only the band values are compared with K / λ⁴ (band_error_bound)"⟩
+]
+
+def skyManifest : String :=
+  Json.objectLines 0 [
+    ("model", Json.str "Rayleigh scattering coefficient of air K / λ⁴ (1/km, λ in µm, K = 0.00124062), from koukan-nature sky::atmosphere (rayleigh_scatter): per band λ = (415 + 30 k) / 1000, k = 0 .. 9, and per wavelength in nm; evaluated as K / ((λ_nm / 1000)²)²"),
+    ("evidentc", Json.str "git cebfafab8a847fc747ea6c0793236c374a0444fc"),
+    ("claims", claimsJson 1 skyClaims)]
+
+end SkyGen
+
+/-! ## The water surface grid -/
+
+section WaterGen
+open KoukanEvident.Water
+
+def waterRustFn : Rust.FIndexedFnDef :=
+  match (program side).toRust? fnName with
+  | .ok f => f
+  | .error _ => ⟨fnName, [], 0, []⟩
+
+def waterWgslFn : Wgsl.FIndexedFnDef :=
+  match (program side).toWgsl? fnName with
+  | .ok f => f
+  | .error _ => ⟨fnName, [], 0, []⟩
+
+/-- Both lowerings succeed for the generated side (`side_checked`); `main` refuses to print
+otherwise. -/
+def waterLowered : Bool :=
+  match (program side).toRust? fnName, (program side).toWgsl? fnName with
+  | .ok _, .ok _ => true
+  | _, _ => false
+
+def waterRustModule : String :=
+  s!"//! One step of koukan-nature's water surface grid (`water::grid::GridWater::tick`: Hugo\n" ++
+  s!"//! Elias's 2-D water, C² = 1/2, the cross stencil, the damping factor on the whole new height)\n" ++
+  s!"//! on {side} x {side} f32 cells stored row by row. Generated from a Lean model by koukan-evident\n" ++
+  "//! through the shared IR of evidentc; do not edit. Claims: water-manifest.json.\n//!\n" ++
+  "//! For every interior cell k, with around = ((now[k-1] + now[k+1]) + now[k-n]) + now[k+n]:\n" ++
+  "//! before[k] = (around * 0.5 - before[k]) * keep[k], each f32 operation rounded once. The border\n" ++
+  "//! cells of `before` are not written. The caller swaps `now` and `before` to take the next step,\n" ++
+  "//! as the original does.\n" ++
+  "//! Lean theorem KoukanEvident.Water.stepRust_next: the Rust AST of this function leaves\n" ++
+  "//! KoukanEvident.Water.next in `before`, over every binary32 arithmetic; no index panics.\n\n" ++
+  waterRustFn.print ++ "\n"
+
+def waterWeslModule : String :=
+  s!"// One step of koukan-nature's water surface grid (GridWater::tick: Hugo Elias's 2-D water,\n" ++
+  s!"// C² = 1/2, the cross stencil, the damping factor on the whole new height) on {side} x {side} f32\n" ++
+  "// cells stored row by row. Generated from a Lean model by koukan-evident through the shared IR\n" ++
+  "// of evidentc; do not edit. Claims: water-manifest.json. WGSL only; no WESL-only syntax.\n//\n" ++
+  "// water_tick replaces the previous heights behind `before` by the next ones, from `now` and the\n" ++
+  "// per-cell factors `keep`; the border cells are not written. The three pointers must point to\n" ++
+  "// different variables. Lean theorem KoukanEvident.Water.stepWgsl_next.\n\n" ++
+  waterWgslFn.print ++ "\n"
+
+/-- xorshift32, the generator of the vector inputs (also in crate/tests/water.rs). -/
+def xs32 (x : BitVec 32) : BitVec 32 :=
+  let x := x ^^^ (x <<< 13)
+  let x := x ^^^ (x >>> 17)
+  x ^^^ (x <<< 5)
+
+/-- `count` successive states of xorshift32 after `seed`. -/
+def xsWords (count : Nat) (seed : BitVec 32) : List (BitVec 32) := Id.run do
+  let mut x := seed
+  let mut out : Array (BitVec 32) := Array.mkEmpty count
+  for _ in [0:count] do
+    x := xs32 x
+    out := out.push x
+  return out.toList
+
+open Binary32 in
+/-- `(w >> 8) · 2^-23 - 1`, in `[-1, 1)`: exact in binary32. -/
+def unitOf (w : BitVec 32) : BitVec 32 :=
+  rne.sub (rne.mul (rne.ofU32 (w >>> 8)) (rne.ofDecimal 11920928955078125 23)) (rne.ofDecimal 1 0)
+
+open Binary32 in
+/-- `unitOf w` times `2^e` with `e = w % 61 - 30` read from a second word `v`. -/
+def scaledOf (w v : BitVec 32) : BitVec 32 :=
+  rne.mul (unitOf w) (BitVec.ofNat 32 ((127 + v.toNat % 61 - 30) * 2 ^ 23))
+
+open Binary32 in
+/-- A per-cell factor: `0`, `0.97` (koukan-nature's `DAMP`), `0.97 · 0.6` (under a leaf,
+`DAMP * UNDER_PAD` in f32) or `(w >> 8) · 2^-24` in `[0, 1)`, chosen by `w % 4`. -/
+def factorOf (w : BitVec 32) : BitVec 32 :=
+  match w.toNat % 4 with
+  | 0 => 0
+  | 1 => rne.ofDecimal 97 2
+  | 2 => rne.mul (rne.ofDecimal 97 2) (rne.ofDecimal 6 1)
+  | _ => rne.mul (rne.ofU32 (w >>> 8)) (rne.ofDecimal 59604644775390625 24)
+
+/-- The FNV-1a 64 hash of the little-endian bytes of the words. -/
+def fnv1a (ws : List (BitVec 32)) : UInt64 := Id.run do
+  let mut h : UInt64 := 0xcbf29ce484222325
+  for w in ws do
+    for b in [0:4] do
+      h := (h ^^^ ((w.toNat >>> (8 * b)) % 256).toUInt64) * 0x100000001b3
+  return h
+
+def hex16 (h : UInt64) : String :=
+  let s := String.mk (Nat.toDigits 16 h.toNat)
+  String.mk (List.replicate (16 - s.length) '0') ++ s
+
+/-- The vector inputs `(name, now, before, keep)`; crate/tests/water.rs builds the same. -/
+def waterInputs : List (String × List (BitVec 32) × List (BitVec 32) × List (BitVec 32)) :=
+  let N := side * side
+  let damp := Binary32.rne.ofDecimal 97 2
+  let zero := List.replicate N (0 : BitVec 32)
+  let spike := (List.range N).map fun k => if k = (side / 2) * side + side / 2 then 0x3F800000 else 0
+  [("zero", zero, zero, List.replicate N damp),
+   ("spike", spike, zero, List.replicate N damp),
+   ("unit", (xsWords N 1).map unitOf, (xsWords N 2).map unitOf, (xsWords N 3).map factorOf),
+   ("scaled", ((xsWords N 4).zip (xsWords N 5)).map fun (w, v) => scaledOf w v,
+     ((xsWords N 6).zip (xsWords N 7)).map fun (w, v) => scaledOf w v, (xsWords N 8).map factorOf)]
+
+example := @KoukanEvident.Water.program_runWith
+example := @KoukanEvident.Water.side_checked
+example := @KoukanEvident.Water.stepRust_next
+example := @KoukanEvident.Water.stepWgsl_next
+example := @Evidentc.Ir.F32IndexedProgram.toWgsl?_noConstArith
+example := @Evidentc.Ir.F32IndexedProgram.runWith_eq_run
+
+def waterClaims : List Claim := [
+  ⟨"indices_in_range", .proven,
+    "Evidentc.Ir.F32IndexedProgram.runWith_eq_run, Evidentc.Ir.Expr.bound_sound, Evidentc.Ir.F32IndexedProgram.toRust?_runWith, toWgsl?_runWith; KoukanEvident.Water.side_checked (decide)",
+    "every index of water_tick is below 16384: the checked lowering computes the interval [129, 16255) of the cell k = (j + 1) * 128 + (i + 1) from the loop counts, so k - 1 and k - 128 (written as wrapping sums) and k + 1 and k + 128 are in range; the Rust function never panics on an index and the WGSL function makes no out-of-bounds access"⟩,
+  ⟨"program_matches_original_step", .proven, "KoukanEvident.Water.program_runWith",
+    "for every side 3 ≤ n ≤ 2048 (koukan-nature's MAX_REFERENCE_N), every binary32 interface and all arrays now, before, keep of n² values, the IR program leaves now and keep unchanged and KoukanEvident.Water.next in before: at every interior cell k, (((((now[k-1] + now[k+1]) + now[k-n]) + now[k+n]) * 0.5) - before[k]) * keep[k], the expression of GridWater::tick operation for operation and in its order, each operation over that interface; at every border cell the old value of before (the original does not write the border either). The swap of now and before is the caller's, as in the original"⟩,
+  ⟨"rust_ast_denotes_model", .proven, "KoukanEvident.Water.stepRust_next (Evidentc.Ir.F32IndexedProgram.toRust?_runWith)",
+    "the Rust AST of water_tick, over every binary32 interface, leaves now and keep unchanged and KoukanEvident.Water.next in before, on all arrays of 16384 values; no index panics"⟩,
+  ⟨"wgsl_ast_denotes_model", .proven, "KoukanEvident.Water.stepWgsl_next (Evidentc.Ir.F32IndexedProgram.toWgsl?_runWith, toWgsl?_noConstArith)",
+    "the WGSL AST of water_tick does the same over every binary32 interface and for every outcome of an out-of-bounds access, and none of its +, -, * is a const-expression"⟩,
+  ⟨"rust_semantics_faithful", .assumed, "Rust reference (indexing, assignment, as-casts, for loops over ranges, u32 wrapping_add and wrapping_mul, f32 arithmetic and literals)",
+    "Evidentc.Rust.FIndexedFnDef.run agrees with rustc on the emitted subset; f32 +, -, * are IEEE 754 binary32 with round to nearest even and are not fused. Rust does not fix the bits of a NaN result (see nan_bits)"⟩,
+  ⟨"wgsl_semantics_faithful", .assumed, "WGSL specification (§ 8.8, § 6.5.7, § 9.4.4, § 15.7.4)",
+    "Evidentc.Wgsl.FIndexedFnDef.run agrees with WGSL on the emitted subset over some binary32 interface; WGSL's +, -, * are rounded up or down, subnormals may be flushed, NaN and infinities are not guaranteed, so WGSL does not fix the bits a GPU computes"⟩,
+  ⟨"printers_faithful", .assumed, "none: the evidentc printers are not proven to print text that parses back to the same AST",
+    "the printed water_tick (src/water.rs, src/water.wesl) is the AST the proofs are about; check.sh only compiles and validates it"⟩,
+  ⟨"model_matches_generated", .tested, "crate/tests/water.rs generated_matches_model_vectors, against `lake exe generate water-vectors` (the IR program evaluated by compiled Lean in binary32 with round to nearest even)",
+    "the generated Rust leaves the model's bits in before (FNV-1a 64 of all 16384 cells) on the 4 inputs zero, spike, unit (values in [-1, 1)) and scaled (2^-30 to 2^30), with the original's factors 0, 0.97, 0.97 · 0.6 and values in [0, 1)"⟩,
+  ⟨"generated_follows_original", .tested,
+    "crate/tests/water.rs generated_follows_original_grid (cargo test --release and debug, rustc 1.97.1, x86_64-unknown-linux-gnu): koukan-nature GridWater (original koukan sources 7f08981e, path dependency, feature water, unmodified) stepped by advance(Seconds(step)), one tick each",
+    "the heights of the original equal the generated step's bit for bit at every cell after every step: GridWater::new(0.99) with two leaves and a stone, and GridWater::physical(1.0, Ripples::new(0.225), 128) (step 0.013381189 s), 1200 steps each with drops every 37 and 41 steps (near the middle, under a leaf, on the border row): 2 × 19660800 heights, 0 mismatched"⟩,
+  ⟨"generated_matches_original_copy", .tested,
+    "crate/tests/water.rs generated_equals_copy_of_original: a copy of the device branch of the private GridWater::tick, same toolchain, release and debug",
+    "on 1000 triples of fields (values in [-1, 1); 2^-30 to 2^30; every f32 bit pattern; special values mixed in) and 4 runs of 200 steps (58982400 cells): every result that is not NaN in both is bit for bit equal, and so is every result on finite inputs. Where both results are NaN, the bits differ in 4006366 cells in the release build (0 in debug); see nan_bits"⟩,
+  ⟨"nan_bits", .tested, "crate/tests/water.rs nan_bits_depend_on_operand_order",
+    "the IR model returns one NaN and Rust does not fix the bits of a NaN result; LLVM may swap the operands of a commutative + or *, and x86 returns the first NaN operand. In the release build, when before[k] and keep[k] are both NaN, the original returns keep's payload and the generated function before's; in the debug build both return before's. No difference on non-NaN results was observed"⟩,
+  ⟨"cpu_gpu_agreement", .tested,
+    "crate/tests/gpu.rs water_on_gpu_equals_cpu (wgpu 30.0.2, Vulkan) on Mesa lavapipe 25.2.8 (llvmpipe, LLVM 20.1.2)",
+    "on lavapipe only, the WESL water_tick equals the generated Rust bit for bit on 10 triples of finite fields (zero, spike, 4 of values in [-1, 1), 4 scaled by 2^-30 to 2^30), 163840 cells; the WESL copies three 16384-value arrays into function-scope variables per invocation, which takes minutes on lavapipe"⟩,
+  ⟨"stability_exact_uniform", .proven,
+    "WaterEnergy.energy_step, energy_lower, energy_nonneg, energy_decay, energy_decay_sqrt (package energy/, mathlib v4.19.0, over ℝ)",
+    "for the exact real-number step a = d (S b / 2 - c) on a finite set of updated cells, every other cell held at 0, with the same factor d at every updated cell: the energy E_d(a, b) = Σ a² - (d/2) Σ a (S b) + d Σ b² satisfies E_d(a, b) = d E_d(b, c) for every d, and for d = q², 0 ≤ q ≤ 1, (1 - q) Σ a² + q²(1 - q) Σ b² ≤ E_d(a, b); so for 0 ≤ d < 1, Σ u_(k+1)² ≤ d^k E_d(u_1, u_0) / (1 - √d): the field decays geometrically. The scheme is the leapfrog scheme at C² = 1/2 with the factor on the whole new height (Elias), not wave-grid's velocity damping; no condition on C² beyond C² = 1/2 is needed. Says nothing about the f32 step (f32_error), cells with different factors (stability_varying_keep) or nonzero cells that are not updated (border_values)"⟩,
+  ⟨"stability_original_parameters", .assumed,
+    "reading of grid.rs: courant2 = ELIAS = 0.5 (an exact f32 constant, kept by physical_with when courant = COURANT_MAX, because (1/√2)² is not 1/2 in f32); keep = DAMP = 0.97 (new) or KEEP_PER_SECOND^step (physical, step in [1e-4, 0.1]) inside the bowl",
+    "the original's device step has C² = 1/2 exactly: it is not inside the strict condition C² < 1/2 of takakazu's wave-grid, whose theorems are about another damping anyway. It satisfies the condition of stability_exact_uniform (0 ≤ d < 1) for a bowl without leaves and stones and with zero border cells, whatever the time step in seconds (the step changes d, not C²). With leaves or stones the factors differ between cells (stability_varying_keep); after a drop on the border row the border cells are not zero (border_values)"⟩,
+  ⟨"stability_varying_keep", .unknown,
+    "none: not proven. A numerical probe (numpy, 3000 random grids of 2 × 2 to 6 × 6 cells with factors in [0, d], d ∈ {0.5, 0.97, 0.999}) found the spectral radius of the step at most √(max d) (largest 0.99950 for d = 0.999), which suggests but does not prove stability",
+    "stability of the step when the factor differs between cells (the original's 0.97 · 0.6 under leaves, 0 under stones and outside the bowl)"⟩,
+  ⟨"border_values", .tested,
+    "crate/tests/water.rs original_border_keeps_alternating (the original GridWater, unmodified)",
+    "an observation about the original, which the port reproduces: the border cells are never written, so a drop on the border row (poke at the cell (64, 0), inside the bowl) leaves a border height that alternates between the lift and 0 at every step (measured after 1200 and 1201 steps: 1e-2 and 0) and keeps feeding waves into the interior: energy 1.58e-4 after 1200 steps, against 4.6e-20 for the same drop in the middle. The stability theorems assume zero cells outside the updated set and do not cover this"⟩,
+  ⟨"f32_error", .unknown, "none",
+    "no bound is proven on the difference between the f32 step and the exact real-number step"⟩,
+  ⟨"not_ported", .unknown, "none",
+    "GridWater::tick_fine (other Courant numbers, the viscous damping, the 9-point stencil, used by the current device tiers through koukan-nature's GPU shader water.wgsl) is not ported; nor poke, advance, slopes. water_tick is generated for 128 cells a side only (program_matches_original_step holds for every side up to 2048)"⟩,
+  ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩
+]
+
+def waterManifest : String :=
+  Json.objectLines 0 [
+    ("model", Json.str "one step of koukan-nature water::grid::GridWater::tick (device branch: Hugo Elias's 2-D water, C^2 = 1/2, cross stencil, damping factor on the whole new height) on 128 x 128 f32 cells; border cells not written; the caller swaps now and before"),
+    ("original", Json.str "original koukan sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-nature/src/water/grid.rs"),
+    ("evidentc", Json.str "git cebfafab8a847fc747ea6c0793236c374a0444fc"),
+    ("claims", claimsJson 1 waterClaims)]
+
+end WaterGen
+
+/-! ## The ink of the sumi medium -/
+
+section SumiGen
+open KoukanEvident.Sumi
+
+def sumiRustModule : String :=
+  "//! The ink of koukan-art's sumi (ink wash) medium: `paper * wash * exp(-v * K)` per channel of\n" ++
+  "//! linear RGB, `K = ln(SUMI_PAPER / SUMI_INK)` (Beer–Lambert; `sumi_ink_r`, `_g`, `_b`). `exp`\n" ++
+  "//! is evidentc's f32 program `Evidentc.Ir.Exp.program`. Generated from a Lean model by\n" ++
+  "//! koukan-evident through the shared IR of evidentc; do not edit. Claims: sumi-manifest.json.\n\n" ++
+  "\n\n".intercalate (channels.map fun c => "#[must_use]\n" ++ (rust c).print) ++ "\n"
+
+def sumiWeslModule : String :=
+  "// The ink of koukan-art's sumi (ink wash) medium: paper * wash * exp(-v * K) per channel of\n" ++
+  "// linear RGB, K = ln(SUMI_PAPER / SUMI_INK) (Beer–Lambert; sumi_ink_r, _g, _b). exp is\n" ++
+  "// evidentc's f32 program Evidentc.Ir.Exp.program. Generated from a Lean model by koukan-evident\n" ++
+  "// through the shared IR of evidentc; do not edit. Claims: sumi-manifest.json. WGSL only; no\n" ++
+  "// WESL-only syntax.\n\n" ++
+  "\n\n".intercalate (channels.map fun c => (wgsl c).print) ++ "\n"
+
+def hex32 (b : BitVec 32) : String :=
+  let s := String.mk (Nat.toDigits 16 b.toNat)
+  "".pushn '0' (8 - s.length) ++ s
+
+/-- `sumi c paper wash v result`: the model's bits (`Binary32.rne`) for each channel, on 513
+values of `v` spread over the bit patterns of `[0, 1]` (`i · 0x3F800000 / 512`), with the
+original's paper constant of the channel and `wash` = 1 and 0.3. -/
+def sumiVectorLines : List String :=
+  channels.flatMap fun c =>
+    let paper := Binary32.rne.ofDecimal c.paperM c.constE
+    let k := Binary32.rne.ofDecimal c.kM c.kE
+    [Binary32.rne.ofDecimal 1 0, Binary32.rne.ofDecimal 3 1].flatMap fun wash =>
+      (List.range 513).map fun i =>
+        let v : BitVec 32 := BitVec.ofNat 32 (i * 0x3F800000 / 512)
+        let r := match ink Binary32.rne k paper wash v with
+          | some b => hex32 b
+          | none => "none"
+        s!"sumi {c.suffix} {hex32 paper} {hex32 wash} {hex32 v} {r}"
+
+example := @k_bits
+example := @programs_checked
+example := @program_eval
+example := @rust_evalF32
+example := @wgsl_evalF32
+example := @wgsl_noConstArith
+example := @transmit_zero
+example := @transmit_one
+example := @transmit_not_monotone
+example := @Evidentc.Ir.Exp.program_evalWith
+
+def sumiClaims : List Claim := [
+  ⟨"ir_programs_denote_f32_reading", .proven,
+    "KoukanEvident.Sumi.program_evalWith (every Evidentc.Binary32Ops), program_eval; programs_checked (decide)",
+    "the Evidentc.Ir.F32Program programs sumi_ink_r, sumi_ink_g, sumi_ink_b (paper, wash, v: f32) return (paper * wash) * exp_ir((0 - v) * K_c), where exp_ir is evidentc's f32 program Evidentc.Ir.Exp.program (Evidentc.Ir.Exp.value) and every literal and operation is rounded once; none where exp_ir has none"⟩,
+  ⟨"ir_lowering_exact", .proven,
+    "Evidentc.Ir.F32Program.toRust_evalF32, toWgsl_evalF32, toWgsl_noConstArith; instances KoukanEvident.Sumi.rust_evalF32, wgsl_evalF32, wgsl_noConstArith",
+    "the Rust and WGSL ASTs return the f32 reading on every input for every binary32 interface, and no WGSL +, -, * or trunc is a const-expression"⟩,
+  ⟨"k_literal", .proven,
+    "KoukanEvident.Sumi.k_bits (native_decide: trusts the Lean compiler, Lean.ofReduceBool)",
+    "the decimal literals 3.2470467, 3.1575754 and 2.8779492 round (to nearest even) to the f32 bits 0x404fcf9d, 0x404a15b7 and 0x40383052"⟩,
+  ⟨"k_is_rust_ln", .tested,
+    "crate/tests/sumi.rs k_is_rust_ln_of_the_quotient (rustc 1.97.1, x86_64-unknown-linux-gnu, glibc libm)",
+    "those bits are Rust's f32 ln of the f32 quotients 0.90 / 0.035, 0.87 / 0.037 and 0.80 / 0.045 on this platform. The original computes log(SUMI_PAPER / SUMI_INK) in the shader, where WGSL allows 3 ULP, so its constant is implementation-dependent"⟩,
+  ⟨"transmit_zero", .proven, "KoukanEvident.Sumi.transmit_zero (native_decide)",
+    "under Binary32.rne, the transmittance of every channel at v = +0 and v = -0 is exactly 1.0 (no ink leaves the paper)"⟩,
+  ⟨"transmit_one", .proven, "KoukanEvident.Sumi.transmit_one (native_decide); the values from KoukanEvident.Sumi.inkError",
+    "under Binary32.rne, at v = 1 (the darkest ink) the transmittance of every channel is finite, positive and within 2^-24 of INK_c / PAPER_c (decimal constants of the original), relative: +0.607, -0.797 and -0.444 times 2^-24 for r, g, b. So paper * T(1) is the ink colour up to the roundings of paper and of the product"⟩,
+  ⟨"transmit_not_monotone", .refuted,
+    "counterexample: KoukanEvident.Sumi.transmit_not_monotone (native_decide); counts from crate/tests/sumi.rs (rustc 1.97.1, every f32 v in [0, 1])",
+    "the transmittance is non-increasing in v. False: for red, v = 0x3c1d3df4 and the next f32 0x3c1d3df5 give 0x3f782534 and 0x3f782535. Over every f32 v in [0, 1], 667 (r), 787 (g) and 1124 (b) neighbours increase, each by 1 ULP; the CPU reference of the original (Rust f32::exp) has none. Callers must not rely on monotonicity at the ULP level"⟩,
+  ⟨"rust_f32_is_rne", .assumed, "Rust reference (f32 arithmetic and decimal literals are IEEE 754 binary32, round to nearest even; trunc, as u32 and from_bits as in the IR)",
+    "the Rust AST's binary32 semantics with Evidentc.Binary32.rne is what rustc computes"⟩,
+  ⟨"wgsl_f32_is_rne", .unknown, "WGSL § 15.7.4: + and * may round up or down; literals go through AbstractFloat",
+    "the WGSL code computes the binary32 round-to-nearest-even reading. Not guaranteed by the specification"⟩,
+  ⟨"ir_printers_faithful", .assumed, "none: the evidentc printers are not proven to print text that parses back to the same AST",
+    "the printed sumi_ink_r, _g, _b are the ASTs the proofs are about"⟩,
+  ⟨"error_bound_real", .assumed,
+    "argument, not proven here: Binary32Real.exp_f32_error (takakazu experiments/binary32-real, mathlib; |exp_ir(x) - e^x| ≤ 6 u e^x for |x| ≤ 87) and the standard model for (0 - v) * K (exact negation, one rounding) with the measured |K_c - ln(PAPER_c / INK_c)| (0.121, 1.172, 0.0012 u in absolute terms, K in f32 and the logarithm of the decimals in f64): |T - e^(-v ln(PAPER/INK))| ≤ (e^(v (K u + |K - ln(P/I)|)) (1 + 6u) - 1) e^(-v ln(P/I)), below 9.37 u (r), 10.33 u (g), 8.88 u (b) relative for v in [0, 1]. Needs composition of error bounds (takakazu #86) and a real-number reading in this project (GAPS.md 18)",
+    "for every f32 v in [0, 1], the generated transmittance in Rust is within 10.33 · 2^-24 of the real Beer–Lambert value exp(-v ln(PAPER_c / INK_c)), relative"⟩,
+  ⟨"error_measured_cpu", .tested,
+    "crate/tests/sumi.rs transmittance_every_v_in_unit_interval (cargo test --release, rustc 1.97.1, x86_64-unknown-linux-gnu): every f32 v in [0, 1] (1065353217 values) per channel, paper = wash = 1, against exp(-v ln(PAPER/INK)) in f64",
+    "max relative error: generated 3.3643 u (r), 4.4391 u (g), 3.3351 u (b); CPU reference of the original 3.0874, 4.0099, 2.9856 u. The generated result is the f32 nearest to the real value for 98.83, 98.72, 98.93% of v (original 99.03, 98.89, 99.13%). Every generated transmittance is in (0, 1]"⟩,
+  ⟨"rust_matches_original_cpu", .tested,
+    "crate/tests/sumi.rs (same toolchain): transmittance over every f32 v in [0, 1]; the whole line on 10^7 random (paper, wash, v) in [0, 1]^3 per channel (xorshift64*); CPU reference of the original: paper * wash * (-v * (P / I).ln()).exp() in Rust f32",
+    "transmittance: generated != original on 5423195 (0.509%), 5375705 (0.505%), 5218264 (0.490%) of the v, at most 1 ULP. Whole line on uniform random inputs: differs on 9.22%, 9.10%, 8.63%, at most 2 ULP (the share is larger because uniform v are mostly near 1, where the bit patterns of [0, 1] are few)"⟩,
+  ⟨"model_matches_generated", .tested, "crate/tests/sumi.rs against `lake exe generate sumi-vectors` (compiled Lean evaluation under Binary32.rne): 3 channels × 2 wash values × 513 v spread over the bit patterns of [0, 1]",
+    "the model's bits equal the generated Rust's on these 3078 inputs, which tests rust_f32_is_rne there"⟩,
+  ⟨"cpu_gpu_measured", .tested,
+    "crate/tests/gpu.rs sumi_on_gpu (cargo test --release --features gpu-test, wgpu 30.0.2, Vulkan) on Mesa lavapipe: mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter llvmpipe (LLVM 20.1.2, 256 bits); inputs: every 256th f32 bit pattern v in [0, 1] and 1.0 with paper = wash = 1 (4161537), and 2^20 random (paper, wash, v) in [0, 1]^3",
+    "on lavapipe only, the WESL sumi_ink_r, _g, _b equal the generated Rust bit for bit on all 15630339 results"⟩,
+  ⟨"original_gpu_measured", .tested,
+    "crate/tests/gpu.rs sumi_on_gpu, same run: the original line (crate/tests/sumi_original.wgsl, a verbatim copy in a function) on lavapipe",
+    "the original on lavapipe differs from its CPU reference on 13601436 of 15630339 results, by at most 11 ULP, and from the generated code by at most 11 ULP; on the v sweep its relative error against exp(-v ln(PAPER/INK)) reaches 8.8537 u, the generated code's 4.1553 u. So the original's bits depend on the GPU's exp and log, and the generated code's do not on lavapipe"⟩,
+  ⟨"outputs_parse", .tested, "check.sh: cargo build with RUSTFLAGS=-D warnings (rustc 1.97.1); naga-cli 30.0.2 on src/sumi.wesl and on crate/tests/sumi_original.wgsl",
+    "the emitted Rust compiles without warnings, and the emitted WESL and the copy of the original line validate as WGSL modules with this naga"⟩,
+  ⟨"negative_controls", .tested, "check.sh, on copies of the generated files",
+    "CPU: changing K of sumi_ink_r from 3.2470467 to 3.2470472, or (0.) - (v) to (0.) + (v) in sumi_ink_b, fails crate/tests/sumi.rs. GPU (lavapipe): changing K of sumi_ink_g from 3.1575754 to 3.1575760 in src/sumi.wesl makes sumi_on_gpu report mismatches. Says nothing about other changes"⟩,
+  ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩,
+  ⟨"rest_of_sumi", .unknown, "not ported: needs f32 comparisons, vectors, textures and more (README, GAPS.md 24 to 28)",
+    "anything about the rest of fs_sumi (the ink density v, the wash, the paper fibre, the seal)"⟩
+]
+
+def sumiManifest : String :=
+  Json.objectLines 0 [
+    ("model", Json.str "the ink of koukan-art's sumi medium (fs_sumi): color = paper * wash * exp(-v * log(SUMI_PAPER / SUMI_INK)) per channel of linear RGB (Beer–Lambert), SUMI_PAPER = (0.90, 0.87, 0.80), SUMI_INK = (0.035, 0.037, 0.045); exp is evidentc's f32 program Evidentc.Ir.Exp.program and the constant log is a literal"),
+    ("original", Json.str "original koukan sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-art/shaders/sumi.wgsl (line 470)"),
+    ("evidentc", Json.str "git cebfafab8a847fc747ea6c0793236c374a0444fc"),
+    ("claims", claimsJson 1 sumiClaims)]
+
+end SumiGen
+
+def main (args : List String) : IO UInt32 := do
+  match args with
+  | ["rust"] => IO.print rustModule; pure 0
+  | ["wesl"] => IO.print weslModule; pure 0
+  | ["manifest"] => IO.println manifest; pure 0
+  | ["vectors"] => for l in vectorLines do IO.println l
+                   pure 0
+  | ["cost"] => IO.println costJson; pure 0
+  | ["sky-rust"] => IO.print skyRustModule; pure 0
+  | ["sky-wesl"] => IO.print skyWeslModule; pure 0
+  | ["sky-manifest"] => IO.println skyManifest; pure 0
+  | ["sky-vectors"] => for l in skyVectorLines do IO.println l
+                       pure 0
+  | ["sumi-rust"] => IO.print sumiRustModule; pure 0
+  | ["sumi-wesl"] => IO.print sumiWeslModule; pure 0
+  | ["sumi-manifest"] => IO.println sumiManifest; pure 0
+  | ["sumi-vectors"] => for l in sumiVectorLines do IO.println l
+                        pure 0
+  | ["water-rust"] | ["water-wesl"] | ["water-manifest"] | ["water-vectors"] =>
+    unless waterLowered do
+      IO.eprintln "the checked lowering refused the water program"
+      return 1
+    match args with
+    | ["water-rust"] => IO.print waterRustModule
+    | ["water-wesl"] => IO.print waterWeslModule
+    | ["water-manifest"] => IO.println waterManifest
+    | _ =>
+      for (name, now, before, keep) in waterInputs do
+        match (KoukanEvident.Water.program KoukanEvident.Water.side).run [now, before, keep] with
+        | some [_, next, _] => IO.println s!"water {name} {next.length} {hex16 (fnv1a next)}"
+        | _ => IO.eprintln s!"the program gave no value on {name}"; return 1
+    pure 0
+  | _ =>
+    IO.eprintln "usage: generate (rust | wesl | manifest | vectors | cost | sky-rust | sky-wesl | sky-manifest | sky-vectors | water-rust | water-wesl | water-manifest | water-vectors | sumi-rust | sumi-wesl | sumi-manifest | sumi-vectors)"
+    pure 2

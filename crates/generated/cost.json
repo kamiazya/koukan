@@ -1,0 +1,44 @@
+{
+  "emitted": {
+    "note": "static measure of the emitted code, not a benchmark (Evidentc.Cost): the operations of each kind written in each function (static) and evaluated by one call (per_call, loop bodies times their trip counts; both values of a select or an if counted), and its loops; loop counters, comparisons and increments are not counted. Says nothing about compiler or driver optimisation, scheduling, memory, register pressure or GPU occupancy",
+    "rust": {
+      "xoshiro128pp_next_s0": {"static": {"u32.xor": 2}, "per_call": {"u32.xor": 2}, "loops": []},
+      "xoshiro128pp_next_s1": {"static": {"u32.xor": 2}, "per_call": {"u32.xor": 2}, "loops": []},
+      "xoshiro128pp_next_s2": {"static": {"u32.xor": 2, "u32.shl": 1}, "per_call": {"u32.xor": 2, "u32.shl": 1}, "loops": []},
+      "xoshiro128pp_next_s3": {"static": {"u32.xor": 1, "u32.rotate_left": 1}, "per_call": {"u32.xor": 1, "u32.rotate_left": 1}, "loops": []},
+      "xorshift32_step": {"static": {"u32.xor": 3, "u32.shl": 2, "u32.shr": 1}, "per_call": {"u32.xor": 3, "u32.shl": 2, "u32.shr": 1}, "loops": []},
+      "xoshiro128pp_output": {"static": {"u32.rotate_left": 1, "u32.add": 2}, "per_call": {"u32.rotate_left": 1, "u32.add": 2}, "loops": []},
+      "unit_of_numerator": {"static": {"u32.xor": 7, "u32.shl": 12, "u32.shr": 30, "u32.add": 18, "u32.mul": 17, "u32.lt": 1, "select": 1}, "per_call": {"u32.xor": 7, "u32.shl": 12, "u32.shr": 30, "u32.add": 18, "u32.mul": 17, "u32.lt": 1, "select": 1}, "loops": []},
+      "mix32": {"static": {"u32.xor": 3, "u32.shr": 3, "u32.add": 1, "u32.mul": 2}, "per_call": {"u32.xor": 3, "u32.shr": 3, "u32.add": 1, "u32.mul": 2}, "loops": []},
+      "xorshift64_step": {"static": {"u32.xor": 9, "u32.shl": 5, "u32.shr": 4}, "per_call": {"u32.xor": 9, "u32.shl": 5, "u32.shr": 4}, "loops": []},
+      "xoshiro128pp_seed_words": {"static": {"u32.xor": 18, "u32.shl": 18, "u32.shr": 44, "u32.add": 34, "u32.mul": 28, "u32.lt": 2, "select": 2}, "per_call": {"u32.xor": 18, "u32.shl": 18, "u32.shr": 44, "u32.add": 34, "u32.mul": 28, "u32.lt": 2, "select": 2}, "loops": []},
+      "splitmix64_mix": {"static": {"u32.xor": 9, "u32.shl": 9, "u32.shr": 22, "u32.add": 14, "u32.mul": 14}, "per_call": {"u32.xor": 9, "u32.shl": 9, "u32.shr": 22, "u32.add": 14, "u32.mul": 14}, "loops": []}
+    },
+    "wgsl": {
+      "xoshiro128pp_next_s0": {"static": {"u32.xor": 2}, "per_call": {"u32.xor": 2}, "loops": []},
+      "xoshiro128pp_next_s1": {"static": {"u32.xor": 2}, "per_call": {"u32.xor": 2}, "loops": []},
+      "xoshiro128pp_next_s2": {"static": {"u32.xor": 2, "u32.shl": 1}, "per_call": {"u32.xor": 2, "u32.shl": 1}, "loops": []},
+      "xoshiro128pp_next_s3": {"static": {"u32.xor": 3, "u32.shl": 1, "u32.shr": 1}, "per_call": {"u32.xor": 3, "u32.shl": 1, "u32.shr": 1}, "loops": []},
+      "xorshift32_step": {"static": {"u32.xor": 3, "u32.shl": 2, "u32.shr": 1}, "per_call": {"u32.xor": 3, "u32.shl": 2, "u32.shr": 1}, "loops": []},
+      "xoshiro128pp_output": {"static": {"u32.xor": 1, "u32.shl": 1, "u32.shr": 1, "u32.add": 3}, "per_call": {"u32.xor": 1, "u32.shl": 1, "u32.shr": 1, "u32.add": 3}, "loops": []},
+      "unit_of_numerator": {"static": {"u32.xor": 7, "u32.shl": 12, "u32.shr": 30, "u32.add": 18, "u32.mul": 17, "u32.lt": 1, "select": 1}, "per_call": {"u32.xor": 7, "u32.shl": 12, "u32.shr": 30, "u32.add": 18, "u32.mul": 17, "u32.lt": 1, "select": 1}, "loops": []},
+      "mix32": {"static": {"u32.xor": 3, "u32.shr": 3, "u32.add": 1, "u32.mul": 2}, "per_call": {"u32.xor": 3, "u32.shr": 3, "u32.add": 1, "u32.mul": 2}, "loops": []},
+      "xorshift64_step": {"static": {"u32.xor": 9, "u32.shl": 5, "u32.shr": 4}, "per_call": {"u32.xor": 9, "u32.shl": 5, "u32.shr": 4}, "loops": []},
+      "xoshiro128pp_seed_words": {"static": {"u32.xor": 18, "u32.shl": 18, "u32.shr": 44, "u32.add": 34, "u32.mul": 28, "u32.lt": 2, "select": 2}, "per_call": {"u32.xor": 18, "u32.shl": 18, "u32.shr": 44, "u32.add": 34, "u32.mul": 28, "u32.lt": 2, "select": 2}, "loops": []},
+      "splitmix64_mix": {"static": {"u32.xor": 9, "u32.shl": 9, "u32.shr": 22, "u32.add": 14, "u32.mul": 14}, "per_call": {"u32.xor": 9, "u32.shl": 9, "u32.shr": 22, "u32.add": 14, "u32.mul": 14}, "loops": []}
+    }
+  },
+  "before_after": {
+    "note": "per call of the seeding (Rng::new, xoshiro128pp_seed), mix64 and xorshift64 (both words): before, the sum of the per-word functions of KoukanEvident.Kernel (seedS0Program .. seedS3Program, mixLoProgram and mixHiProgram, xorshift64LoProgram and xorshift64HiProgram, lowered by the same lowerings, no longer printed); after, the function printed from the rewritten ArrayProgram",
+    "rust": {
+      "xoshiro128pp_seed_words": {"before": {"u32.xor": 30, "u32.shl": 50, "u32.shr": 116, "u32.add": 72, "u32.mul": 70, "u32.lt": 4, "select": 4}, "after": {"u32.xor": 18, "u32.shl": 18, "u32.shr": 44, "u32.add": 34, "u32.mul": 28, "u32.lt": 2, "select": 2}},
+      "splitmix64_mix": {"before": {"u32.xor": 15, "u32.shl": 25, "u32.shr": 58, "u32.add": 28, "u32.mul": 35}, "after": {"u32.xor": 9, "u32.shl": 9, "u32.shr": 22, "u32.add": 14, "u32.mul": 14}},
+      "xorshift64_step": {"before": {"u32.xor": 14, "u32.shl": 8, "u32.shr": 6}, "after": {"u32.xor": 9, "u32.shl": 5, "u32.shr": 4}}
+    },
+    "wgsl": {
+      "xoshiro128pp_seed_words": {"before": {"u32.xor": 30, "u32.shl": 50, "u32.shr": 116, "u32.add": 72, "u32.mul": 70, "u32.lt": 4, "select": 4}, "after": {"u32.xor": 18, "u32.shl": 18, "u32.shr": 44, "u32.add": 34, "u32.mul": 28, "u32.lt": 2, "select": 2}},
+      "splitmix64_mix": {"before": {"u32.xor": 15, "u32.shl": 25, "u32.shr": 58, "u32.add": 28, "u32.mul": 35}, "after": {"u32.xor": 9, "u32.shl": 9, "u32.shr": 22, "u32.add": 14, "u32.mul": 14}},
+      "xorshift64_step": {"before": {"u32.xor": 14, "u32.shl": 8, "u32.shr": 6}, "after": {"u32.xor": 9, "u32.shl": 5, "u32.shr": 4}}
+    }
+  }
+}

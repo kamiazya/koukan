@@ -1,0 +1,636 @@
+# Gaps found while porting a xoshiro128++ / SplitMix64 generator to evidentc
+
+Each item is written so that it can be filed as an issue on its own. The items were found
+at evidentc revision `e2985cd300890e2b8b2af74e71a0d29d5f0ad3f9`; the project now builds on
+`cebfafab8a847fc747ea6c0793236c374a0444fc` (takakazu main, with #346, which moved `f32`
+comparison and `selectLt` into the core IR; #128; #89 added wrapping `+`,
+`*` and `rotl` to `Evidentc.Ir` with proven Rust and WGSL lowerings, #90 added `f32`, #113
+indexed `f32` programs over several arrays, #126 `u64` values as proven pairs of `u32` words,
+#128 sharing of subexpressions across the declarations at the end of a body).
+Between the previous pin `2dfc7cbe` and this one, takakazu also made the checks of every IR
+program stricter (#116: names must be identifiers that are not keywords; #120: no repeated
+declaration, and Rust integer literals are printed with the suffix `u32`; #121: every name read
+or assigned must be in scope), which this project's programs pass unchanged; the only change
+they made to the generated files is the `u32` suffix. takakazu #123 (closes #80) records a static
+operation count of every generated function; this project records it for its functions on words
+in `crate/cost.json` (`Evidentc.Cost`), with the per-word functions that the multi-word functions
+replaced as the baseline. Items 12 to 18 come
+from the sky formula and are in the second part; item 19 from proving the generator's `f32`
+functions exact; items 20 to 23 from the water surface grid, in the third part; items 24 to 28
+from the painting-medium shaders of koukan-art (the ink absorption of the ink-wash medium), in the
+fourth part. "Available at
+the pin" means that the pinned evidentc has the feature and this project does not use it yet. "Workaround" describes what a
+generator outside evidentc had to do instead; none of the workarounds is proven at the level
+of the evidentc lowerings unless stated. "Status" gives the takakazu issue or pull request
+that tracks or resolved the item.
+
+| Item | Status |
+|---|---|
+| 1. No wrapping `+` and `*` in the IR | resolved by takakazu #89 |
+| 2. No `u32` `+` and `*` in the Rust and WGSL ASTs | resolved by takakazu #89 |
+| 3. No 64-bit integers | resolved by takakazu #126 (closes #71): pairs of `u32` words, not an IR type; used here |
+| 4. No rotation | resolved by takakazu #89 |
+| 5. One `u32` result per program | resolved by takakazu #100 (`ArrayProgram`); used here for the seeding, `mix64` and `xorshift64`, not for the state update |
+| 6. `let mut` for every declaration | resolved by takakazu #118 (closes #76); used here |
+| 7. Dead assignments in per-word programs | resolved here by multi-result programs (takakazu #100) for the seeding, `mix64` and `xorshift64`; takakazu #118 rejects unread values but does not remove them, so `unit_of` still trims by hand |
+| 8. `f32` conversion, subtraction, bit casts | conversion and subtraction resolved by takakazu #90 (used here); bit casts open |
+| 9. Branches, comparisons, loops, remainder | comparison, select, `%` and constant-bound loops available at the pin (takakazu #106, #109); comparison and select used by the seeding (the carry of `Evidentc.Ir.U64`), loops by the water step |
+| 10. GPU harness for one-word kernels only | available at the pin (takakazu #100 closed #78); this project keeps its own harness |
+| 11. Static test evidence in manifests | available at the pin (takakazu #122, closes #79); not used here |
+| 12. No `f32` local variables | available at the pin (takakazu #99); not used here. Shared subexpressions: takakazu #124 and #128 applied to the multi-result `u32` programs (each 16-bit partial product now computed once); #125 (`f32`) not applied; #83 open |
+| 13. No integer power with a fixed rounding; build-dependent originals | power available at the pin (takakazu #108); not used here |
+| 14. No error bound against the real numbers | open: takakazu #73 |
+| 15. The binary32 model cannot be evaluated by the kernel | available at the pin (takakazu #103, `decide +kernel`); `band_error_bound` still uses `native_decide` |
+| 16. No model of the WGSL accuracy allowances | open: takakazu #73, #86 |
+| 17. No transcendental functions, comparisons or `f64` | open: takakazu #77 (comparisons); new (the rest) |
+| 18. The exact reading needs mathlib | new |
+| 19. No core-only lemma that a scaled integer is exactly representable | new (related: takakazu #93) |
+| 20. Indexed programs lower to one serial loop over function-scope arrays | new |
+| 21. No scalar parameters in indexed programs | new |
+| 22. Rust's NaN bits are not a function of the operands | new |
+| 23. The exact reading of an indexed program is stated by hand | new (related: item 18) |
+| 24. No `f32` comparison, `select`, `min`, `max`, `clamp` or `abs` | still missing at the pin and at takakazu main `a8bc7e1` (takakazu #77, closed, added them for `u32` only; item 17) |
+| 25. No vector types | new (related: takakazu #172) |
+| 26. No `log`, `sin`, `cos`, `atan2`, real `pow`, `floor` or `fract` | `exp` available at the pin (`Evidentc.Ir.Exp`, used here; takakazu #94 closed); the rest new |
+| 27. Shader inputs other than scalar parameters | new |
+| 28. A library program cannot be called, only spliced | new (related: takakazu #86) |
+
+## 1. The straight-line IR has no wrapping addition or multiplication
+
+Status: resolved by takakazu #89. The output word, the seeding words, `mix64` and `mix32`
+(through pairs of words) are now `Evidentc.Ir` programs, lowered by the proven lowerings;
+the local IR described below was removed. The text below describes the revision
+`e2985cd3`.
+
+`Evidentc.Ir.Expr` has `^`, `<<` and `>>` only. Every expression it can write is an affine
+function over GF(2) of its arguments, so wrapping `+` and `*` on `u32` cannot be encoded in
+it at all, not even at a cost. This rules out common integer kernels: the `++` and `**`
+scramblers of the xoshiro family, SplitMix and other multiply-xorshift finalizers, hash
+mixers, linear congruential generators.
+
+Workaround: a local copy of the IR with `add` and `mul` (`BitVec 32` semantics), with the
+same shape as `Evidentc.Ir` and the same check that every shift amount is below 32 and
+reads a variable, plus the rule that every `+` and `*` has an operand that reads a variable
+(so no arithmetic is a WGSL const-expression, whose overflow is a shader-creation error).
+
+Request: add wrapping `+` and `*` (and probably `&`, `|`, `-`) to `Evidentc.Ir` with their
+lowerings and lowering theorems.
+
+## 2. The Rust and WGSL ASTs have no `u32` addition or multiplication
+
+Status: resolved by takakazu #89 (`wrapping_add` and `wrapping_mul` in the Rust AST, `+` and
+`*` in the WGSL AST, with `Evidentc.Ir.Program.toWgsl_noConstArith` for the
+const-expression rule). The text below describes the revision `e2985cd3`.
+
+`Evidentc.Rust.BinOp` and `Evidentc.Wgsl.BinOp` have `mul` only for `f32`, and no `add`.
+Rust needs `wrapping_add` / `wrapping_mul` (plain `+` and `*` panic on overflow in debug
+builds); WGSL `+` and `*` on `u32` wrap at run time but are an error when both operands are
+const-expressions and the result overflows.
+
+Workaround: the local IR above prints text directly (no target AST, no target semantics,
+no lowering theorem). The equivalence of the printed code with the IR is only tested.
+
+## 3. No 64-bit integers, and no proven lowering of them to 32-bit words
+
+Status: resolved by takakazu #126 (closes #71). evidentc decided that `u64` is a modelling
+pattern over the `u32` IR, not a type of the IR: a program keeps each 64-bit value in two
+`u32` variables `n_hi`, `n_lo` and computes with the pair expressions of `Evidentc.Ir.U64`
+(`+` with a carry by an unsigned comparison and `select`, `*` from 16-bit partial products,
+`^`, shifts by every constant below 64, halves), each proven to compute the `BitVec 64`
+operation (`Pair.eval_add`, `Pair.eval_mul`, ...) without `bv_decide`. The existing lowering
+theorems then cover the Rust and WGSL functions unchanged, and both targets compute through the
+same `u32` operations (the generated Rust does not use its native `u64`).
+
+This project now writes the seeding, `mix64`, `unit_of` and `xorshift64` programs with these
+expressions (`KoukanEvident/Pair.lean`, `Kernel.lean`), and its own pair arithmetic is gone.
+The generated functions changed in text (a declaration per half of each intermediate value,
+`if`/`select` for the carry, four 16-bit partial products per `mulHi` where the old text
+reused three temporaries) and return the same words: the model vectors are byte-identical
+and the CPU and lavapipe comparisons with the original pass. The proofs got stronger: no
+theorem on the seeding path depends on `Lean.ofReduceBool` any more (the zero-fallback lemmas
+in `Model.lean` were also moved from `bv_decide` to `omega`), and the symbolic evaluation
+that needed 8,000,000 heartbeats is gone. Afterwards the seeding, `mix64` and `xorshift64`
+became multi-result programs with the rewrite of takakazu #124 applied (items 5, 7 and 12).
+A product declared in the body computed two of its four partial products twice, since the
+rewrite of #124 shared subexpressions of the results only; with takakazu #128 each partial
+product is computed once (item 12).
+
+The text below describes the revision `2dfc7cbe`.
+
+WGSL has no 64-bit integer type, and the IR has only 32-bit words. Algorithms specified on
+`u64` (SplitMix64 seeding, xorshift64) need an encoding as pairs of words. Each generator
+that needs it has to write and prove this itself.
+
+Workaround (proven): pairs `(lo, hi)` with 64-bit `+` (carry from 16-bit halves, because the
+IR has no comparison), xor-shifts by constants, and multiplication by any 64-bit value
+(32 x 32 -> 64 from 16-bit partial products), each proven equal to the 64-bit operation for
+every input. Proof note: the multiplication goes through `omega` on natural numbers with
+the partial products as atoms, and the lemmas are stated for an arbitrary multiplier: an
+earlier version stated with the concrete multiplier made the kernel fail with "deep recursion"
+while checking it. `bv_decide` was not tried for the multiplication.
+
+Request: a shared, proven multi-word layer (u64 as pairs of u32) with lowerings, so that a
+model can be written on `BitVec 64` and still run on WGSL.
+
+## 4. No rotation
+
+Status: resolved by takakazu #89 (`Evidentc.Ir.Expr.rotl` by 1 to 31, lowered to
+`rotate_left` in Rust and to two shifts and a xor in WGSL). The output word and the state
+update now use it, and their proofs no longer need `bv_decide`. The text below describes the
+revision `e2985cd3`.
+
+There is no rotate operation. A rotation by a constant can be written
+`(x << k) ^ (x >> (32 - k))`, which is correct but must be proven per use (here with
+`bv_decide`, so the proof depends on `Lean.ofReduceBool`), repeats the operand, and prints
+less readable code than `x.rotate_left(k)`.
+
+Request: a `rotl`/`rotr` by a constant, lowered to `rotate_left` in Rust and to shifts in
+WGSL, with a lowering theorem.
+
+## 5. One `u32` result per program; no multi-word state, arrays or in-place update
+
+Status: resolved by takakazu #100 (`Evidentc.Ir.ArrayProgram`, with proven Rust and WGSL
+lowerings to functions that return `[u32; N]` and `array<u32, N>`, and an in-place lowering).
+The seeding, `mix64` and `xorshift64` now each are one `ArrayProgram` that returns all their
+words (`KoukanEvident/Array.lean`), so each SplitMix64 output is computed once per call; the
+static cost of the seeding fell from 70 to 36 `u32` products (`crate/cost.json`). The fixed
+text that calls them takes the array apart. The xoshiro128++ state update is still four
+per-word programs (its words share no work: each is one to three operations) and is not
+lowered in place; that would be a further use of the same feature. The text below describes
+the revision `e2985cd3`.
+
+A program returns one `u32`. A generator whose state has several words (four for
+xoshiro128) needs one program per output word, and the code that calls them and stores the
+new state (`&mut self` in Rust, `ptr<function, vec4<u32>>` in WGSL) is unproven fixed text.
+Computations shared by several words are duplicated (here each SplitMix64 output is computed
+twice, once per word).
+
+Request: programs with several results (or a fixed-size array / struct result), and a
+proven lowering of a state-update function to an in-place update.
+
+## 6. The Rust lowering prints every declaration as `let mut`
+
+Status: resolved by takakazu #118 (closes #76): a declaration that no later statement
+assigns is printed as `let`, in Rust and WGSL, with a proof that this printing has the same
+meaning. The seeding, `mix64` and `xorshift64` programs now declare each intermediate value
+once (as `let`) and no longer reuse temporaries or repeat subterms. The text below describes
+the revision `2dfc7cbe`; there the seeding and `mix64` programs reused three temporaries
+(`t`, `u`, `p`), each assigned again after its declaration, so that no `let mut` was left
+unassigned, and the symbolic evaluation of these programs in their proofs needed more than
+the default heartbeats.
+
+`Ir.Stmt.decl` always becomes `let mut`. A temporary that is never reassigned then gets
+the `unused_mut` warning, and code compiled with `-D warnings` fails. Generators must avoid
+named temporaries and repeat subexpressions instead, which can grow the printed code
+exponentially in the nesting depth (here a 64-bit xorshift step written per word).
+
+Request: print `let` when no later statement assigns the variable (and the same for WGSL,
+`let` versus `var`).
+
+## 7. Dead assignments in per-word programs
+
+Status: resolved for this project's multi-word functions by multi-result programs
+(`Evidentc.Ir.ArrayProgram`, takakazu #100): the seeding, `mix64` and `xorshift64` return all
+their words from one program, so no word leaves out what another reads, and nothing is trimmed
+by hand there. takakazu #118 (closes #76) made the checks reject a declaration or an assignment
+whose value nothing reads, so such a program is refused before rustc sees it; they do not
+remove it (a removal pass would need a proof that covers failing evaluations). The one
+per-word program left that reads part of a 64-bit value, the numerator of `unit_of` (one word,
+the upper 16 bits of `mix64`), still declares `d_hi` alone by hand. The per-word programs that
+the multi-result ones replaced stay in `Kernel.lean`, proven, as the baseline of the cost.
+
+Splitting a multi-word computation into one program per word leaves assignments that the
+selected word does not read; rustc warns (`unused_assignments`). The generator has to trim
+them by hand for each program.
+
+Request: either multi-result programs (item 5) or a dead-store elimination pass with a
+semantics-preservation theorem.
+
+## 8. The `f32` subsets cannot express integer-to-float conversion, subtraction or bit casts
+
+Status: conversion from `u32` to `f32`, `+` and `-`, and exactness theorems
+(`Evidentc.Binary32.mulWith_eq_of_exact` and its siblings) are in `Evidentc.Ir` since
+takakazu #90 (#72 is closed). The random number generator's `f32` functions are now
+`Evidentc.Ir.F32Program`s lowered by the proven lowerings (`KoukanEvident/F32.lean`), and the
+local printer `KoukanEvident/Ext.lean` is gone. Every operation of them is proven exact with
+`ofU32Exact`, `ofDecimalExact`, `mulExact` and `subExact`, and the ASTs are proven to give the
+same bits under every rounding that keeps representable values. Bit casts (the bit pattern
+of a result) are still missing; the generator does not need them (the tests bit-cast in
+their own code). Three smaller points came up in the move:
+
+* `Ir.FExpr.checked` rejects an `f32` operation on two literals (it would be a WGSL
+  const-expression), so the reference's `1.0 / 16777216.0` is written as the exact decimal
+  `0.000000059604644775390625`. That is fine; it is noted because the generated text then
+  differs from the hand-written original.
+* WGSL's `x / y` is only accurate to 2.5 ULP, so `divWith_eq_of_exact` does not reach a GPU:
+  an exact quotient need not come out exact. `unit_of`'s `/ 65536.0` is generated as
+  `* 2^-16`, whose exactness every "rounded up or down" multiplication keeps.
+* `subExact` leaves out a zero sum of operands with different signs, so `signed` at
+  `u >> 8 = 2^23` (`1.0 - 1.0`) is not covered by `subWith_eq_of_exact`. The model's
+  `addWith` does not consult the rounding function for a zero sum, so the result is `+0`
+  under every rounding function and the rounding independence still holds in the model; it
+  does not hold for IEEE 754 roundTowardNegative (`-0`), which the model does not express.
+
+The text below describes the revision `1ddf9b0d`.
+
+`Binary32Ops` has decimal literals, `*` and `/`; the `f32` function subset takes one `f32`
+parameter. Converting the top bits of a `u32` to `f32` in [0, 1) (`(u >> 8) as f32 * 2^-24`)
+or to [-1, 1) (`* 2 - 1`) cannot be expressed, nor can the bit pattern of a result.
+
+Workaround: a printer-only `f32` expression (conversion from a `u32` expression, `*`, `/`,
+`-`, decimal literals) with no semantics. The values are exact (the integer is below 2^24;
+the scalings are by powers of two), so any correctly rounded binary32 implementation gives
+the same bits, but this is an argument, not a theorem; it was tested exhaustively over all
+2^24 inputs on one CPU and on one Vulkan driver.
+
+Request: conversion from `u32` to `f32`, subtraction, and a way to state and prove that an
+operation is exact (so that the result does not depend on the rounding mode or on the
+accuracy allowances of WGSL).
+
+## 9. No branches, comparisons, loops, remainder, or result types other than `u32`/`f32`
+
+Status: open, takakazu #77.
+
+Not expressible, so not generated:
+
+* a fallback taken on a condition (`if state == 0 { ... }`). Here the condition was proven
+  unreachable, so the branch could be dropped; in general it cannot;
+* rejection sampling for a uniform integer below a bound (a loop with a comparison and `%`);
+* a `bool` result (the top bit of a word as a coin flip);
+* `f64` results built from two `u32` outputs (needs 64-bit integers and `f64`);
+* `usize` parameters and `const fn`.
+
+Request: at least `select`/comparison on `u32`, `%` by a non-zero value, and bounded loops.
+
+## 10. The GPU conformance harness covers only one-word-in, one-word-out kernels
+
+Status: available at the pin: takakazu #100 (which closed #78) lets the conformance harness
+run kernels with several output words per item. This project still uses its own harness
+(`crate/tests/gpu.rs`), which also runs the sky and water modules.
+
+The existing GPU comparison runs `fn(u32, ...) -> u32` kernels. A sequence generator needs a
+kernel that seeds, calls the generator many times, and writes several words (including
+`f32` bit patterns) per item. Here a separate harness was written.
+
+Request: a harness that accepts kernels with several output words per item and compares
+them with a Rust function returning a slice.
+
+## 11. Test evidence in manifests is static text
+
+Status: available at the pin: takakazu #122 (closes #79) checks the tested claims against what
+the checks observe. This project does not use it yet; its tested claims are still written in
+`Main.lean` by hand.
+
+The claims of a manifest are written in the generator, so the environment of a test run
+(compiler, driver, counts) is copied into the generator by hand after running the checks,
+and can go stale.
+
+Request: let the check script fill in or verify the tested claims from the run (for example
+a manifest section generated from the test output).
+
+# Gaps found while porting a sky formula (the Rayleigh scattering coefficient)
+
+Items 12 to 18 were found at evidentc revision `0297eded4f1553988509a868f1bafc4a81d567e2`
+(takakazu #90, which added `f32` programs to `Evidentc.Ir` over a binary32 model with
+round-to-nearest-even and proven Rust and WGSL lowerings), while generating
+`β(λ) = K / λ⁴` of a clear-sky model per wavelength band and per wavelength.
+
+## 12. No `f32` local variables
+
+Status: takakazu #91 (related: #83). `f32` declarations are available at the pin (takakazu #99)
+and not used here. The wider request of #83, proven rewrites that remove repeated work, is
+partly done (takakazu #124: constant folding and shared subexpressions in the `u32` IR; #128:
+sharing across the declarations at the end of a body, and a rewriter that reduces in the
+kernel; #125: `f32` rewrites that keep every bit); #83 is still open.
+
+This project applies #124 and #128 (`Evidentc.Ir.ArrayProgram.rewrite`, with `rewrite_eval`
+and `rewrite_checked`) to its multi-result `u32` programs (the seeding, `mix64`, `xorshift64`;
+see item 5), and records what it applied in the manifest (`rewrites`). It does not apply #125
+to the `f32` programs of the sky formula. What the `u32` rewrite removes, here:
+
+* Up to evidentc `7b392b7e` (#124 only) it shared subexpressions of the results only, and did
+  not look inside a bound expression again. The products declared in the body (`b = a * mix1`
+  of SplitMix64) and the upper half of the product written in the results (`d = c * mix2`,
+  bound as a whole) each computed two of their four 16-bit partial products twice
+  (`lo16(x_lo) * hi16(m)` and `hi16(x_lo) * lo16(m)`, each used twice in `mulHi`): 9 `u32`
+  products per 64-bit product where 7 are distinct, so 36 in the seeding and 18 in `mix64`.
+  Splicing a separately rewritten product into the body was not possible with proofs that only
+  use the rewrite's theorems, since the rewrite did not reduce in the kernel (`List.mergeSort`).
+* Since takakazu #128 (pinned at `0c435e79`) the rewrite also shares subexpressions across the
+  declarations after the last assignment or loop of the body, and inside the expressions it
+  binds. In these programs the whole body is such declarations, so the programs did not have
+  to be restructured: with the new pin, each 64-bit product by a constant computes each of its
+  four 16-bit partial products once (7 `u32` multiplications: the four partial products, the
+  two cross products into the upper word, and the lower word). Static cost per call
+  (`crate/cost.json`, Rust and WGSL alike): the seeding goes from mul 36, add 36, shr 60,
+  shl 26 to mul 28, add 34, shr 44, shl 18 (xor 18, lt 2, select 2 unchanged), `mix64` from
+  mul 18, shr 30, shl 13 to mul 14, shr 22, shl 9 (add 14, xor 9 unchanged); `xorshift64` is
+  unchanged. Every multiplication in the emitted seeding and `mix64` appears once. The words
+  are unchanged (byte-identical vectors, the CPU comparison with the original and lavapipe).
+* What remains: the kernel can now reduce the rewrite, but not on these programs in
+  practice. `decide +kernel` on `xorshift64WordsSource.rewrite.1.checked` succeeds in seconds;
+  on the `mix64` program it ran out of memory (an 8 GB limit on virtual memory). The same
+  reduction is triggered by naming the rewritten program: a definition
+  `seedWordsProgram := seedWordsSource.rewrite.1` (also as `abbrev`) makes the kernel, when
+  it checks that the constant equals its body in a statement such as
+  `seedWordsProgram.checked = true` proven by `rewrite_checked`, reduce the projection
+  `(rewrite _).1` by evaluating the rewrite, and it ran out of memory. This project writes
+  `seedWordsSource.rewrite.1` in every statement instead, and takes the checks from
+  `rewrite_checked`. The per-word program that is not rewritten (`unit_of_numerator`, 17
+  `u32` multiplications for the low word of one SplitMix64 output) still computes some
+  partial products twice; this project does not apply `Program.rewrite` to it.
+
+Request (extends #83): a way to name the rewritten program that the kernel does not evaluate
+(for example a theorem `p.rewrite.1 = q` produced by the rewrite with a certificate, or an
+evaluation strategy of the kernel that stays cheap on programs of a few hundred operations), so
+that `decide +kernel` can check a larger generated program, or a spliced one.
+
+`F32Program` has `u32` statements only; the `f32` result is one expression tree over the
+parameters. A subexpression used several times is written, printed and evaluated once per
+use: `x = λ / 1000` appears four times in `((x * x) * (x * x))`, so the generated code
+does four divisions instead of one, and the printed line repeats `x` four times. On a GPU,
+where an operation may round up or down, two copies of the same expression are not
+guaranteed to give the same value, so an error analysis must treat them as independent.
+
+Request: `f32` declarations (`let` in both targets) with their lowering theorems.
+
+## 13. No integer power with a fixed rounding, and the hand-written originals do not have one
+
+Status: takakazu #92.
+
+The IR has no `powi`. `x⁴` must be written as `(x * x) * (x * x)`, which fixes the
+rounding (three products). The original it replaces calls Rust's `f32::powi(4)`, whose
+precision Rust documents as non-deterministic. In practice the original's bits depend on
+the optimization level: without optimizations `powi` squares twice in `f32`; with them,
+LLVM folds `powi` of a constant to one rounding of `x⁴` computed in `f64`. Here this gave
+a 1-ULP difference on 5 of 10 inputs between the debug and release builds of the same
+original. A model cannot match "the original" bit for bit when the original has no fixed
+value; it can match one build, and bound both.
+
+Request: an integer power by a constant in the IR, lowered to explicit products (so the
+rounding is fixed and the same in Rust and WGSL), and a way to record that a reference
+implementation has build-dependent bits (a claim per build profile).
+
+## 14. No error bound against the real numbers
+
+Status: open, takakazu #73.
+
+There is no theorem relating `Binary32.rne` to real numbers (the standard model: each
+correctly rounded operation is `x (1 + δ)` with `|δ| ≤ 2^-24` when nothing underflows or
+overflows). So a relative error bound for a rational `f32` program over an input range is
+an argument, not a theorem. Here only a finite domain (ten inputs) has a proven bound, by
+evaluation (item 15); the bound over all `f32` inputs of a range is argued by hand and
+tested exhaustively on one CPU.
+
+Request: the standard-model lemmas for `Binary32.rne` (and for a rounding that only keeps
+representable values and is faithful), and a composition rule for expression trees
+(takakazu #86).
+
+## 15. The binary32 model cannot be evaluated by the kernel
+
+Status: takakazu #93 (related: #73).
+
+`decide +kernel` on one `Binary32.rne` evaluation of a five-operation expression overflowed
+the stack; the rounding function uses `Nat.log2`, which is defined by well-founded
+recursion. A statement over a finite domain (here: the relative error of ten results) then
+needs `native_decide`, which trusts the Lean compiler (`Lean.ofReduceBool`).
+
+Request: a kernel-reducible rounding (for example a structurally recursive or
+`Nat.rec`-based `log2`, or a proven `Decidable` instance by a certificate), so finite facts
+about binary32 results can be checked by `decide`.
+
+## 16. No model of the WGSL accuracy allowances
+
+Status: open, takakazu #73 (and #86).
+
+`Binary32Ops` gives each operation one function. WGSL allows `+` and `*` to round up or
+down, `/` to be within 2.5 ULP, and literals to go through `AbstractFloat`, so a GPU result
+is one of a set of values, not a function of the inputs fixed in advance. The lowering
+theorems hold for every instance, but there is no relational semantics to state "every
+conforming WGSL result is within N ULP of the Rust result". The CPU-GPU tolerance is an
+argument here, tested on one driver.
+
+Request: a relational binary32 semantics with per-operation error allowances (correctly
+rounded, faithful, k ULP), and the theorem that an expression's result stays in an interval
+computed from them.
+
+## 17. No transcendental functions, comparisons or `f64` for the rest of the sky
+
+Status: comparison, `max`, `clamp` and `abs`: open, takakazu #77; transcendental functions
+and `f64`: takakazu #94.
+
+The other sky formulas need what the IR lacks: the density of air and haze falls off as
+`exp(-h / H)`, with `max(h, 0)`; the ozone layer is a tent `max(1 - |h - c| / w, 0)`; the
+aerosol coefficient is `(λ / 550)^-α` with a non-integer `α` (`powf`); the solar elevation
+is computed in `f64` with `sin`, `cos` and `asin`. WGSL's accuracies for these functions are
+looser than for arithmetic (and `exp`, `pow` have absolute or ULP bounds that depend on the
+argument), so they also need item 16.
+
+Request: `min`, `max`, `abs`, `select` on `f32`; `exp`, `sqrt` and `pow` with their target
+accuracies as stated assumptions; `f64` for the CPU target only.
+
+## 18. The exact (real-number) reading needs mathlib
+
+Status: takakazu #95.
+
+A theorem that the generated code, read without rounding, is the formula (derive-rayleigh's
+`sky_ast_exact`) instantiates `Binary32Ops` with `ℝ`, so a project that stays on Lean core
+cannot state it. Here the real number `K / λ⁴` is rational and the error statement is
+written by cross-multiplication in `Nat` instead, which works for a finite domain only.
+
+Request: an exact `Binary32Ops` instance over a rational type from Lean core or Batteries,
+so the exact reading can be proven without mathlib.
+
+## 19. No core-only lemma that a scaled integer is exactly representable
+
+Status: new (related: takakazu #93).
+
+To prove that `(u >> 8) as f32 * 2^-24` is exact for all `2^24` values of `u >> 8`, one
+needs, for every integer `m < 2^24` and exponent `e` in range, that `m · 2^e` units of
+`2^-149` is a finite binary32 value and that `Binary32.roundMag` returns its bits
+(`exactRat (m * 2^e) 1`, and the same with a common factor in `p` and `q`). The kernel
+cannot evaluate the rounding (item 15), and checking `2^24` cases with `native_decide` would
+trust the compiler. evidentc has no lemma for it; the standard-model lemmas of takakazu #96
+(`roundMag_spec`, `ofRat_exact` in derive-rayleigh) need mathlib. This project proves it in
+Lean core in about 100 lines (`KoukanEvident.F32.roundMag_mul`, `exactRat_mul`,
+`roundMag_int`, from the `Nat.log2` lemmas of core).
+
+Request: lemmas in evidentc (core only) such as `exactRat_mul : exactRat (v * q) q =
+exactRat v 1` and `exactRat_int : m < 2^24 → e ≤ 230 → exactRat (m * 2^e) 1 = true` with the
+bits' `units`, so that exactness facts over a whole integer domain are proven without
+evaluating the rounding.
+
+# Gaps found while porting the water surface grid
+
+These come from porting one step of koukan-nature's water surface grid (`GridWater::tick`,
+an explicit 2-D wave step over three `f32` arrays) with `Evidentc.Ir.F32IndexedProgram`
+(takakazu #113). The port itself needed nothing that the pinned evidentc lacks: the step,
+including its border handling, is generated and proven to compute the original's expression
+operation for operation, and it equals the original bit for bit on every tested result that
+is not NaN.
+
+## 20. Indexed programs lower to one serial loop over function-scope arrays
+
+Status: filed as takakazu #356 (2026-12-05).
+
+`F32IndexedProgram.toWgsl?` prints a function whose parameters are
+`ptr<function, array<f32, N>>` and whose body loops over every cell. A caller must copy the
+arrays into function-scope variables, and one invocation computes the whole grid. The
+original's GPU path (koukan-nature's `water.wgsl`) runs one invocation per cell over
+storage buffers (`var<storage, read_write>`), the usual form of a stencil on a GPU. Here the
+generated WGSL for 128 × 128 cells (three 64 KiB function-scope arrays per invocation)
+validates with naga and agrees with the CPU on Mesa lavapipe, but one test of 10 grids takes
+about five minutes there, and the code is not a form a renderer would use.
+
+Request: a lowering of the loop body to a compute entry point over storage-buffer bindings,
+with the loop counters taken from the invocation id (one cell per invocation), and the
+theorem that running it over all ids gives the arrays of the loop program, given that no two
+invocations write the same cell and none reads a cell that another writes.
+
+## 21. No scalar parameters in indexed programs
+
+Status: filed as takakazu #357 (2026-12-05).
+
+An `F32IndexedProgram` has arrays only, all of the same length, and literals. The general
+form of the original step (`GridWater::tick_fine`, which the current device tiers run through
+the GPU) reads coefficients that are computed at run time from the time step (`c2`,
+`centre`, `back`, `scale`, `local`, the last three through `ln`). They can only be written as
+literals, which fixes one configuration per generated function, or as arrays of `n²` copies.
+
+Request: `f32` (and `u32`) scalar parameters of indexed programs, read like loaded values,
+lowered to function parameters in Rust and WGSL (or to a uniform binding with item 20).
+
+## 22. Rust's NaN bits are not a function of the operands
+
+Status: filed as takakazu #358 (2026-12-05).
+
+The lowering theorems hold for every `Binary32Ops`, an interface in which each operation is a
+function of its operands, and the claims assume that rustc computes one such interface. For
+NaN results it does not: on rustc 1.97.1 (x86_64, release profile), the hand-written
+`(around * 0.5 - before[k]) * keep[k]` and the generated `(... - (old)) * (factor)`, the same
+operations in the same order in the source, return the payloads of different operands when
+both factors of the last product are NaN (LLVM may swap the operands of a commutative
+operation, and the hardware returns the first NaN operand); in the debug profile both return
+the same. Rust documents NaN bit patterns as non-deterministic. So "bit for bit" between two
+Rust functions, or between Rust and the IR's `Binary32.rne`, can hold only up to the bits of
+NaN results: over 58982400 compared cells, 4006366 NaN results differed in their bits and no
+other result differed.
+
+Request: state the Rust (and WGSL) semantics assumption with NaN results as a set (any NaN),
+and an equality of `f32` results that identifies all NaNs, so that a claim of bitwise
+agreement says what it covers.
+
+## 23. The exact reading of an indexed program is stated by hand
+
+Status: new (related: item 18, takakazu #95).
+
+The stability of the step is proven for the exact real-number step, in a separate package
+with mathlib (`energy/WaterEnergy.lean`, over `ℤ × ℤ` and `finsum`), with its own definition
+`a = d (S b / 2 - c)`. That this is what the `f32` program computes when every operation is
+exact (the program's `cellValue` read over `ℝ`, with the row-major cells embedded in
+`ℤ × ℤ`) is described, not proven: the program's semantics over a `Binary32Ops` instance over
+`ℝ` would need mathlib in this project (item 18), and evidentc has no map from the arrays of
+an indexed program to fields on `ℤ × ℤ`.
+
+Request: an exact instance (item 18), and a lemma that turns a statement about an indexed
+program over row-major arrays into one about fields on `ℤ × ℤ` with zero outside the updated
+cells.
+
+# Gaps found while porting a painting-medium step (koukan-art)
+
+These come from surveying koukan-art's painting-medium shaders (pointillism, watercolor,
+watercolor_sim, wet, ukiyoe, sumi, pencil, pastel, scratch, shin_hanga, manga, impression,
+impression_splat) for a self-contained function that the shared IR can express, and from
+porting the one found: the ink absorption of the ink-wash medium,
+`paper * wash * exp(-v * log(PAPER / INK))` per channel (Beer–Lambert), with
+`Evidentc.Ir.Exp.program` for `exp`. No whole medium shader can be expressed; the items below
+are what each of them needs.
+
+## 24. No `f32` comparison, `select`, `min`, `max`, `clamp` or `abs`
+
+Status: partly addressed at the pin `cebfafab` (takakazu #346, refs the open takakazu #339):
+`FExpr.selectLt a b t f` (`t` if `a < b`, IEEE 754 compareQuietLess), and `FExpr.min`,
+`FExpr.max`, `FExpr.clamp` defined from it and printed as the comparison and the choice in both
+targets, never as a built-in. Since an indexed program stores `FExpr` values, they are also
+available in `F32IndexedProgram`. Still missing: `abs`, `step` and `smoothstep`, and `floor`
+(item 26). Not yet used by this project. Before #346, takakazu #77 (closed) had added comparison
+and `select` for `u32` expressions only.
+
+Every medium shader uses `smoothstep` (which clamps), `clamp`, `max`, `step` or `select` on
+`f32` values, typically dozens of times per shader: soft band edges (`posterize` of the
+woodblock-print medium: `floor(x)` plus `smoothstep(0.85, 1.0, x - floor(x))`), keeping
+colours non-negative (`max(c, vec3(0.0))`), choosing a branch by a mask. Without them, even
+the smallest per-pixel helper functions cannot be written. Writing `max(t, 0)` as
+`(t + sqrt(t * t)) / 2` would change the rounding and is not an option for a faithful port.
+
+Request: `f32` comparison and `select` in `FExpr`, with `min`, `max`, `clamp`, `abs` and
+`smoothstep` (as its defining formula with one rounding per operation) defined from them;
+WGSL leaves the precision of `smoothstep` to its formula, so a fixed formula is what both
+targets can share.
+
+## 25. No vector types
+
+Status: new (related: takakazu #172, complex and structured types have no realization over
+scalar semantics).
+
+The shaders compute on `vec2<f32>`, `vec3<f32>` and `vec4<f32>` (colours, positions), with
+componentwise arithmetic, scalar-times-vector, `dot`, `length`, `normalize` and `mix`. The port
+here writes one `f32` program per colour channel (three functions that differ only in a
+literal) and a caller has to call all three. `dot` and `length` also leave open whether a
+target fuses the multiply-adds.
+
+Request: fixed-size vectors of `f32` as a modelling layer that lowers to scalar operations
+(per component, with a fixed order of the sums in `dot` and `length`), or to WGSL vector types
+with a stated assumption about fusion.
+
+## 26. No `log`, `sin`, `cos`, `atan2`, real `pow`, `floor` or `fract`
+
+Status: `exp` is available at the pin as an `f32` program with a proven error bound
+(`Evidentc.Ir.Exp.program`, `Binary32Real.exp_f32_error`; takakazu #94 is closed); the rest is
+new.
+
+The noise of every medium (`hash21`, `value_noise`) uses `floor` and `fract`; the IR has
+`trunc` only, which differs from `floor` for negative arguments. Directions use `sin`, `cos` and
+`atan2`; tone curves use `pow` with a non-integer exponent and `log` (the geometric mean of the
+scene's luminance in pastel, scratch, manga and shin_hanga: `exp(mean(log(y)))`). The ink step
+ported here needs `log` only of constants, so the workaround was a decimal literal of Rust's
+`f32::ln` of the constant quotient, checked by a test; the original computes it in the shader,
+where WGSL allows 3 ULP.
+
+Request: `floor` (or `select` with `trunc`, item 24) and `fract`; `log` as an `f32` program
+like `Exp.program`, with an error bound; constant folding of `log` and `exp` of literals at
+generation time, with a proven rounding.
+
+## 27. Shader inputs other than scalar parameters
+
+Status: new.
+
+A medium shader is a fragment entry point. It reads textures (`textureLoad`,
+`textureSampleLevel`: the rendered scene, depth, object marks, its own state in watercolor_sim),
+uniforms (`grade`), per-painter parameters from functions of another module
+(`cv_shin_hanga_hand()`), and module-scope `var<private>` state set by an earlier call
+(`WC_MODE`, `CV_FOCUS_AT`); it returns structs, branches with `switch` and `if`, and
+impression_splat accumulates with `atomicAdd`. None of these is in the IR, so a port can only
+take the arithmetic between these reads, as a function of the values read.
+
+Request (one issue each, in increasing size): structs of `f32` as results; uniform parameters
+(as in item 21); texture reads as an abstract input function whose values are parameters of the
+semantics; atomics are probably out of scope.
+
+## 28. A library program cannot be called, only spliced
+
+Status: new (related: takakazu #86, properties of `f32` code do not compose).
+
+To compute `exp(-v * K)` with `Evidentc.Ir.Exp.program`, the port declares `x` itself and then
+appends the declarations of `Exp.program` (`t`, `k`, `r`, `p`) and multiplies by its result
+expression. This depends on the internal names of the library program (a caller parameter
+named `k` or `p` would clash; `F32Program.checked` would reject it, but the caller has to rename
+by hand), and the proof that the spliced program returns `Exp.value` of `x` had to be redone
+(`KoukanEvident.Sumi.program_evalWith`, by unfolding and case analysis on the conversion and the
+bit cast). The error bound of `exp` (`Binary32Real.exp_f32_error`) does not carry over to the
+caller either: the bound of the ink step against the real Beer–Lambert law is an argument in the
+manifest, not a theorem (item 14, takakazu #86).
+
+Request: calls of `f32` programs in `FExpr` (inlined with fresh names by the lowering), with a
+theorem that the call has the callee's value, and error bounds that compose through a call.
+
