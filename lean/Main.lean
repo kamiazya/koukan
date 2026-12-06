@@ -464,7 +464,7 @@ def claims : List Claim := [
 def manifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "xoshiro128++ (output rotl(s0 + s3, 7) + s0), seeded by two SplitMix64 outputs split into four words; next_f32 = (u >> 8) * 2^-24; signed = next_f32 * 2 - 1; free functions mix64, unit_of, mix32, xorshift32, xorshift64"),
-    ("evidentc", Json.str "git cebfafab8a847fc747ea6c0793236c374a0444fc"),
+    ("evidentc", Json.str "git f6d73727746c92b395f093c97a660da5debaa4f4"),
     ("claims", claimsJson 1 claims),
     ("rewrites", Ir.Log.manifestMember 1
       [("xoshiro128pp_seed_words", seedWordsSource.rewrite.2), ("splitmix64_mix", mixWordsSource.rewrite.2),
@@ -595,7 +595,7 @@ def skyClaims : List Claim := [
 def skyManifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "Rayleigh scattering coefficient of air K / λ⁴ (1/km, λ in µm, K = 0.00124062), from koukan-nature sky::atmosphere (rayleigh_scatter): per band λ = (415 + 30 k) / 1000, k = 0 .. 9, and per wavelength in nm; evaluated as K / ((λ_nm / 1000)²)²"),
-    ("evidentc", Json.str "git cebfafab8a847fc747ea6c0793236c374a0444fc"),
+    ("evidentc", Json.str "git f6d73727746c92b395f093c97a660da5debaa4f4"),
     ("claims", claimsJson 1 skyClaims)]
 
 end SkyGen
@@ -763,7 +763,7 @@ def waterManifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "one step of koukan-nature water::grid::GridWater::tick (device branch: Hugo Elias's 2-D water, C^2 = 1/2, cross stencil, damping factor on the whole new height) on 128 x 128 f32 cells; border cells not written; the caller swaps now and before"),
     ("original", Json.str "original koukan sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-nature/src/water/grid.rs"),
-    ("evidentc", Json.str "git cebfafab8a847fc747ea6c0793236c374a0444fc"),
+    ("evidentc", Json.str "git f6d73727746c92b395f093c97a660da5debaa4f4"),
     ("claims", claimsJson 1 waterClaims)]
 
 end WaterGen
@@ -874,7 +874,7 @@ def sumiManifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "the ink of koukan-art's sumi medium (fs_sumi): color = paper * wash * exp(-v * log(SUMI_PAPER / SUMI_INK)) per channel of linear RGB (Beer–Lambert), SUMI_PAPER = (0.90, 0.87, 0.80), SUMI_INK = (0.035, 0.037, 0.045); exp is evidentc's f32 program Evidentc.Ir.Exp.program and the constant log is a literal"),
     ("original", Json.str "original koukan sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-art/shaders/sumi.wgsl (line 470)"),
-    ("evidentc", Json.str "git cebfafab8a847fc747ea6c0793236c374a0444fc"),
+    ("evidentc", Json.str "git f6d73727746c92b395f093c97a660da5debaa4f4"),
     ("claims", claimsJson 1 sumiClaims)]
 
 end SumiGen
@@ -1021,7 +1021,7 @@ def colorManifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "the colour and noise helpers of koukan-art's painting-style shaders (color.wgsl): oklab and from_oklab (OKLab, Björn Ottosson 2020; one function per component), luma (Rec. 709), hash21 and value_noise, over f32 with one rounding per literal and operation; dot left to right, mix as a * (1 - t) + b * t, floor from trunc and a comparison, fract(x) = x - floor(x), and pow(x, 1/3) replaced by a cube root from exact scaling, a cubic and Newton steps (KoukanEvident.Color.cbrtR)"),
     ("original", Json.str "original koukan-art sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-art/shaders/color.wgsl (all five functions; a hand copy is crate/tests/color_original.wgsl)"),
-    ("evidentc", Json.str "git cebfafab8a847fc747ea6c0793236c374a0444fc"),
+    ("evidentc", Json.str "git f6d73727746c92b395f093c97a660da5debaa4f4"),
     ("claims", claimsJson 1 colorClaims)]
 
 end ColorGen

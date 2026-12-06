@@ -1,6 +1,6 @@
 {
   "model": "Rayleigh scattering coefficient of air K / λ⁴ (1/km, λ in µm, K = 0.00124062), from koukan-nature sky::atmosphere (rayleigh_scatter): per band λ = (415 + 30 k) / 1000, k = 0 .. 9, and per wavelength in nm; evaluated as K / ((λ_nm / 1000)²)²",
-  "evidentc": "git cebfafab8a847fc747ea6c0793236c374a0444fc",
+  "evidentc": "git f6d73727746c92b395f093c97a660da5debaa4f4",
   "claims": [
     {"claim": "ir_programs_denote_f32_reading", "status": "proven", "evidence": "KoukanEvident.Sky.bandProgram_eval, nmProgram_eval (and _evalWith for every Evidentc.Binary32Ops); skyPrograms_checked (decide)", "scope": "the Evidentc.Ir.F32Program programs rayleigh_band(k: u32) and rayleigh_nm(wavelength_nm: f32) return the model's f32 reading K / ((λ / 1000)²)² (λ = 415 + 30 k for the band) with one rounding per literal and per operation, on every input; under the IR's semantics that is IEEE 754 binary32 with round to nearest, ties to even (Evidentc.Binary32.rne)"},
     {"claim": "ir_lowering_exact", "status": "proven", "evidence": "Evidentc.Ir.F32Program.toRust_evalF32, toWgsl_evalF32, toWgsl_noConstArith; instances KoukanEvident.Sky.bandRust_evalF32, bandWgsl_evalF32, nmRust_evalF32, nmWgsl_evalF32, skyWgsl_noConstArith", "scope": "the Rust and WGSL ASTs return the f32 reading on every input for every binary32 interface (so in particular for every rounding, as long as each operation is a function of its operands), and no WGSL +, * or / is a const-expression"},
