@@ -1,0 +1,275 @@
+{
+  "note": "static count of naga 30.0.2 IR expressions per function, the same counter on the generated WESL (plain WGSL) and on the hand copies of the original WGSL, not a benchmark. Counted: binary operators (arithmetic, bitwise, shifts, comparisons, named by the operand type for comparisons and by the result type otherwise), unary operators, select, math built-ins (named by the type of their first argument), relational built-ins and conversions/bitcasts (as); each occurrence in the function body once, loops not expanded; calls are listed separately and are not operations. Not counted: literals, constants, composes, splats, swizzles, accesses, loads and stores, control flow. lanes weights each occurrence by the number of components of the type it is named by (vec3<f32>.mul counts 3; dot and length count the components of their argument, not their multiplications and additions). naga's frontend folds an operation whose operands are all constant expressions (literals, const declarations and built-ins of them) before it reaches the IR, on both sides alike: 2.0 * 3.0, 1.0 / 3.0 and log(K / K) with const K are one literal and are not counted; a let binding is not a constant expression, so (1.0 - e) with let e = 0.6 is counted (the generated code binds some literals with let, e.g. let e06: f32 = 0.6, and the arithmetic on them is counted where a driver may fold it). A pair totals the functions a kernel of tests/gpu.rs calls and every function they call, each once. A built-in counts as one operation however the driver implements it, so a kernel whose original calls pow, exp or dot where the generated code spells the same function out in arithmetic (evidentc's exp program, the cube root, clamp as two selects) shows a large ratio for that reason (generated_more and original_more show which kinds). Says nothing about the driver's compiler, scheduling, memory, registers or speed (bash check.sh speed measures speed)",
+  "modules": {
+    "original/sumi": {
+      "source": "tests/sumi_original.wgsl",
+      "functions": {
+        "original_ink": {"static": {"f32.neg": 1, "vec3<f32>.exp": 1, "vec3<f32>.mul": 3}, "calls": {}, "expressions": 5, "lanes": 13}
+      }
+    },
+    "original/color": {
+      "source": "tests/color_original.wgsl, and cbrt_kernel (the cube root of the cbrt kernel of tests/gpu.rs)",
+      "functions": {
+        "cbrt_kernel": {"static": {"vec3<f32>.max": 1, "vec3<f32>.pow": 1}, "calls": {}, "expressions": 2, "lanes": 6},
+        "from_oklab": {"static": {"f32.add": 2, "f32.mul": 6, "f32.sub": 4, "vec3<f32>.dot": 3, "vec3<f32>.max": 1, "vec3<f32>.mul": 2}, "calls": {}, "expressions": 18, "lanes": 30},
+        "hash21": {"static": {"f32.add": 1, "f32.fract": 1, "f32.mul": 1, "vec2<f32>.add": 2, "vec2<f32>.dot": 1, "vec2<f32>.fract": 1, "vec2<f32>.mul": 1}, "calls": {}, "expressions": 8, "lanes": 13},
+        "luma": {"static": {"vec3<f32>.dot": 1}, "calls": {}, "expressions": 1, "lanes": 3},
+        "oklab": {"static": {"vec3<f32>.dot": 6, "vec3<f32>.max": 1, "vec3<f32>.pow": 1}, "calls": {}, "expressions": 8, "lanes": 24},
+        "value_noise": {"static": {"f32.mix": 3, "vec2<f32>.add": 3, "vec2<f32>.floor": 1, "vec2<f32>.fract": 1, "vec2<f32>.mul": 3, "vec2<f32>.sub": 1}, "calls": {"hash21": 4}, "expressions": 12, "lanes": 21}
+      }
+    },
+    "original/brush": {
+      "source": "tests/brush_original.wgsl",
+      "functions": {
+        "cv_stroke_lift": {"static": {"f32.mix": 1}, "calls": {}, "expressions": 1, "lanes": 1},
+        "cv_stroke_width": {"static": {"f32.add": 2, "f32.clamp": 1, "f32.div": 2, "f32.max": 2, "f32.mix": 3, "f32.mul": 4, "f32.pow": 1, "f32.smoothstep": 2, "f32.sqrt": 1, "f32.sub": 3}, "calls": {"cv_stroke_lift": 1}, "expressions": 21, "lanes": 21}
+      }
+    },
+    "original/marks": {
+      "source": "tests/brush_original.wgsl, tests/color_original.wgsl, tests/marks_original.wgsl",
+      "functions": {
+        "cv_stroke_bend": {"static": {"f32.mul": 4, "f32.sub": 1}, "calls": {}, "expressions": 5, "lanes": 5},
+        "cv_stroke_lift": {"static": {"f32.mix": 1}, "calls": {}, "expressions": 1, "lanes": 1},
+        "cv_stroke_outline": {"static": {"f32.abs": 2, "f32.add": 2, "f32.div": 1, "f32.max": 4, "f32.min": 2, "f32.mul": 6, "f32.neg": 1, "f32.smoothstep": 1, "f32.sub": 7, "vec2<f32>.length": 1, "vec2<f32>.max": 1}, "calls": {"value_noise": 1}, "expressions": 28, "lanes": 30},
+        "cv_stroke_paint": {"static": {"f32.add": 8, "f32.clamp": 1, "f32.div": 4, "f32.exp": 2, "f32.max": 2, "f32.mix": 3, "f32.mul": 21, "f32.neg": 2, "f32.pow": 3, "f32.sin": 1, "f32.smoothstep": 5, "f32.sub": 9}, "calls": {"value_noise": 1}, "expressions": 61, "lanes": 61},
+        "cv_stroke_split": {"static": {"f32.div": 2, "f32.max": 2, "f32.mix": 1, "f32.mul": 10, "f32.smoothstep": 3, "f32.step": 1, "f32.sub": 4}, "calls": {"cv_stroke_lift": 1, "value_noise": 2}, "expressions": 23, "lanes": 23},
+        "cv_stroke_width": {"static": {"f32.add": 2, "f32.clamp": 1, "f32.div": 2, "f32.max": 2, "f32.mix": 3, "f32.mul": 4, "f32.pow": 1, "f32.smoothstep": 2, "f32.sqrt": 1, "f32.sub": 3}, "calls": {"cv_stroke_lift": 1}, "expressions": 21, "lanes": 21},
+        "from_oklab": {"static": {"f32.add": 2, "f32.mul": 6, "f32.sub": 4, "vec3<f32>.dot": 3, "vec3<f32>.max": 1, "vec3<f32>.mul": 2}, "calls": {}, "expressions": 18, "lanes": 30},
+        "hash21": {"static": {"f32.add": 1, "f32.fract": 1, "f32.mul": 1, "vec2<f32>.add": 2, "vec2<f32>.dot": 1, "vec2<f32>.fract": 1, "vec2<f32>.mul": 1}, "calls": {}, "expressions": 8, "lanes": 13},
+        "luma": {"static": {"vec3<f32>.dot": 1}, "calls": {}, "expressions": 1, "lanes": 3},
+        "oklab": {"static": {"vec3<f32>.dot": 6, "vec3<f32>.max": 1, "vec3<f32>.pow": 1}, "calls": {}, "expressions": 8, "lanes": 24},
+        "value_noise": {"static": {"f32.mix": 3, "vec2<f32>.add": 3, "vec2<f32>.floor": 1, "vec2<f32>.fract": 1, "vec2<f32>.mul": 3, "vec2<f32>.sub": 1}, "calls": {"hash21": 4}, "expressions": 12, "lanes": 21}
+      }
+    },
+    "generated/rng": {
+      "source": "src/rng.wesl",
+      "functions": {
+        "mix32": {"static": {"u32.add": 1, "u32.mul": 2, "u32.shr": 3, "u32.xor": 3}, "calls": {}, "expressions": 9, "lanes": 9},
+        "splitmix64_mix": {"static": {"u32.add": 14, "u32.mul": 14, "u32.shl": 9, "u32.shr": 22, "u32.xor": 9}, "calls": {}, "expressions": 68, "lanes": 68},
+        "splitmix64_mix_hi": {"static": {}, "calls": {"splitmix64_mix": 1}, "expressions": 0, "lanes": 0},
+        "splitmix64_mix_lo": {"static": {}, "calls": {"splitmix64_mix": 1}, "expressions": 0, "lanes": 0},
+        "unit_of_f32": {"static": {"f32.from_u32": 1, "f32.mul": 1}, "calls": {}, "expressions": 2, "lanes": 2},
+        "unit_of_numerator": {"static": {"u32.add": 18, "u32.lt": 1, "u32.mul": 17, "u32.select": 1, "u32.shl": 12, "u32.shr": 30, "u32.xor": 7}, "calls": {}, "expressions": 86, "lanes": 86},
+        "xorshift32_step": {"static": {"u32.shl": 2, "u32.shr": 1, "u32.xor": 3}, "calls": {}, "expressions": 6, "lanes": 6},
+        "xorshift64_hi": {"static": {}, "calls": {"xorshift64_step": 1}, "expressions": 0, "lanes": 0},
+        "xorshift64_lo": {"static": {}, "calls": {"xorshift64_step": 1}, "expressions": 0, "lanes": 0},
+        "xorshift64_step": {"static": {"u32.shl": 5, "u32.shr": 4, "u32.xor": 9}, "calls": {}, "expressions": 18, "lanes": 18},
+        "xoshiro128pp_next_f32": {"static": {}, "calls": {"xoshiro128pp_next_u32": 1, "xoshiro128pp_unit_f32": 1}, "expressions": 0, "lanes": 0},
+        "xoshiro128pp_next_s0": {"static": {"u32.xor": 2}, "calls": {}, "expressions": 2, "lanes": 2},
+        "xoshiro128pp_next_s1": {"static": {"u32.xor": 2}, "calls": {}, "expressions": 2, "lanes": 2},
+        "xoshiro128pp_next_s2": {"static": {"u32.shl": 1, "u32.xor": 2}, "calls": {}, "expressions": 3, "lanes": 3},
+        "xoshiro128pp_next_s3": {"static": {"u32.shl": 1, "u32.shr": 1, "u32.xor": 3}, "calls": {}, "expressions": 5, "lanes": 5},
+        "xoshiro128pp_next_u32": {"static": {}, "calls": {"xoshiro128pp_next_s0": 1, "xoshiro128pp_next_s1": 1, "xoshiro128pp_next_s2": 1, "xoshiro128pp_next_s3": 1, "xoshiro128pp_output": 1}, "expressions": 0, "lanes": 0},
+        "xoshiro128pp_output": {"static": {"u32.add": 3, "u32.shl": 1, "u32.shr": 1, "u32.xor": 1}, "calls": {}, "expressions": 6, "lanes": 6},
+        "xoshiro128pp_seed": {"static": {}, "calls": {"xoshiro128pp_seed_words": 1}, "expressions": 0, "lanes": 0},
+        "xoshiro128pp_seed_s0": {"static": {}, "calls": {"xoshiro128pp_seed_words": 1}, "expressions": 0, "lanes": 0},
+        "xoshiro128pp_seed_s1": {"static": {}, "calls": {"xoshiro128pp_seed_words": 1}, "expressions": 0, "lanes": 0},
+        "xoshiro128pp_seed_s2": {"static": {}, "calls": {"xoshiro128pp_seed_words": 1}, "expressions": 0, "lanes": 0},
+        "xoshiro128pp_seed_s3": {"static": {}, "calls": {"xoshiro128pp_seed_words": 1}, "expressions": 0, "lanes": 0},
+        "xoshiro128pp_seed_words": {"static": {"u32.add": 34, "u32.lt": 2, "u32.mul": 28, "u32.select": 2, "u32.shl": 18, "u32.shr": 44, "u32.xor": 18}, "calls": {}, "expressions": 146, "lanes": 146},
+        "xoshiro128pp_signed": {"static": {}, "calls": {"xoshiro128pp_next_u32": 1, "xoshiro128pp_signed_f32": 1}, "expressions": 0, "lanes": 0},
+        "xoshiro128pp_signed_f32": {"static": {"f32.from_u32": 1, "f32.mul": 2, "f32.sub": 1, "u32.shr": 1}, "calls": {}, "expressions": 5, "lanes": 5},
+        "xoshiro128pp_unit_f32": {"static": {"f32.from_u32": 1, "f32.mul": 1, "u32.shr": 1}, "calls": {}, "expressions": 3, "lanes": 3}
+      }
+    },
+    "generated/sky": {
+      "source": "src/sky.wesl",
+      "functions": {
+        "rayleigh_band": {"static": {"f32.add": 4, "f32.div": 5, "f32.from_u32": 4, "f32.mul": 7}, "calls": {}, "expressions": 20, "lanes": 20},
+        "rayleigh_nm": {"static": {"f32.div": 5, "f32.mul": 3}, "calls": {}, "expressions": 8, "lanes": 8}
+      }
+    },
+    "generated/water": {
+      "source": "src/water.wesl",
+      "functions": {
+        "water_tick": {"static": {"f32.add": 3, "f32.mul": 2, "f32.sub": 1, "u32.add": 27, "u32.lt": 2, "u32.mul": 7}, "calls": {}, "expressions": 42, "lanes": 42}
+      }
+    },
+    "generated/sumi": {
+      "source": "src/sumi.wesl",
+      "functions": {
+        "sumi_ink_b": {"static": {"f32.add": 8, "f32.bitcast_from_u32": 1, "f32.mul": 14, "f32.sub": 4, "f32.trunc": 1, "u32.from_f32": 1, "u32.shl": 1}, "calls": {}, "expressions": 30, "lanes": 30},
+        "sumi_ink_g": {"static": {"f32.add": 8, "f32.bitcast_from_u32": 1, "f32.mul": 14, "f32.sub": 4, "f32.trunc": 1, "u32.from_f32": 1, "u32.shl": 1}, "calls": {}, "expressions": 30, "lanes": 30},
+        "sumi_ink_r": {"static": {"f32.add": 8, "f32.bitcast_from_u32": 1, "f32.mul": 14, "f32.sub": 4, "f32.trunc": 1, "u32.from_f32": 1, "u32.shl": 1}, "calls": {}, "expressions": 30, "lanes": 30}
+      }
+    },
+    "generated/color": {
+      "source": "src/color.wesl",
+      "functions": {
+        "from_oklab_b": {"static": {"f32.add": 3, "f32.lt": 1, "f32.mul": 15, "f32.select": 1, "f32.sub": 5}, "calls": {}, "expressions": 25, "lanes": 25},
+        "from_oklab_g": {"static": {"f32.add": 2, "f32.lt": 1, "f32.mul": 15, "f32.select": 1, "f32.sub": 6}, "calls": {}, "expressions": 25, "lanes": 25},
+        "from_oklab_r": {"static": {"f32.add": 3, "f32.lt": 1, "f32.mul": 15, "f32.select": 1, "f32.sub": 5}, "calls": {}, "expressions": 25, "lanes": 25},
+        "hash21": {"static": {"f32.add": 6, "f32.lt": 3, "f32.mul": 5, "f32.select": 3, "f32.sub": 6, "f32.trunc": 3}, "calls": {}, "expressions": 26, "lanes": 26},
+        "luma": {"static": {"f32.add": 2, "f32.mul": 3}, "calls": {}, "expressions": 5, "lanes": 5},
+        "oklab_a": {"static": {"f32.add": 16, "f32.lt": 96, "f32.mul": 222, "f32.select": 96, "f32.sub": 25}, "calls": {}, "expressions": 455, "lanes": 455},
+        "oklab_b": {"static": {"f32.add": 16, "f32.lt": 96, "f32.mul": 222, "f32.select": 96, "f32.sub": 25}, "calls": {}, "expressions": 455, "lanes": 455},
+        "oklab_cbrt": {"static": {"f32.add": 3, "f32.lt": 31, "f32.mul": 70, "f32.select": 31, "f32.sub": 8}, "calls": {}, "expressions": 143, "lanes": 143},
+        "oklab_l": {"static": {"f32.add": 16, "f32.lt": 96, "f32.mul": 222, "f32.select": 96, "f32.sub": 25}, "calls": {}, "expressions": 455, "lanes": 455},
+        "value_noise": {"static": {"f32.add": 33, "f32.lt": 14, "f32.mul": 32, "f32.select": 14, "f32.sub": 33, "f32.trunc": 14}, "calls": {}, "expressions": 140, "lanes": 140}
+      }
+    },
+    "generated/brush": {
+      "source": "src/brush.wesl",
+      "functions": {
+        "cv_stroke_lift": {"static": {"f32.add": 1, "f32.mul": 2, "f32.sub": 1}, "calls": {}, "expressions": 4, "lanes": 4},
+        "cv_stroke_width": {"static": {"f32.add": 7, "f32.div": 4, "f32.lt": 8, "f32.mul": 19, "f32.select": 8, "f32.sqrt": 1, "f32.sub": 12}, "calls": {}, "expressions": 59, "lanes": 59}
+      }
+    },
+    "generated/grading": {
+      "source": "src/grading.wesl",
+      "functions": {
+        "grading_in_00": {"static": {"f32.add": 38, "f32.div": 5, "f32.lt": 5, "f32.mul": 62, "f32.select": 5, "f32.sub": 18}, "calls": {}, "expressions": 133, "lanes": 133},
+        "grading_in_01": {"static": {"f32.add": 38, "f32.div": 5, "f32.lt": 5, "f32.mul": 62, "f32.select": 5, "f32.sub": 18}, "calls": {}, "expressions": 133, "lanes": 133},
+        "grading_in_02": {"static": {"f32.add": 38, "f32.div": 5, "f32.lt": 5, "f32.mul": 62, "f32.select": 5, "f32.sub": 18}, "calls": {}, "expressions": 133, "lanes": 133},
+        "grading_in_10": {"static": {"f32.add": 38, "f32.div": 5, "f32.lt": 5, "f32.mul": 62, "f32.select": 5, "f32.sub": 18}, "calls": {}, "expressions": 133, "lanes": 133},
+        "grading_in_11": {"static": {"f32.add": 38, "f32.div": 5, "f32.lt": 5, "f32.mul": 62, "f32.select": 5, "f32.sub": 18}, "calls": {}, "expressions": 133, "lanes": 133},
+        "grading_in_12": {"static": {"f32.add": 38, "f32.div": 5, "f32.lt": 5, "f32.mul": 62, "f32.select": 5, "f32.sub": 18}, "calls": {}, "expressions": 133, "lanes": 133},
+        "grading_in_20": {"static": {"f32.add": 38, "f32.div": 5, "f32.lt": 5, "f32.mul": 62, "f32.select": 5, "f32.sub": 18}, "calls": {}, "expressions": 133, "lanes": 133},
+        "grading_in_21": {"static": {"f32.add": 38, "f32.div": 5, "f32.lt": 5, "f32.mul": 62, "f32.select": 5, "f32.sub": 18}, "calls": {}, "expressions": 133, "lanes": 133},
+        "grading_in_22": {"static": {"f32.add": 38, "f32.div": 5, "f32.lt": 5, "f32.mul": 62, "f32.select": 5, "f32.sub": 18}, "calls": {}, "expressions": 133, "lanes": 133},
+        "grading_out_00": {"static": {"f32.add": 2, "f32.mul": 3, "f32.sub": 2}, "calls": {}, "expressions": 7, "lanes": 7},
+        "grading_out_01": {"static": {"f32.add": 2, "f32.mul": 3, "f32.sub": 2}, "calls": {}, "expressions": 7, "lanes": 7},
+        "grading_out_02": {"static": {"f32.add": 2, "f32.mul": 3, "f32.sub": 2}, "calls": {}, "expressions": 7, "lanes": 7},
+        "grading_out_10": {"static": {"f32.add": 2, "f32.mul": 3, "f32.sub": 1}, "calls": {}, "expressions": 6, "lanes": 6},
+        "grading_out_11": {"static": {"f32.add": 2, "f32.mul": 3, "f32.sub": 1}, "calls": {}, "expressions": 6, "lanes": 6},
+        "grading_out_12": {"static": {"f32.add": 2, "f32.mul": 3, "f32.sub": 1}, "calls": {}, "expressions": 6, "lanes": 6},
+        "grading_out_20": {"static": {"f32.add": 2, "f32.mul": 3, "f32.sub": 1}, "calls": {}, "expressions": 6, "lanes": 6},
+        "grading_out_21": {"static": {"f32.add": 2, "f32.mul": 3, "f32.sub": 1}, "calls": {}, "expressions": 6, "lanes": 6},
+        "grading_out_22": {"static": {"f32.add": 2, "f32.mul": 3, "f32.sub": 1}, "calls": {}, "expressions": 6, "lanes": 6},
+        "vignette_aspect": {"static": {"f32.add": 1, "f32.div": 1, "f32.from_u32": 2, "f32.lt": 1, "f32.mul": 2, "f32.select": 1, "f32.sub": 2, "u32.lt": 1, "u32.select": 1}, "calls": {}, "expressions": 12, "lanes": 12},
+        "vignette_mid_point": {"static": {"f32.add": 1, "f32.lt": 1, "f32.mul": 5, "f32.select": 1, "f32.sub": 3}, "calls": {}, "expressions": 11, "lanes": 11},
+        "vignette_radius": {"static": {"f32.add": 3, "f32.lt": 1, "f32.mul": 5, "f32.select": 1, "f32.sqrt": 1, "f32.sub": 3}, "calls": {}, "expressions": 14, "lanes": 14},
+        "white_balance_00": {"static": {"f32.add": 110, "f32.div": 5, "f32.lt": 5, "f32.mul": 170, "f32.select": 5, "f32.sub": 20}, "calls": {}, "expressions": 315, "lanes": 315},
+        "white_balance_01": {"static": {"f32.add": 110, "f32.div": 5, "f32.lt": 5, "f32.mul": 170, "f32.select": 5, "f32.sub": 20}, "calls": {}, "expressions": 315, "lanes": 315},
+        "white_balance_02": {"static": {"f32.add": 110, "f32.div": 5, "f32.lt": 5, "f32.mul": 170, "f32.select": 5, "f32.sub": 20}, "calls": {}, "expressions": 315, "lanes": 315},
+        "white_balance_10": {"static": {"f32.add": 110, "f32.div": 5, "f32.lt": 5, "f32.mul": 170, "f32.select": 5, "f32.sub": 19}, "calls": {}, "expressions": 314, "lanes": 314},
+        "white_balance_11": {"static": {"f32.add": 110, "f32.div": 5, "f32.lt": 5, "f32.mul": 170, "f32.select": 5, "f32.sub": 19}, "calls": {}, "expressions": 314, "lanes": 314},
+        "white_balance_12": {"static": {"f32.add": 110, "f32.div": 5, "f32.lt": 5, "f32.mul": 170, "f32.select": 5, "f32.sub": 19}, "calls": {}, "expressions": 314, "lanes": 314},
+        "white_balance_20": {"static": {"f32.add": 110, "f32.div": 5, "f32.lt": 5, "f32.mul": 170, "f32.select": 5, "f32.sub": 19}, "calls": {}, "expressions": 314, "lanes": 314},
+        "white_balance_21": {"static": {"f32.add": 110, "f32.div": 5, "f32.lt": 5, "f32.mul": 170, "f32.select": 5, "f32.sub": 19}, "calls": {}, "expressions": 314, "lanes": 314},
+        "white_balance_22": {"static": {"f32.add": 110, "f32.div": 5, "f32.lt": 5, "f32.mul": 170, "f32.select": 5, "f32.sub": 19}, "calls": {}, "expressions": 314, "lanes": 314}
+      }
+    },
+    "generated/marks": {
+      "source": "src/marks.wesl, and paint_gpu_builtins (MARKS_PAINT_WGSL of tests/gpu.rs)",
+      "functions": {
+        "cv_stroke_bend": {"static": {"f32.mul": 4, "f32.sub": 1}, "calls": {}, "expressions": 5, "lanes": 5},
+        "cv_stroke_outline": {"static": {"f32.add": 38, "f32.div": 2, "f32.lt": 27, "f32.mul": 44, "f32.select": 27, "f32.sqrt": 1, "f32.sub": 43, "f32.trunc": 14}, "calls": {}, "expressions": 196, "lanes": 196},
+        "cv_stroke_paint_along": {"static": {"f32.add": 3, "f32.lt": 2, "f32.mul": 3, "f32.select": 2}, "calls": {}, "expressions": 10, "lanes": 10},
+        "cv_stroke_paint_compose": {"static": {"f32.add": 41, "f32.div": 6, "f32.lt": 25, "f32.mul": 66, "f32.select": 25, "f32.sub": 56, "f32.trunc": 14}, "calls": {}, "expressions": 233, "lanes": 233},
+        "cv_stroke_paint_end_heap": {"static": {"f32.add": 8, "f32.bitcast_from_u32": 1, "f32.div": 1, "f32.lt": 2, "f32.mul": 14, "f32.select": 2, "f32.sub": 6, "f32.trunc": 1, "u32.from_f32": 1, "u32.shl": 1}, "calls": {}, "expressions": 37, "lanes": 37},
+        "cv_stroke_paint_exponent": {"static": {"f32.add": 1, "f32.mul": 2, "f32.sub": 1}, "calls": {}, "expressions": 4, "lanes": 4},
+        "cv_stroke_paint_phase": {"static": {"f32.add": 1, "f32.div": 1, "f32.lt": 1, "f32.mul": 2, "f32.select": 1}, "calls": {}, "expressions": 6, "lanes": 6},
+        "cv_stroke_paint_start_heap": {"static": {"f32.add": 8, "f32.bitcast_from_u32": 1, "f32.div": 1, "f32.lt": 2, "f32.mul": 13, "f32.select": 2, "f32.sub": 5, "f32.trunc": 1, "u32.from_f32": 1, "u32.shl": 1}, "calls": {}, "expressions": 35, "lanes": 35},
+        "cv_stroke_split": {"static": {"f32.add": 68, "f32.div": 4, "f32.lt": 36, "f32.mul": 87, "f32.select": 36, "f32.sub": 81, "f32.trunc": 28}, "calls": {}, "expressions": 340, "lanes": 340},
+        "paint_gpu_builtins": {"static": {"f32.pow": 1, "f32.sin": 1}, "calls": {"cv_stroke_paint_along": 4, "cv_stroke_paint_compose": 1, "cv_stroke_paint_end_heap": 1, "cv_stroke_paint_exponent": 1, "cv_stroke_paint_phase": 1, "cv_stroke_paint_start_heap": 1}, "expressions": 2, "lanes": 2}
+      }
+    }
+  },
+  "pairs": [
+    {
+      "kernel": "sumi ink (ENTRY_SUMI / ENTRY_SUMI_ORIGINAL)",
+      "module": "sumi",
+      "original": {"roots": ["original_ink"], "functions": ["original_ink"], "total": {"static": {"f32.neg": 1, "vec3<f32>.exp": 1, "vec3<f32>.mul": 3}, "calls": {}, "expressions": 5, "lanes": 13}},
+      "generated": {"roots": ["sumi_ink_r", "sumi_ink_g", "sumi_ink_b"], "functions": ["sumi_ink_b", "sumi_ink_g", "sumi_ink_r"], "total": {"static": {"f32.add": 24, "f32.bitcast_from_u32": 3, "f32.mul": 42, "f32.sub": 12, "f32.trunc": 3, "u32.from_f32": 3, "u32.shl": 3}, "calls": {}, "expressions": 90, "lanes": 90}},
+      "lanes_generated_over_original": 6.923,
+      "expressions_generated_over_original": 18.000,
+      "generated_more": {"f32.add": "24 > 0", "f32.bitcast_from_u32": "3 > 0", "f32.mul": "42 > 0", "f32.sub": "12 > 0", "f32.trunc": "3 > 0", "u32.from_f32": "3 > 0", "u32.shl": "3 > 0"},
+      "original_more": {"f32.neg": "1 > 0", "vec3<f32>.exp": "1 > 0", "vec3<f32>.mul": "3 > 0"}
+    },
+    {
+      "kernel": "colour rgb (COLOR_RGB)",
+      "module": "color",
+      "original": {"roots": ["oklab", "luma"], "functions": ["luma", "oklab"], "total": {"static": {"vec3<f32>.dot": 7, "vec3<f32>.max": 1, "vec3<f32>.pow": 1}, "calls": {}, "expressions": 9, "lanes": 27}},
+      "generated": {"roots": ["oklab_l", "oklab_a", "oklab_b", "luma"], "functions": ["luma", "oklab_a", "oklab_b", "oklab_l"], "total": {"static": {"f32.add": 50, "f32.lt": 288, "f32.mul": 669, "f32.select": 288, "f32.sub": 75}, "calls": {}, "expressions": 1370, "lanes": 1370}},
+      "lanes_generated_over_original": 50.741,
+      "expressions_generated_over_original": 152.222,
+      "generated_more": {"f32.add": "50 > 0", "f32.lt": "288 > 0", "f32.mul": "669 > 0", "f32.select": "288 > 0", "f32.sub": "75 > 0"},
+      "original_more": {"vec3<f32>.dot": "7 > 0", "vec3<f32>.max": "1 > 0", "vec3<f32>.pow": "1 > 0"}
+    },
+    {
+      "kernel": "colour lab (COLOR_LAB)",
+      "module": "color",
+      "original": {"roots": ["from_oklab"], "functions": ["from_oklab"], "total": {"static": {"f32.add": 2, "f32.mul": 6, "f32.sub": 4, "vec3<f32>.dot": 3, "vec3<f32>.max": 1, "vec3<f32>.mul": 2}, "calls": {}, "expressions": 18, "lanes": 30}},
+      "generated": {"roots": ["from_oklab_r", "from_oklab_g", "from_oklab_b"], "functions": ["from_oklab_b", "from_oklab_g", "from_oklab_r"], "total": {"static": {"f32.add": 8, "f32.lt": 3, "f32.mul": 45, "f32.select": 3, "f32.sub": 16}, "calls": {}, "expressions": 75, "lanes": 75}},
+      "lanes_generated_over_original": 2.500,
+      "expressions_generated_over_original": 4.167,
+      "generated_more": {"f32.add": "8 > 2", "f32.lt": "3 > 0", "f32.mul": "45 > 6", "f32.select": "3 > 0", "f32.sub": "16 > 4"},
+      "original_more": {"vec3<f32>.dot": "3 > 0", "vec3<f32>.max": "1 > 0", "vec3<f32>.mul": "2 > 0"}
+    },
+    {
+      "kernel": "colour p (COLOR_P)",
+      "module": "color",
+      "original": {"roots": ["hash21", "value_noise"], "functions": ["hash21", "value_noise"], "total": {"static": {"f32.add": 1, "f32.fract": 1, "f32.mix": 3, "f32.mul": 1, "vec2<f32>.add": 5, "vec2<f32>.dot": 1, "vec2<f32>.floor": 1, "vec2<f32>.fract": 2, "vec2<f32>.mul": 4, "vec2<f32>.sub": 1}, "calls": {"hash21": 4}, "expressions": 20, "lanes": 34}},
+      "generated": {"roots": ["hash21", "value_noise"], "functions": ["hash21", "value_noise"], "total": {"static": {"f32.add": 39, "f32.lt": 17, "f32.mul": 37, "f32.select": 17, "f32.sub": 39, "f32.trunc": 17}, "calls": {}, "expressions": 166, "lanes": 166}},
+      "lanes_generated_over_original": 4.882,
+      "expressions_generated_over_original": 8.300,
+      "generated_more": {"f32.add": "39 > 1", "f32.lt": "17 > 0", "f32.mul": "37 > 1", "f32.select": "17 > 0", "f32.sub": "39 > 0", "f32.trunc": "17 > 0"},
+      "original_more": {"f32.fract": "1 > 0", "f32.mix": "3 > 0", "vec2<f32>.add": "5 > 0", "vec2<f32>.dot": "1 > 0", "vec2<f32>.floor": "1 > 0", "vec2<f32>.fract": "2 > 0", "vec2<f32>.mul": "4 > 0", "vec2<f32>.sub": "1 > 0"}
+    },
+    {
+      "kernel": "colour cbrt (COLOR_CBRT)",
+      "module": "color",
+      "original": {"roots": ["cbrt_kernel"], "functions": ["cbrt_kernel"], "total": {"static": {"vec3<f32>.max": 1, "vec3<f32>.pow": 1}, "calls": {}, "expressions": 2, "lanes": 6}},
+      "generated": {"roots": ["oklab_cbrt"], "functions": ["oklab_cbrt"], "total": {"static": {"f32.add": 3, "f32.lt": 31, "f32.mul": 70, "f32.select": 31, "f32.sub": 8}, "calls": {}, "expressions": 143, "lanes": 143}},
+      "lanes_generated_over_original": 23.833,
+      "expressions_generated_over_original": 71.500,
+      "generated_more": {"f32.add": "3 > 0", "f32.lt": "31 > 0", "f32.mul": "70 > 0", "f32.select": "31 > 0", "f32.sub": "8 > 0"},
+      "original_more": {"vec3<f32>.max": "1 > 0", "vec3<f32>.pow": "1 > 0"}
+    },
+    {
+      "kernel": "brush stroke (BRUSH_ENTRY)",
+      "module": "brush",
+      "original": {"roots": ["cv_stroke_lift", "cv_stroke_width"], "functions": ["cv_stroke_lift", "cv_stroke_width"], "total": {"static": {"f32.add": 2, "f32.clamp": 1, "f32.div": 2, "f32.max": 2, "f32.mix": 4, "f32.mul": 4, "f32.pow": 1, "f32.smoothstep": 2, "f32.sqrt": 1, "f32.sub": 3}, "calls": {"cv_stroke_lift": 1}, "expressions": 22, "lanes": 22}},
+      "generated": {"roots": ["cv_stroke_lift", "cv_stroke_width"], "functions": ["cv_stroke_lift", "cv_stroke_width"], "total": {"static": {"f32.add": 8, "f32.div": 4, "f32.lt": 8, "f32.mul": 21, "f32.select": 8, "f32.sqrt": 1, "f32.sub": 13}, "calls": {}, "expressions": 63, "lanes": 63}},
+      "lanes_generated_over_original": 2.864,
+      "expressions_generated_over_original": 2.864,
+      "generated_more": {"f32.add": "8 > 2", "f32.div": "4 > 2", "f32.lt": "8 > 0", "f32.mul": "21 > 4", "f32.select": "8 > 0", "f32.sub": "13 > 3"},
+      "original_more": {"f32.clamp": "1 > 0", "f32.max": "2 > 0", "f32.mix": "4 > 0", "f32.pow": "1 > 0", "f32.smoothstep": "2 > 0"}
+    },
+    {
+      "kernel": "marks bend",
+      "module": "marks",
+      "original": {"roots": ["cv_stroke_bend"], "functions": ["cv_stroke_bend"], "total": {"static": {"f32.mul": 4, "f32.sub": 1}, "calls": {}, "expressions": 5, "lanes": 5}},
+      "generated": {"roots": ["cv_stroke_bend"], "functions": ["cv_stroke_bend"], "total": {"static": {"f32.mul": 4, "f32.sub": 1}, "calls": {}, "expressions": 5, "lanes": 5}},
+      "lanes_generated_over_original": 1.000,
+      "expressions_generated_over_original": 1.000,
+      "generated_more": {},
+      "original_more": {}
+    },
+    {
+      "kernel": "marks split",
+      "module": "marks",
+      "original": {"roots": ["cv_stroke_split"], "functions": ["cv_stroke_lift", "cv_stroke_split", "hash21", "value_noise"], "total": {"static": {"f32.add": 1, "f32.div": 2, "f32.fract": 1, "f32.max": 2, "f32.mix": 5, "f32.mul": 11, "f32.smoothstep": 3, "f32.step": 1, "f32.sub": 4, "vec2<f32>.add": 5, "vec2<f32>.dot": 1, "vec2<f32>.floor": 1, "vec2<f32>.fract": 2, "vec2<f32>.mul": 4, "vec2<f32>.sub": 1}, "calls": {"cv_stroke_lift": 1, "hash21": 4, "value_noise": 2}, "expressions": 44, "lanes": 58}},
+      "generated": {"roots": ["cv_stroke_split"], "functions": ["cv_stroke_split"], "total": {"static": {"f32.add": 68, "f32.div": 4, "f32.lt": 36, "f32.mul": 87, "f32.select": 36, "f32.sub": 81, "f32.trunc": 28}, "calls": {}, "expressions": 340, "lanes": 340}},
+      "lanes_generated_over_original": 5.862,
+      "expressions_generated_over_original": 7.727,
+      "generated_more": {"f32.add": "68 > 1", "f32.div": "4 > 2", "f32.lt": "36 > 0", "f32.mul": "87 > 11", "f32.select": "36 > 0", "f32.sub": "81 > 4", "f32.trunc": "28 > 0"},
+      "original_more": {"f32.fract": "1 > 0", "f32.max": "2 > 0", "f32.mix": "5 > 0", "f32.smoothstep": "3 > 0", "f32.step": "1 > 0", "vec2<f32>.add": "5 > 0", "vec2<f32>.dot": "1 > 0", "vec2<f32>.floor": "1 > 0", "vec2<f32>.fract": "2 > 0", "vec2<f32>.mul": "4 > 0", "vec2<f32>.sub": "1 > 0"}
+    },
+    {
+      "kernel": "marks outline",
+      "module": "marks",
+      "original": {"roots": ["cv_stroke_outline"], "functions": ["cv_stroke_outline", "hash21", "value_noise"], "total": {"static": {"f32.abs": 2, "f32.add": 3, "f32.div": 1, "f32.fract": 1, "f32.max": 4, "f32.min": 2, "f32.mix": 3, "f32.mul": 7, "f32.neg": 1, "f32.smoothstep": 1, "f32.sub": 7, "vec2<f32>.add": 5, "vec2<f32>.dot": 1, "vec2<f32>.floor": 1, "vec2<f32>.fract": 2, "vec2<f32>.length": 1, "vec2<f32>.max": 1, "vec2<f32>.mul": 4, "vec2<f32>.sub": 1}, "calls": {"hash21": 4, "value_noise": 1}, "expressions": 48, "lanes": 64}},
+      "generated": {"roots": ["cv_stroke_outline"], "functions": ["cv_stroke_outline"], "total": {"static": {"f32.add": 38, "f32.div": 2, "f32.lt": 27, "f32.mul": 44, "f32.select": 27, "f32.sqrt": 1, "f32.sub": 43, "f32.trunc": 14}, "calls": {}, "expressions": 196, "lanes": 196}},
+      "lanes_generated_over_original": 3.062,
+      "expressions_generated_over_original": 4.083,
+      "generated_more": {"f32.add": "38 > 3", "f32.div": "2 > 1", "f32.lt": "27 > 0", "f32.mul": "44 > 7", "f32.select": "27 > 0", "f32.sqrt": "1 > 0", "f32.sub": "43 > 7", "f32.trunc": "14 > 0"},
+      "original_more": {"f32.abs": "2 > 0", "f32.fract": "1 > 0", "f32.max": "4 > 0", "f32.min": "2 > 0", "f32.mix": "3 > 0", "f32.neg": "1 > 0", "f32.smoothstep": "1 > 0", "vec2<f32>.add": "5 > 0", "vec2<f32>.dot": "1 > 0", "vec2<f32>.floor": "1 > 0", "vec2<f32>.fract": "2 > 0", "vec2<f32>.length": "1 > 0", "vec2<f32>.max": "1 > 0", "vec2<f32>.mul": "4 > 0", "vec2<f32>.sub": "1 > 0"}
+    },
+    {
+      "kernel": "marks paint (paint_gpu_builtins)",
+      "module": "marks",
+      "original": {"roots": ["cv_stroke_paint"], "functions": ["cv_stroke_paint", "hash21", "value_noise"], "total": {"static": {"f32.add": 9, "f32.clamp": 1, "f32.div": 4, "f32.exp": 2, "f32.fract": 1, "f32.max": 2, "f32.mix": 6, "f32.mul": 22, "f32.neg": 2, "f32.pow": 3, "f32.sin": 1, "f32.smoothstep": 5, "f32.sub": 9, "vec2<f32>.add": 5, "vec2<f32>.dot": 1, "vec2<f32>.floor": 1, "vec2<f32>.fract": 2, "vec2<f32>.mul": 4, "vec2<f32>.sub": 1}, "calls": {"hash21": 4, "value_noise": 1}, "expressions": 81, "lanes": 95}},
+      "generated": {"roots": ["paint_gpu_builtins"], "functions": ["cv_stroke_paint_along", "cv_stroke_paint_compose", "cv_stroke_paint_end_heap", "cv_stroke_paint_exponent", "cv_stroke_paint_phase", "cv_stroke_paint_start_heap", "paint_gpu_builtins"], "total": {"static": {"f32.add": 62, "f32.bitcast_from_u32": 2, "f32.div": 9, "f32.lt": 32, "f32.mul": 100, "f32.pow": 1, "f32.select": 32, "f32.sin": 1, "f32.sub": 68, "f32.trunc": 16, "u32.from_f32": 2, "u32.shl": 2}, "calls": {"cv_stroke_paint_along": 4, "cv_stroke_paint_compose": 1, "cv_stroke_paint_end_heap": 1, "cv_stroke_paint_exponent": 1, "cv_stroke_paint_phase": 1, "cv_stroke_paint_start_heap": 1}, "expressions": 327, "lanes": 327}},
+      "lanes_generated_over_original": 3.442,
+      "expressions_generated_over_original": 4.037,
+      "generated_more": {"f32.add": "62 > 9", "f32.bitcast_from_u32": "2 > 0", "f32.div": "9 > 4", "f32.lt": "32 > 0", "f32.mul": "100 > 22", "f32.select": "32 > 0", "f32.sub": "68 > 9", "f32.trunc": "16 > 0", "u32.from_f32": "2 > 0", "u32.shl": "2 > 0"},
+      "original_more": {"f32.clamp": "1 > 0", "f32.exp": "2 > 0", "f32.fract": "1 > 0", "f32.max": "2 > 0", "f32.mix": "6 > 0", "f32.neg": "2 > 0", "f32.pow": "3 > 1", "f32.smoothstep": "5 > 0", "vec2<f32>.add": "5 > 0", "vec2<f32>.dot": "1 > 0", "vec2<f32>.floor": "1 > 0", "vec2<f32>.fract": "2 > 0", "vec2<f32>.mul": "4 > 0", "vec2<f32>.sub": "1 > 0"}
+    }
+  ],
+  "unpaired": {
+    "original": ["marks/cv_stroke_width", "marks/from_oklab", "marks/luma", "marks/oklab"],
+    "generated": ["grading/grading_in_00", "grading/grading_in_01", "grading/grading_in_02", "grading/grading_in_10", "grading/grading_in_11", "grading/grading_in_12", "grading/grading_in_20", "grading/grading_in_21", "grading/grading_in_22", "grading/grading_out_00", "grading/grading_out_01", "grading/grading_out_02", "grading/grading_out_10", "grading/grading_out_11", "grading/grading_out_12", "grading/grading_out_20", "grading/grading_out_21", "grading/grading_out_22", "grading/vignette_aspect", "grading/vignette_mid_point", "grading/vignette_radius", "grading/white_balance_00", "grading/white_balance_01", "grading/white_balance_02", "grading/white_balance_10", "grading/white_balance_11", "grading/white_balance_12", "grading/white_balance_20", "grading/white_balance_21", "grading/white_balance_22", "rng/mix32", "rng/splitmix64_mix", "rng/splitmix64_mix_hi", "rng/splitmix64_mix_lo", "rng/unit_of_f32", "rng/unit_of_numerator", "rng/xorshift32_step", "rng/xorshift64_hi", "rng/xorshift64_lo", "rng/xorshift64_step", "rng/xoshiro128pp_next_f32", "rng/xoshiro128pp_next_s0", "rng/xoshiro128pp_next_s1", "rng/xoshiro128pp_next_s2", "rng/xoshiro128pp_next_s3", "rng/xoshiro128pp_next_u32", "rng/xoshiro128pp_output", "rng/xoshiro128pp_seed", "rng/xoshiro128pp_seed_s0", "rng/xoshiro128pp_seed_s1", "rng/xoshiro128pp_seed_s2", "rng/xoshiro128pp_seed_s3", "rng/xoshiro128pp_seed_words", "rng/xoshiro128pp_signed", "rng/xoshiro128pp_signed_f32", "rng/xoshiro128pp_unit_f32", "sky/rayleigh_band", "sky/rayleigh_nm", "water/water_tick"]
+  }
+}

@@ -36,7 +36,8 @@ implementation (the original koukan sources, commit `7f08981e`) on the CPU and o
   glam types the original grading uses), `tests/sumi_original.wgsl`, `tests/color_original.wgsl`,
   `tests/brush_original.wgsl`, `tests/marks_original.wgsl` and `benches/speed.rs` are written by hand; `src/*`, the
   `*manifest.json` files (the list of claims and their status), `tests/*vectors.txt` (values of
-  the Lean model) and `cost.json` (static operation counts) are generated. The manifests name the
+  the Lean model) and `cost.json` (static operation counts) are generated; `wgsl-cost.json`
+  (operation counts of the generated and the original WGSL) is written by `tests/wgsl_cost.rs`. The manifests name the
   tests by their paths under `crate/`, which is `crates/generated/` here.
 - `crates/original/`: the parts of the original sources the tests use, copied verbatim or
   trimmed (see its README).
@@ -61,7 +62,9 @@ The steps:
 3. `gen`: regenerates every generated file, including `cost.json`, and fails on any difference.
    Negative control: a `cost.json` with one count changed must differ.
 4. `naga`: validates the WESL modules and the hand copies of the original sumi line, colour
-   helpers, brush stroke and stroke marks (the last after the two files it imports).
+   helpers, brush stroke and stroke marks (the last after the two files it imports); then counts
+   the operations of both (`wgsl-cost.json`, below) and fails on any difference. Negative control:
+   a `wgsl-cost.json` with one count changed must differ.
 5. `cpu`: `cargo test --release` with `-D warnings` (the sky and water tests also in the debug
    profile).
 6. `cpu-neg`: copies of the crate, each with one change to a generated file (23 in total), must
@@ -392,6 +395,47 @@ original to compare with (the original WGSL); they are timed on lavapipe. The co
 has no GPU original. These are measurements on one machine,
 not claims. The static operation counts of the integer functions are `cost.json`, checked by the
 `gen` step.
+
+## Operation counts of the WGSL
+
+`crates/generated/wgsl-cost.json` counts the operations of the generated WESL modules and of the
+hand copies of the original WGSL with one counter, `crates/generated/tests/wgsl_cost.rs` (naga
+30.0.2 as a library, feature `wgsl-cost`; the `naga` step regenerates it and compares). Per
+function: the static occurrences of each kind of naga IR expression (binary and unary operators,
+comparisons, `select`, math built-ins, conversions; named by type, e.g. `f32.mul`,
+`vec3<f32>.pow`), the calls, and `lanes` (each occurrence times the components of its type). Per
+kernel of `tests/gpu.rs` that runs a generated module and the original on the same inputs: the
+totals over the functions the kernel calls and the functions they call, and the kinds each side
+has more of. The cube root of the colour `cbrt` kernel and the paint composition with the GPU's
+`pow` and `sin` are expressions of `tests/gpu.rs`; the counter wraps them into a function and
+checks the text against `tests/gpu.rs`. The generated rng, sky, water and grading modules have
+no original WGSL and are listed as unpaired.
+
+It is a static count, not a benchmark, and not a count of instructions: loops are not expanded,
+a built-in counts as one operation however the driver implements it, and naga's frontend folds an
+operation on constant expressions on both sides alike (a `let` binding of a literal is not one,
+so `(1.) - (e06)` with `let e06: f32 = 0.6` is counted). Most of the difference below is the
+generated code spelling out what the original calls as a built-in: `exp` as evidentc's
+polynomial program, the cube root of `pow(x, 1/3)` as scaling steps, a polynomial and Newton steps, `clamp`,
+`max` and `smoothstep` as `select`s and arithmetic, `floor` and `fract` through `trunc`, and
+`oklab_l`, `_a`, `_b` each recomputing the three cube roots that the original's `oklab` computes
+once.
+
+| kernel | original lanes | generated lanes | generated / original | kinds generated has more of |
+|---|---:|---:|---:|---|
+| sumi ink | 13 | 90 | 6.923 | f32 add, mul, sub, trunc; u32 shl; conversions (`exp` spelled out; original: `vec3<f32>` `exp`, mul) |
+| colour rgb (oklab, luma) | 27 | 1370 | 50.741 | f32 add, mul, sub, lt, select (original: `vec3<f32>` `dot`, `max`, `pow`) |
+| colour lab (from_oklab) | 30 | 75 | 2.500 | f32 add, mul, sub, lt, select |
+| colour p (hash21, value_noise) | 34 | 166 | 4.882 | f32 add, mul, sub, lt, select, trunc |
+| colour cbrt | 6 | 143 | 23.833 | f32 add, mul, sub, lt, select (original: `pow`, `max`) |
+| brush stroke | 22 | 63 | 2.864 | f32 add, mul, sub, div, lt, select |
+| marks bend | 5 | 5 | 1.000 | none |
+| marks split | 58 | 340 | 5.862 | f32 add, mul, sub, div, lt, select, trunc |
+| marks outline | 64 | 196 | 3.062 | f32 add, mul, sub, div, lt, select, sqrt, trunc |
+| marks paint (parts with the GPU's `pow`, `sin`) | 95 | 327 | 3.442 | f32 add, mul, sub, div, lt, select, trunc; u32 shl; conversions |
+
+`expressions_generated_over_original` in the file is the same ratio without the lane weights.
+Whether the extra arithmetic costs time is what `bash check.sh speed` measures.
 
 ## License
 

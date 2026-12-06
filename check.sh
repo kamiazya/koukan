@@ -15,7 +15,9 @@
 #   naga     Validates the WESL modules with naga, and the hand copies of the original sumi line,
 #            colour helpers, brush stroke and stroke marks (crates/generated/tests/sumi_original.wgsl,
 #            color_original.wgsl, brush_original.wgsl, marks_original.wgsl after the two it
-#            imports).
+#            imports); then counts the operations of both with naga (tests/wgsl_cost.rs, feature
+#            wgsl-cost) and fails if crates/generated/wgsl-cost.json differs; negative control: a
+#            copy of wgsl-cost.json with one count changed must differ.
 #   cpu      cargo test --release with -D warnings: the generated code against the original
 #            (crates/original) and the vectors of the Lean model; the sky and water tests also in
 #            the debug profile (the original's sky coefficients depend on the optimization level).
@@ -217,6 +219,23 @@ step_naga() {
   cat crates/generated/tests/brush_original.wgsl crates/generated/tests/color_original.wgsl \
     crates/generated/tests/marks_original.wgsl > out/marks_original_full.wgsl
   naga --input-kind wgsl out/marks_original_full.wgsl
+
+  echo "== static operation counts of the WGSL (wgsl-cost.json) drift check, negative control"
+  # tests/wgsl_cost.rs counts the operations of the generated and the original WGSL with naga (the
+  # library, the version of naga-cli) and writes them to out/wgsl-cost.json; the committed file
+  # must equal it. Negative control: the committed file with one count changed must differ.
+  RUSTFLAGS="-D warnings" WGSL_COST_OUT="$PWD/out/wgsl-cost.json" cargo test --release --locked --offline \
+    --manifest-path crates/generated/Cargo.toml --target-dir out/target --features wgsl-cost --test wgsl_cost \
+    > out/wgsl-cost.txt 2>&1 || { cat out/wgsl-cost.txt; echo "the WGSL operation count failed" >&2; exit 1; }
+  grep -E '^test |test result' out/wgsl-cost.txt
+  cmp out/wgsl-cost.json crates/generated/wgsl-cost.json \
+    || { echo "crates/generated/wgsl-cost.json differs from the counter output" >&2; exit 1; }
+  sed '0,/"f32.mul": 42/s//"f32.mul": 41/' crates/generated/wgsl-cost.json > out/neg-wgsl-cost.json
+  cmp -s out/neg-wgsl-cost.json crates/generated/wgsl-cost.json && { echo "wgsl-cost negative control: the change was not applied" >&2; exit 1; }
+  if cmp -s out/neg-wgsl-cost.json out/wgsl-cost.json; then
+    echo "wgsl-cost negative control: a changed count was not detected" >&2; exit 1
+  fi
+  echo "wgsl-cost negative control: detected"
 }
 
 step_cpu() {
