@@ -2,12 +2,19 @@
 
 Each item is written so that it can be filed as an issue on its own. The items were found
 at evidentc revision `e2985cd300890e2b8b2af74e71a0d29d5f0ad3f9`; the project now builds on
-`cebfafab8a847fc747ea6c0793236c374a0444fc` (takakazu main, with #346, which moved `f32`
-comparison and `selectLt` into the core IR; #128; #89 added wrapping `+`,
+`f6d73727746c92b395f093c97a660da5debaa4f4` (takakazu main). Since the previous pin `cebfafab`, the
+library has wrapping `u32` subtraction in the core IR (#350), states a NaN result of each target
+as any NaN and compares `f32` results with bit equality up to NaN (#366, #370, #379, #412; closes
+#358, item 22), and has declared success and failure outcomes (`Evidentc.Outcomes`, #380); scalar
+parameters (#363), the per-cell storage lowering (#359, #410) and `ln`, `sin` and `cos` (#411, #415)
+are experiments under takakazu's `experiments/`, not in the library. The generated files and
+`cost.json` are unchanged by this move except for the pin they record. The pins before that were
+`cebfafab` (with #346, which moved `f32`
+comparison and `selectLt` into the core IR) and earlier ones (#128; #89 added wrapping `+`,
 `*` and `rotl` to `Evidentc.Ir` with proven Rust and WGSL lowerings, #90 added `f32`, #113
 indexed `f32` programs over several arrays, #126 `u64` values as proven pairs of `u32` words,
 #128 sharing of subexpressions across the declarations at the end of a body).
-Between the previous pin `2dfc7cbe` and this one, takakazu also made the checks of every IR
+After the earlier pin `2dfc7cbe`, takakazu also made the checks of every IR
 program stricter (#116: names must be identifiers that are not keywords; #120: no repeated
 declaration, and Rust integer literals are printed with the suffix `u32`; #121: every name read
 or assigned must be in scope), which this project's programs pass unchanged; the only change
@@ -19,7 +26,7 @@ from the sky formula and are in the second part; item 19 from proving the genera
 functions exact; items 20 to 23 from the water surface grid, in the third part; items 24 to 28
 from the painting-medium shaders of koukan-art (the ink absorption of the ink-wash medium), in the
 fourth part; items 29 to 33 from the colour and noise helpers of the same shaders (OKLab, luma,
-hash and value noise), in the fifth part. "Available at
+hash and value noise), in the fifth part; item 34 from moving the pin to `f6d7372`. "Available at
 the pin" means that the pinned evidentc has the feature and this project does not use it yet. "Workaround" describes what a
 generator outside evidentc had to do instead; none of the workarounds is proven at the level
 of the evidentc lowerings unless stated. "Status" gives the takakazu issue or pull request
@@ -46,13 +53,13 @@ that tracks or resolved the item.
 | 17. No transcendental functions, comparisons or `f64` | open: takakazu #77 (comparisons); new (the rest) |
 | 18. The exact reading needs mathlib | new |
 | 19. No core-only lemma that a scaled integer is exactly representable | new (related: takakazu #93) |
-| 20. Indexed programs lower to one serial loop over function-scope arrays | new |
-| 21. No scalar parameters in indexed programs | new |
-| 22. Rust's NaN bits are not a function of the operands | new |
+| 20. Indexed programs lower to one serial loop over function-scope arrays | open: takakazu #356; an experiment at the pin (`experiments/storage-lowering`, #359, #410), not in the library |
+| 21. No scalar parameters in indexed programs | open: takakazu #357; an experiment at the pin (`experiments/scalar-params`, #363), not in the library |
+| 22. Rust's NaN bits are not a function of the operands | resolved by takakazu #366, #370, #379, #412 (closes #358): NaN results are stated as any NaN; this project's water test already compares that way |
 | 23. The exact reading of an indexed program is stated by hand | new (related: item 18) |
-| 24. No `f32` comparison, `select`, `min`, `max`, `clamp` or `abs` | still missing at the pin and at takakazu main `a8bc7e1` (takakazu #77, closed, added them for `u32` only; item 17) |
+| 24. No `f32` comparison, `select`, `min`, `max`, `clamp` or `abs` | partly resolved by takakazu #346 (#339 closed): `selectLt`, `min`, `max`, `clamp` available at the pin; `selectLt` used by the colour helpers; `abs`, `step`, `smoothstep` missing |
 | 25. No vector types | new (related: takakazu #172) |
-| 26. No `log`, `sin`, `cos`, `atan2`, real `pow`, `floor` or `fract` | `exp` available at the pin (`Evidentc.Ir.Exp`, used here; takakazu #94 closed); the rest new |
+| 26. No `log`, `sin`, `cos`, `atan2`, real `pow`, `floor` or `fract` | `exp` available at the pin (`Evidentc.Ir.Exp`, used here; takakazu #94 closed); `ln`, `sin`, `cos`: experiments at the pin (#411, #415), not in the library; open: takakazu #340 |
 | 27. Shader inputs other than scalar parameters | new |
 | 28. A library program cannot be called, only spliced | new (related: takakazu #86) |
 | 29. No `floor` or `fract` | open: takakazu #340; worked around with `trunc` and `selectLt` |
@@ -60,6 +67,7 @@ that tracks or resolved the item.
 | 31. An `f32` program returns one value | new (related: item 25) |
 | 32. No negation or negative `f32` literals | new |
 | 33. WGSL compilers may reassociate | new (related: item 16, takakazu #73) |
+| 34. `u32` subtraction has no interval in an index | open: takakazu #445 (related: item 20) |
 
 ## 1. The straight-line IR has no wrapping addition or multiplication
 
@@ -477,7 +485,12 @@ is not NaN.
 
 ## 20. Indexed programs lower to one serial loop over function-scope arrays
 
-Status: filed as takakazu #356 (2026-12-05).
+Status: open, takakazu #356. At the pin, takakazu's experiment `experiments/storage-lowering`
+(#359, #410, #416) lowers a checked indexed program to a WGSL compute entry point over storage
+buffers, one cell per invocation, and proves (`toKernel?_dispatch`) that running it once for
+every id, in any order, leaves the arrays of the loop program, under a per-cell check; #410 reads
+scalar parameters from a uniform binding. It is not in the library, so this project cannot use it
+through its dependency on `evidentc`.
 
 `F32IndexedProgram.toWgsl?` prints a function whose parameters are
 `ptr<function, array<f32, N>>` and whose body loops over every cell. A caller must copy the
@@ -495,7 +508,10 @@ invocations write the same cell and none reads a cell that another writes.
 
 ## 21. No scalar parameters in indexed programs
 
-Status: filed as takakazu #357 (2026-12-05).
+Status: open, takakazu #357. At the pin, takakazu's experiment `experiments/scalar-params` (#363)
+adds `f32` and `u32` scalar parameters to indexed programs, bound once per run and printed as
+function parameters, with the Rust and WGSL lowering theorems carried over. It is not in the
+library, so this project still writes the coefficients as literals.
 
 An `F32IndexedProgram` has arrays only, all of the same length, and literals. The general
 form of the original step (`GridWater::tick_fine`, which the current device tiers run through
@@ -508,7 +524,13 @@ lowered to function parameters in Rust and WGSL (or to a uniform binding with it
 
 ## 22. Rust's NaN bits are not a function of the operands
 
-Status: filed as takakazu #358 (2026-12-05).
+Status: resolved by takakazu #366, #370, #379 and #412 (closes #358). `Evidentc.Binary32` (section
+NaN results), `Evidentc.Rust` and `Evidentc.Wgsl` now state that a target's NaN result is any NaN,
+with sign and payload unspecified, so the assumption that a target computes `Binary32.rne` holds
+only up to the bits of NaN results, and define the comparison of `f32` results as bit equality up
+to NaN (the equality itself is a Rust helper in takakazu's `scripts/`, not part of the library).
+This project's water test already compares that way: it asserts that every mismatch is NaN in
+both results and prints how many there are.
 
 The lowering theorems hold for every `Binary32Ops`, an interface in which each operation is a
 function of its operands, and the claims assume that rustc computes one such interface. For
@@ -554,12 +576,13 @@ are what each of them needs.
 
 ## 24. No `f32` comparison, `select`, `min`, `max`, `clamp` or `abs`
 
-Status: partly addressed at the pin `cebfafab` (takakazu #346, refs the open takakazu #339):
+Status: partly resolved by takakazu #346 (takakazu #339 is closed):
 `FExpr.selectLt a b t f` (`t` if `a < b`, IEEE 754 compareQuietLess), and `FExpr.min`,
 `FExpr.max`, `FExpr.clamp` defined from it and printed as the comparison and the choice in both
 targets, never as a built-in. Since an indexed program stores `FExpr` values, they are also
 available in `F32IndexedProgram`. Still missing: `abs`, `step` and `smoothstep`, and `floor`
-(item 26). Not yet used by this project. Before #346, takakazu #77 (closed) had added comparison
+(item 26). `selectLt` is used by the colour helpers (`floor` and the cube root's scaling, items 29
+and 30); `min`, `max` and `clamp` are available at the pin and not used here. Before #346, takakazu #77 (closed) had added comparison
 and `select` for `u32` expressions only.
 
 Every medium shader uses `smoothstep` (which clamps), `clamp`, `max`, `step` or `select` on
@@ -592,7 +615,9 @@ with a stated assumption about fusion.
 ## 26. No `log`, `sin`, `cos`, `atan2`, real `pow`, `floor` or `fract`
 
 Status: `exp` is available at the pin as an `f32` program with a proven error bound
-(`Evidentc.Ir.Exp.program`, `Binary32Real.exp_f32_error`; takakazu #94 is closed); the rest is
+(`Evidentc.Ir.Exp.program`, `Binary32Real.exp_f32_error`; takakazu #94 is closed). `ln` (#411) and
+`sin` and `cos` (#415) are `f32` programs with proven relative error bounds in takakazu's experiment
+`experiments/f32-transcendentals` at the pin, not in the library; open: takakazu #340. The rest is
 new.
 
 The noise of every medium (`hash21`, `value_noise`) uses `floor` and `fract`; the IR has
@@ -766,3 +791,22 @@ Request: a relational semantics of WGSL that admits reassociation (item 16), so 
 about the GPU states what it covers; or a lowering that fixes the order (for example through a
 barrier the WGSL compilers respect), with the conditions under which it does.
 
+# Gaps found when moving the pin to `f6d7372`
+
+## 34. `u32` subtraction has no interval in an index
+
+Status: filed as takakazu #445 (2026-12-06; related: item 20).
+
+takakazu #350 added wrapping `u32` subtraction (`Ir.Expr.sub`) to the core IR, with proven Rust
+(`wrapping_sub`) and WGSL (`-`) lowerings. The water step reads the neighbours `k - 1` and `k - n`,
+and writes them as the wrapping sums `k + (2^32 - 1)` and `k + (2^32 - n)`, which print as
+`wrapping_add(4294967295u32)` and `+ 4294967295u`. With `.sub` they would print as
+`wrapping_sub(1u32)` and `- 1u`. But `Ir.Expr.bound`, the interval from which
+`F32IndexedProgram.checked` proves every index below the length, has no case for `.sub`, so an
+index written with it has no interval and the program is refused. Checked at the pin: the west
+index `cellIndex 128 - 1` has no bound, a one-load program that reads it fails the check, and the
+same program with the wrapping sum passes. This project keeps the wrapping sums.
+
+Request: a case of `Expr.bound` for `a - b`, with `a` in `[la, ha)` and `b` in `[lb, hb)`: when no
+difference wraps (`hb - 1 ≤ la`), the difference is in `[la - (hb - 1), ha - lb)`; with its case of
+`Expr.bound_sound`.
