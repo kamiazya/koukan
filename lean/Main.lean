@@ -1114,7 +1114,7 @@ def brushManifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "the width shape of one brush stroke of koukan-art's painting-style shaders (brush.wgsl): cv_stroke_lift(speed) = mix(0.5, 0.05, speed) and cv_stroke_width(t, speed, wide, half_len), over f32 with one rounding per literal and operation; mix, smoothstep, clamp and max by their WGSL definitions, and pow(w, 2.0) as w * w"),
     ("original", Json.str "original koukan-art sources, koukan-art/shaders/brush.wgsl (git blob bb3bef853ab110349114935d0cd362b42cf100f5; both functions; a hand copy is crate/tests/brush_original.wgsl)"),
-    ("evidentc", Json.str "git cebfafab8a847fc747ea6c0793236c374a0444fc"),
+    ("evidentc", Json.str "git f6d73727746c92b395f093c97a660da5debaa4f4"),
     ("claims", claimsJson 1 brushClaims)]
 
 end BrushGen
@@ -1223,7 +1223,7 @@ def gradingManifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "colour grading of koukan-art (grading.rs, derived from Google Filament 1.77: ColorGrading.cpp, ColorSpaceUtils.h, PostProcessManager.cpp, inline_vignette.fs; Copyright The Android Open Source Project, Apache License 2.0): grading_in, grading_out and white_balance (CIECAT16 white balance through linear Rec. 2020) entry by entry, and the vignette parameters mid point, radius and aspect, over f32 with one rounding per literal and operation in glam 0.33's order"),
     ("original", Json.str "original koukan-art sources, koukan-art/src/grading.rs (git blob 6aeb96daddacfbb636fc8019f988ea77155244e9; a hand copy is crates/original/koukan-art/src/grading.rs)"),
-    ("evidentc", Json.str "git cebfafab8a847fc747ea6c0793236c374a0444fc"),
+    ("evidentc", Json.str "git f6d73727746c92b395f093c97a660da5debaa4f4"),
     ("claims", claimsJson 1 gradingClaims)]
 
 end GradingGen
