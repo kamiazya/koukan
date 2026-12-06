@@ -37,7 +37,7 @@ from the painting-medium shaders of koukan-art (the ink absorption of the ink-wa
 fourth part; items 29 to 33 from the colour and noise helpers of the same shaders (OKLab, luma,
 hash and value noise), in the fifth part; item 34 from moving the pin to `f6d7372`; items 35 to 37
 from the brush stroke and the colour grading, in the sixth part; items 38 to 41 from the stroke marks, in
-the seventh part; item 42 from the tone steps of a woodblock print, in the eighth part. "Available at
+the seventh part; item 42 from the tone steps of a woodblock print, in the eighth part; item 43 from the pond reflection, in the ninth part. "Available at
 the pin" means that the pinned evidentc has the feature and this project does not use it yet. "Workaround" describes what a
 generator outside evidentc had to do instead; none of the workarounds is proven at the level
 of the evidentc lowerings unless stated. "Status" gives the takakazu issue or pull request
@@ -87,6 +87,7 @@ that tracks or resolved the item.
 | 40. No `≤` comparison, so no `step` that holds on NaN | open: takakazu #456 (related: item 24); worked around with the literal after `0.5` |
 | 41. `Exp.program` cannot be spliced twice into one program | open: takakazu #457 (related: item 28); worked around with one program per exponential |
 | 42. `smoothstep` with edges that are not literals has no precondition | new (related: item 35); the formula is used and its value where WGSL has none is recorded |
+| 43. The kernel check of `F32Program.checked` grows to about 10 GB for a spliced program | open: takakazu #460 (related: items 28, 31); the module is built alone |
 
 ## 1. The straight-line IR has no wrapping addition or multiplication
 
@@ -1055,3 +1056,35 @@ Request: an `FExpr.smoothstep` (item 35) that records the precondition `low < hi
 its meaning (a claim the manifest lists, or a program-level assumption on the parameters), so
 that a port can say on which inputs it equals the built-in and on which it only follows the
 formula.
+
+# Gaps found while porting the pond reflection (koukan-art)
+
+This comes from porting the arithmetic of the reflection branch of the pond function in koukan-art's
+`impression.wgsl` (`envelope_pond_r`, `_g`, `_b`, `KoukanEvident.EnvelopePond`). Earlier items came
+back and were worked around as before: one program per component of the returned `vec3` (item 31),
+each recomputing the three cube roots of `oklab` (item 30) and the value noise; `oklab`,
+`from_oklab` and `value_noise` spliced as declarations of the colour helpers' programs, not called
+(item 28; `KoukanEvident.Color.fromOklabDeclsOf` was added so that `from_oklab` can be spliced
+onto declared values, which leaves the generated colour helpers unchanged); `smoothstep` and
+`mix` by their WGSL definitions (item 35), with `0.75 - 0.45` reading one literal from a
+declaration (item 36); `-0.07` as the IR's negation (item 32). The texture reads of the original
+(`textureDimensions`, `bundle_at` and the decisions on its result) have no counterpart in the IR
+(item 27) and stay with the caller; the generated functions return the reflected colour only.
+
+## 43. The kernel check of `F32Program.checked` grows to about 10 GB for a spliced program
+
+Status: open: takakazu #460 (related: items 28 and 31).
+
+Each of the three programs splices three cube roots (37 declarations each), the value noise (44
+declarations) and the rest of the formula, about 200 declarations in all. Deciding
+`programs_checked` with `decide +kernel` took a peak of 10.0 GB of resident memory
+(Lean v4.19.0, x86_64 Linux, one run by hand with `lake env lean` on the module up to that
+theorem); checking the three programs in three theorems instead took 218 s and 9.9 GB, so
+splitting does not help. The whole module built in about 110 s with a peak of 10.2 GB. Built in
+parallel with `KoukanEvident.Marks` (about 7 GB) it was killed for lack of memory on a 16 GiB
+machine, so `check.sh` builds it on its own, after `KoukanEvident.Grading`. The three programs
+share all but their last three declarations, and the cost grows with each program that splices
+the colour helpers, so the port is kept to the one function.
+
+Request: a check of `F32Program.checked` that the kernel can decide for programs of a few hundred
+declarations within a few GB, and a way to check declarations shared by several programs once.

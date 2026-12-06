@@ -11,7 +11,8 @@
 # src/grading.rs, src/grading.wesl, grading-manifest.json and tests/grading-vectors.txt, and for the
 # stroke marks src/marks.rs, src/marks.wesl, marks-manifest.json and tests/marks-vectors.txt, and
 # for the tone steps of a woodblock print src/print.rs, src/print.wesl, print-manifest.json and
-# tests/print-vectors.txt.
+# tests/print-vectors.txt, and for the pond reflection src/pond.rs, src/pond.wesl,
+# pond-manifest.json and tests/pond-vectors.txt.
 set -euo pipefail
 cd "$(dirname "$0")"
 export PATH="$HOME/.elan/bin:$PATH"
@@ -55,3 +56,7 @@ lake exe generate print-rust > "$dir/src/print.rs"
 lake exe generate print-wesl > "$dir/src/print.wesl"
 lake exe generate print-manifest > "$dir/print-manifest.json"
 lake exe generate print-vectors > "$dir/tests/print-vectors.txt"
+lake exe generate pond-rust > "$dir/src/pond.rs"
+lake exe generate pond-wesl > "$dir/src/pond.wesl"
+lake exe generate pond-manifest > "$dir/pond-manifest.json"
+lake exe generate pond-vectors > "$dir/tests/pond-vectors.txt"

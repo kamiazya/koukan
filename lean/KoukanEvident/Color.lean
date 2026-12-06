@@ -312,26 +312,33 @@ def cbrtProgram : F32Program := ⟨[("x", .f32)], [], cbrtDecls "" "x", v "c"⟩
 
 def labParams : List (String × Ty) := [("l", .f32), ("a", .f32), ("b", .f32)]
 
-def fromOklabDecls : List (String × FExpr) :=
-  [("rl", .add (.add (v "l") (.mul (v "a") (l (3963377774, 10)))) (.mul (v "b") (l (2158037573, 10)))),
-   ("rm", .sub (.sub (v "l") (.mul (v "a") (l (1055613458, 10)))) (.mul (v "b") (l (638541728, 10)))),
-   ("rs", .sub (.sub (v "l") (.mul (v "a") (l (894841775, 10)))) (.mul (v "b") (l (12914855480, 10)))),
+/-- The declarations of `from_oklab` of the expressions `L`, `A`, `B` up to the cubes `cl`, `cm`,
+`cs`. Other modules splice them to convert a declared colour. -/
+def fromOklabDeclsOf (L A B : FExpr) : List (String × FExpr) :=
+  [("rl", .add (.add L (.mul A (l (3963377774, 10)))) (.mul B (l (2158037573, 10)))),
+   ("rm", .sub (.sub L (.mul A (l (1055613458, 10)))) (.mul B (l (638541728, 10)))),
+   ("rs", .sub (.sub L (.mul A (l (894841775, 10)))) (.mul B (l (12914855480, 10)))),
    ("cl", .mul (.mul (v "rl") (v "rl")) (v "rl")),
    ("cm", .mul (.mul (v "rm") (v "rm")) (v "rm")),
    ("cs", .mul (.mul (v "rs") (v "rs")) (v "rs"))]
 
+def fromOklabDecls : List (String × FExpr) := fromOklabDeclsOf (v "l") (v "a") (v "b")
+
+/-- The linear `r` of `from_oklab` from the cubes, before `max(·, 0)`. -/
+def fromOklabRLin : FExpr := dotPMPE (v "cl") (v "cm") (v "cs") (40767416621, 10) (33077115913, 10) (2309699292, 10)
+
 def fromOklabRProgram : F32Program :=
-  ⟨labParams, [], fromOklabDecls ++
-    [("lin", dotPMPE (v "cl") (v "cm") (v "cs") (40767416621, 10) (33077115913, 10) (2309699292, 10))],
-   maxZeroE (v "lin")⟩
+  ⟨labParams, [], fromOklabDecls ++ [("lin", fromOklabRLin)], maxZeroE (v "lin")⟩
+/-- The linear `g` of `from_oklab` from the cubes, before `max(·, 0)`. -/
+def fromOklabGLin : FExpr := dotMPME (v "cl") (v "cm") (v "cs") (12684380046, 10) (26097574011, 10) (3413193965, 10)
+
 def fromOklabGProgram : F32Program :=
-  ⟨labParams, [], fromOklabDecls ++
-    [("lin", dotMPME (v "cl") (v "cm") (v "cs") (12684380046, 10) (26097574011, 10) (3413193965, 10))],
-   maxZeroE (v "lin")⟩
+  ⟨labParams, [], fromOklabDecls ++ [("lin", fromOklabGLin)], maxZeroE (v "lin")⟩
+/-- The linear `b` of `from_oklab` from the cubes, before `max(·, 0)`. -/
+def fromOklabBLin : FExpr := dotMMPE (v "cl") (v "cm") (v "cs") (41960863, 10) (7034186147, 10) (17076147010, 10)
+
 def fromOklabBProgram : F32Program :=
-  ⟨labParams, [], fromOklabDecls ++
-    [("lin", dotMMPE (v "cl") (v "cm") (v "cs") (41960863, 10) (7034186147, 10) (17076147010, 10))],
-   maxZeroE (v "lin")⟩
+  ⟨labParams, [], fromOklabDecls ++ [("lin", fromOklabBLin)], maxZeroE (v "lin")⟩
 
 def lumaProgram : F32Program :=
   ⟨rgbParams, [], [], dotPPPE (v "r") (v "g") (v "b") (2126, 4) (7152, 4) (722, 4)⟩
