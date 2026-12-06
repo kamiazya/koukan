@@ -18,6 +18,9 @@ cd "$(dirname "$0")"
 export PATH="$HOME/.elan/bin:$PATH"
 dir="${1:-../crates/generated}"
 mkdir -p "$dir/src" "$dir/tests"
+# The heaviest modules one at a time (see check.sh's lean step): together they exceed 16 GiB.
+lake build KoukanEvident.Grading
+lake build KoukanEvident.EnvelopePond
 lake build
 lake exe generate rust > "$dir/src/lib.rs"
 lake exe generate wesl > "$dir/src/rng.wesl"
