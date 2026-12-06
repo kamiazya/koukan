@@ -963,6 +963,7 @@ example := @fromOklab_not_negative
 example := @cbrt_of_not_pos
 example := @cbrt_powers_of_eight
 example := @cbrt_cubes
+example := @stage_literals
 example := @luma_white
 example := @oklab_white
 example := @black
@@ -983,8 +984,8 @@ def colorClaims : List Claim := [
   ⟨"cbrt_nonpositive", .proven, "KoukanEvident.Color.cbrt_of_not_pos (every Evidentc.Binary32Ops)",
     "the cube root is +0 wherever 0 < x is false: x <= 0 and NaN. The original computes pow(max(x, 0), 1/3), whose value on NaN is implementation-defined"⟩,
   ⟨"cbrt_exact_points", .proven,
-    "KoukanEvident.Color.cbrt_powers_of_eight, cbrt_cubes (native_decide: trusts the Lean compiler, Lean.ofReduceBool)",
-    "under Binary32.rne, the cube root of 2^(3k) is exactly 2^k for every f32 power of eight (3k from -147 to 126, subnormals included), and the cube root of n^3 is exactly n for every integer 0 <= n < 256"⟩,
+    "KoukanEvident.Color.cbrt_powers_of_eight, cbrt_cubes, stage_literals (native_decide: trusts the Lean compiler, Lean.ofReduceBool)",
+    "under Binary32.rne, the cube root of 2^(3k) is exactly 2^k for every f32 power of eight (3k from -147 to 126, subnormals included), and the cube root of n^3 is exactly n for every integer 0 <= n < 256; the literals of the scaling stages are the f32 powers of two they stand for"⟩,
   ⟨"white_and_black", .proven, "KoukanEvident.Color.luma_white, oklab_white, black (native_decide)",
     "under Binary32.rne: luma(1, 1, 1) = 1.0; oklab(1, 1, 1) = (1.0, +0, 2^-24); from_oklab(1.0, +0, 2^-24) = (1.0, 1.0 + 2^-23, 1.0 - 7 * 2^-24); oklab, from_oklab and luma of (0, 0, 0) are +0"⟩,
   ⟨"noise_at_lattice", .proven, "KoukanEvident.Color.noise_at_lattice (native_decide)",

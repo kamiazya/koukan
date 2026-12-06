@@ -174,6 +174,7 @@ import KoukanEvident
 #print axioms KoukanEvident.Color.cbrt_of_not_pos
 #print axioms KoukanEvident.Color.cbrt_powers_of_eight
 #print axioms KoukanEvident.Color.cbrt_cubes
+#print axioms KoukanEvident.Color.stage_literals
 #print axioms KoukanEvident.Color.luma_white
 #print axioms KoukanEvident.Color.oklab_white
 #print axioms KoukanEvident.Color.black

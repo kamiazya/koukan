@@ -386,7 +386,7 @@ step_cpu_neg() {
   cmutants=(
     "color-oklab-coef|/fn oklab_a/,/^}/s/(2.4285922050)/(2.4285932050)/|(2.4285932050)|oklab_on_srgb_grid"
     "color-floor|/fn hash21/,/^}/s/(vx.floor())/(vx.trunc())/|(vx.trunc())|hash_and_noise_on_grid"
-    "color-cbrt-scale|/fn oklab_cbrt/,/^}/s/(s13) \* (4.)/(s13) * (3.)/|(s13) * (3.)|cbrt_every_f32"
+    "color-cbrt-scale|/fn oklab_cbrt/,/^}/s/(s5) \* (4.)/(s5) * (3.)/|(s5) * (3.)|cbrt_every_f32"
     "color-oklab-ppm|/fn oklab_l/,/^}/s/(((l_c) \* (0.2104542553)) + ((m_c) \* (0.7936177850))) - ((s_c) \* (0.0040720468))/((l_c) * (0.2104542553)) + (((m_c) * (0.7936177850)) - ((s_c) * (0.0040720468)))/|(((m_c) * (0.7936177850)) - ((s_c) * (0.0040720468)))|oklab_rewrite_on_srgb_grid"
   )
   for m in "${cmutants[@]}"; do

@@ -27,7 +27,7 @@ All of it is `f32` arithmetic on vectors, so it fits the `f32` programs of the s
 * `fract` (GAPS.md 29): `fract(x) = x - floor(x)` (`FExpr.fract`, WGSL's definition of
   `fract`), with the IR's `floor`.
 * `pow(x, 1/3)` (GAPS.md 30): the IR has no `pow`, `cbrt`, `log` or bit cast from
-  `f32` to `u32`. The cube root is `cbrtR`: an exact scaling of `x > 0` into `[1, 8)` by 15
+  `f32` to `u32`. The cube root is `cbrtR`: an exact scaling of `x > 0` into `[1, 8)` by 7
   comparisons and multiplications by powers of two (`stages`), a cubic polynomial for
   `x^(-1/3)`, three Newton steps for the inverse cube root without division, `y = x z²`, and one
   correction of `y`; `0` for `x ≤ 0` and NaN. It approximates the real cube root
@@ -46,20 +46,38 @@ open Evidentc Evidentc.Ir
 
 /-! ## The cube root: stages of the exact scaling -/
 
-/-- A stage of the scaling of `x > 0` into `[1, 8)`. An up stage multiplies `x` by `2^(3m)`
-when the product is below `8` (and the scale by `2^-m`); a down stage multiplies `x` by
-`2^-(3m)` when `x` is at least `2^(3m)` (and the scale by `2^m`). Each product is exact: the
-factors are powers of two and the results are normal numbers below `2^128`. -/
+/-- A stage of the scaling of `x > 0` into `[1, 8)`, with the threshold `2^t`. An up stage
+multiplies `x` by `2^(3m)` when `x < 2^t` (and the scale by `2^-m`); a down stage multiplies `x`
+by `2^-(3m)` when `x` is at least `2^t` (and the scale by `2^m`). Each stage folds the range of
+`x` onto itself; each product is exact, since the factors are powers of two and the results are
+normal numbers below `2^128` (`stages`). -/
 structure Stage where
   up : Bool
   m : Nat
+  t : Int
 
-/-- Up stages `16, 16, 16, 8, 4, 2, 1` (from `2^-149` up), then down stages
-`8, 8, 8, 8, 8, 4, 2, 1` (from below `2^128` down). Every finite `x > 0` ends in `[1, 8)`. -/
+/-- `2^k` as a decimal `(n, e)`, `n / 10^e`, for `-149 ≤ k ≤ 66`: exactly `2^k / 1` or
+`5^-k / 10^-k` when `n < 10^20` (`Binary32.literalOk`), so for `-28 ≤ k`; below that, `2^k 10^e`
+rounded to an integer above `10^18`, which is within `10^-18` of `2^k` relative and so rounds
+to the `f32` `2^k` (`stage_literals`). -/
+def pow2Dec (k : Int) : Nat × Nat :=
+  if 0 ≤ k then (2 ^ k.toNat, 0)
+  else if k < -28 then
+    let j := (-k).toNat
+    let e := 30103 * j / 100000 + 19
+    ((10 ^ e + 2 ^ (j - 1)) / 2 ^ j, e)
+  else (5 ^ (-k).toNat, (-k).toNat)
+
+/-- The seven stages; with `e` the exponent of `x` (`2^e ≤ x < 2^(e+1)`), the range of `e`
+after each: down by `2^-117` from `2^-9` (`[-149, 127]` to `[-149, 10]`), up by `2^66` below
+`2^-84` (`[-84, 10]`), up by `2^48` below `2^-36` (`[-36, 11]`), up by `2^24` below `2^-12`
+(`[-12, 11]`), up by `2^12` below `1` (`[0, 11]`), down by `2^-6` from `2^6` (`[0, 5]`), down by
+`2^-3` from `2^3` (`[0, 2]`). Every finite `x > 0` ends in `[1, 8)`, and every product is a
+normal number (at least `2^-126`). No six stages of this kind reach `[1, 8)` from every
+exponent: each at most halves the number of possible exponents, `277 > 3 · 2^6`. -/
 def stages : List Stage :=
-  [⟨true, 16⟩, ⟨true, 16⟩, ⟨true, 16⟩, ⟨true, 8⟩, ⟨true, 4⟩, ⟨true, 2⟩, ⟨true, 1⟩,
-   ⟨false, 8⟩, ⟨false, 8⟩, ⟨false, 8⟩, ⟨false, 8⟩, ⟨false, 8⟩, ⟨false, 4⟩, ⟨false, 2⟩,
-   ⟨false, 1⟩]
+  [⟨false, 39, -9⟩, ⟨true, 22, -84⟩, ⟨true, 16, -36⟩, ⟨true, 8, -12⟩, ⟨true, 4, 0⟩,
+   ⟨false, 2, 6⟩, ⟨false, 1, 3⟩]
 
 /-- The coefficients of the cubic `x^(-1/3) ≈ c₀ - x (c₁ - x (c₂ - x c₃))` on `[1, 8)` (a
 least-squares fit of the relative error, about 4%), as decimals `m / 10^9`. -/
@@ -94,15 +112,11 @@ def mixR (a b t : F) : F := ops.add (ops.mul a (ops.sub (one ops) t)) (ops.mul b
 /-- One stage on `(x, s)`. -/
 def stageR (st : Stage) (x s : F) : F × F :=
   if st.up then
-    (if ops.lt (ops.mul x (ops.ofDecimal (2 ^ (3 * st.m)) 0)) (ops.ofDecimal 8 0)
-      then ops.mul x (ops.ofDecimal (2 ^ (3 * st.m)) 0) else x,
-     if ops.lt (ops.mul x (ops.ofDecimal (2 ^ (3 * st.m)) 0)) (ops.ofDecimal 8 0)
-      then ops.mul s (ops.ofDecimal (5 ^ st.m) st.m) else s)
+    (if ops.lt x (d ops (pow2Dec st.t)) then ops.mul x (d ops (pow2Dec (3 * st.m))) else x,
+     if ops.lt x (d ops (pow2Dec st.t)) then ops.mul s (d ops (pow2Dec (-st.m))) else s)
   else
-    (if ops.lt x (ops.ofDecimal (2 ^ (3 * st.m)) 0)
-      then x else ops.mul x (ops.ofDecimal (5 ^ (3 * st.m)) (3 * st.m)),
-     if ops.lt x (ops.ofDecimal (2 ^ (3 * st.m)) 0)
-      then s else ops.mul s (ops.ofDecimal (2 ^ st.m) 0))
+    (if ops.lt x (d ops (pow2Dec st.t)) then x else ops.mul x (d ops (pow2Dec (-(3 * st.m)))),
+     if ops.lt x (d ops (pow2Dec st.t)) then s else ops.mul s (d ops (pow2Dec st.m)))
 
 /-- The stages in order, from `(x, s)`. -/
 def stagesR : List Stage → F → F → F × F
@@ -245,14 +259,13 @@ def maxZeroE (x : FExpr) : FExpr := .selectLt x lit0 lit0 x
 def stageDecls (p : String) (st : Stage) (x s : String) (i : Nat) : List (String × FExpr) :=
   let xi := s!"{p}x{i}"
   let si := s!"{p}s{i}"
+  let c := l (pow2Dec st.t)
   if st.up then
-    let y := FExpr.mul (v x) (.lit (2 ^ (3 * st.m)) 0)
-    [(xi, .selectLt y (.lit 8 0) y (v x)),
-     (si, .selectLt y (.lit 8 0) (.mul (v s) (.lit (5 ^ st.m) st.m)) (v s))]
+    [(xi, .selectLt (v x) c (.mul (v x) (l (pow2Dec (3 * st.m)))) (v x)),
+     (si, .selectLt (v x) c (.mul (v s) (l (pow2Dec (-st.m)))) (v s))]
   else
-    let c := FExpr.lit (2 ^ (3 * st.m)) 0
-    [(xi, .selectLt (v x) c (v x) (.mul (v x) (.lit (5 ^ (3 * st.m)) (3 * st.m)))),
-     (si, .selectLt (v x) c (v s) (.mul (v s) (.lit (2 ^ st.m) 0)))]
+    [(xi, .selectLt (v x) c (v x) (.mul (v x) (l (pow2Dec (-(3 * st.m)))))),
+     (si, .selectLt (v x) c (v s) (.mul (v s) (l (pow2Dec st.m))))]
 
 /-- The declarations of the stages `i, i + 1, ...` from the variables `x`, `s`. -/
 def stagesDecls (p : String) : List Stage → String → String → Nat → List (String × FExpr)
@@ -481,6 +494,15 @@ theorem cbrt_of_not_pos {F : Type} (ops : Binary32Ops F) (x : F) (h : ops.lt (ze
 /-- The `f32` bits of `2^e` for `-149 ≤ e ≤ 127` (subnormal below `-126`). -/
 def pow2Bits (e : Int) : BitVec 32 :=
   if e < -126 then BitVec.ofNat 32 (2 ^ (e + 149).toNat) else BitVec.ofNat 32 ((e + 127).toNat * 2 ^ 23)
+
+/-- The literals of the stages (`pow2Dec` of `t`, of `±3m` and of `∓m`) are the `f32` powers of
+two they stand for under `Binary32.rne`, so every stage multiplies by a power of two
+(`native_decide`). -/
+theorem stage_literals :
+    stages.all (fun st =>
+      let lit (k : Int) := Binary32.rne.ofDecimal (pow2Dec k).1 (pow2Dec k).2 == pow2Bits k
+      lit st.t && (if st.up then lit (3 * st.m) && lit (-st.m) else lit (-(3 * st.m)) && lit st.m)) = true := by
+  native_decide
 
 /-- Claim `cbrt_powers_of_eight`: under `Binary32.rne`, the cube root of `2^(3k)` is exactly
 `2^k`, for every `f32` power of eight (`3k` from `-147` to `126`, subnormals included). This

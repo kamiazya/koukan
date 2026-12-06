@@ -118,10 +118,10 @@
         "from_oklab_r": {"static": {"f32.add": 3, "f32.lt": 1, "f32.mul": 15, "f32.select": 1, "f32.sub": 5}, "calls": {}, "expressions": 25, "lanes": 25},
         "hash21": {"static": {"f32.add": 6, "f32.floor": 3, "f32.mul": 5, "f32.sub": 3}, "calls": {}, "expressions": 17, "lanes": 17},
         "luma": {"static": {"f32.add": 2, "f32.mul": 3}, "calls": {}, "expressions": 5, "lanes": 5},
-        "oklab_a": {"static": {"f32.add": 16, "f32.lt": 96, "f32.mul": 222, "f32.select": 96, "f32.sub": 25}, "calls": {}, "expressions": 455, "lanes": 455},
-        "oklab_b": {"static": {"f32.add": 16, "f32.lt": 96, "f32.mul": 222, "f32.select": 96, "f32.sub": 25}, "calls": {}, "expressions": 455, "lanes": 455},
-        "oklab_cbrt": {"static": {"f32.add": 3, "f32.lt": 31, "f32.mul": 70, "f32.select": 31, "f32.sub": 8}, "calls": {}, "expressions": 143, "lanes": 143},
-        "oklab_l": {"static": {"f32.add": 16, "f32.lt": 96, "f32.mul": 222, "f32.select": 96, "f32.sub": 25}, "calls": {}, "expressions": 455, "lanes": 455},
+        "oklab_a": {"static": {"f32.add": 16, "f32.lt": 48, "f32.mul": 132, "f32.select": 48, "f32.sub": 25}, "calls": {}, "expressions": 269, "lanes": 269},
+        "oklab_b": {"static": {"f32.add": 16, "f32.lt": 48, "f32.mul": 132, "f32.select": 48, "f32.sub": 25}, "calls": {}, "expressions": 269, "lanes": 269},
+        "oklab_cbrt": {"static": {"f32.add": 3, "f32.lt": 15, "f32.mul": 40, "f32.select": 15, "f32.sub": 8}, "calls": {}, "expressions": 81, "lanes": 81},
+        "oklab_l": {"static": {"f32.add": 16, "f32.lt": 48, "f32.mul": 132, "f32.select": 48, "f32.sub": 25}, "calls": {}, "expressions": 269, "lanes": 269},
         "value_noise": {"static": {"f32.add": 33, "f32.floor": 14, "f32.mul": 32, "f32.sub": 19}, "calls": {}, "expressions": 98, "lanes": 98}
       }
     },
@@ -176,9 +176,9 @@
     "generated/pond": {
       "source": "src/pond.wesl",
       "functions": {
-        "envelope_pond_b": {"static": {"f32.add": 65, "f32.div": 3, "f32.floor": 14, "f32.lt": 105, "f32.mul": 293, "f32.select": 105, "f32.sub": 61}, "calls": {}, "expressions": 646, "lanes": 646},
-        "envelope_pond_g": {"static": {"f32.add": 64, "f32.div": 3, "f32.floor": 14, "f32.lt": 105, "f32.mul": 293, "f32.select": 105, "f32.sub": 62}, "calls": {}, "expressions": 646, "lanes": 646},
-        "envelope_pond_r": {"static": {"f32.add": 65, "f32.div": 3, "f32.floor": 14, "f32.lt": 105, "f32.mul": 293, "f32.select": 105, "f32.sub": 61}, "calls": {}, "expressions": 646, "lanes": 646}
+        "envelope_pond_b": {"static": {"f32.add": 65, "f32.div": 3, "f32.floor": 14, "f32.lt": 57, "f32.mul": 203, "f32.select": 57, "f32.sub": 61}, "calls": {}, "expressions": 460, "lanes": 460},
+        "envelope_pond_g": {"static": {"f32.add": 64, "f32.div": 3, "f32.floor": 14, "f32.lt": 57, "f32.mul": 203, "f32.select": 57, "f32.sub": 62}, "calls": {}, "expressions": 460, "lanes": 460},
+        "envelope_pond_r": {"static": {"f32.add": 65, "f32.div": 3, "f32.floor": 14, "f32.lt": 57, "f32.mul": 203, "f32.select": 57, "f32.sub": 61}, "calls": {}, "expressions": 460, "lanes": 460}
       }
     },
     "generated/marks": {
@@ -212,10 +212,10 @@
       "kernel": "colour rgb (COLOR_RGB)",
       "module": "color",
       "original": {"roots": ["oklab", "luma"], "functions": ["luma", "oklab"], "total": {"static": {"vec3<f32>.dot": 7, "vec3<f32>.max": 1, "vec3<f32>.pow": 1}, "calls": {}, "expressions": 9, "lanes": 27}},
-      "generated": {"roots": ["oklab_l", "oklab_a", "oklab_b", "luma"], "functions": ["luma", "oklab_a", "oklab_b", "oklab_l"], "total": {"static": {"f32.add": 50, "f32.lt": 288, "f32.mul": 669, "f32.select": 288, "f32.sub": 75}, "calls": {}, "expressions": 1370, "lanes": 1370}},
-      "lanes_generated_over_original": 50.741,
-      "expressions_generated_over_original": 152.222,
-      "generated_more": {"f32.add": "50 > 0", "f32.lt": "288 > 0", "f32.mul": "669 > 0", "f32.select": "288 > 0", "f32.sub": "75 > 0"},
+      "generated": {"roots": ["oklab_l", "oklab_a", "oklab_b", "luma"], "functions": ["luma", "oklab_a", "oklab_b", "oklab_l"], "total": {"static": {"f32.add": 50, "f32.lt": 144, "f32.mul": 399, "f32.select": 144, "f32.sub": 75}, "calls": {}, "expressions": 812, "lanes": 812}},
+      "lanes_generated_over_original": 30.074,
+      "expressions_generated_over_original": 90.222,
+      "generated_more": {"f32.add": "50 > 0", "f32.lt": "144 > 0", "f32.mul": "399 > 0", "f32.select": "144 > 0", "f32.sub": "75 > 0"},
       "original_more": {"vec3<f32>.dot": "7 > 0", "vec3<f32>.max": "1 > 0", "vec3<f32>.pow": "1 > 0"}
     },
     {
@@ -242,10 +242,10 @@
       "kernel": "colour cbrt (COLOR_CBRT)",
       "module": "color",
       "original": {"roots": ["cbrt_kernel"], "functions": ["cbrt_kernel"], "total": {"static": {"vec3<f32>.max": 1, "vec3<f32>.pow": 1}, "calls": {}, "expressions": 2, "lanes": 6}},
-      "generated": {"roots": ["oklab_cbrt"], "functions": ["oklab_cbrt"], "total": {"static": {"f32.add": 3, "f32.lt": 31, "f32.mul": 70, "f32.select": 31, "f32.sub": 8}, "calls": {}, "expressions": 143, "lanes": 143}},
-      "lanes_generated_over_original": 23.833,
-      "expressions_generated_over_original": 71.500,
-      "generated_more": {"f32.add": "3 > 0", "f32.lt": "31 > 0", "f32.mul": "70 > 0", "f32.select": "31 > 0", "f32.sub": "8 > 0"},
+      "generated": {"roots": ["oklab_cbrt"], "functions": ["oklab_cbrt"], "total": {"static": {"f32.add": 3, "f32.lt": 15, "f32.mul": 40, "f32.select": 15, "f32.sub": 8}, "calls": {}, "expressions": 81, "lanes": 81}},
+      "lanes_generated_over_original": 13.500,
+      "expressions_generated_over_original": 40.500,
+      "generated_more": {"f32.add": "3 > 0", "f32.lt": "15 > 0", "f32.mul": "40 > 0", "f32.select": "15 > 0", "f32.sub": "8 > 0"},
       "original_more": {"vec3<f32>.max": "1 > 0", "vec3<f32>.pow": "1 > 0"}
     },
     {
@@ -312,10 +312,10 @@
       "kernel": "pond reflection (POND_BODY / POND_BODY_ORIGINAL)",
       "module": "pond",
       "original": {"roots": ["envelope_pond"], "functions": ["envelope_pond", "from_oklab", "hash21", "oklab", "value_noise"], "total": {"static": {"f32.add": 4, "f32.clamp": 1, "f32.fract": 1, "f32.mix": 3, "f32.mul": 10, "f32.smoothstep": 1, "f32.sub": 5, "vec2<f32>.add": 6, "vec2<f32>.div": 1, "vec2<f32>.dot": 1, "vec2<f32>.floor": 1, "vec2<f32>.fract": 2, "vec2<f32>.mul": 4, "vec2<f32>.sub": 1, "vec3<f32>.dot": 9, "vec3<f32>.max": 4, "vec3<f32>.mix": 2, "vec3<f32>.mul": 2, "vec3<f32>.pow": 1}, "calls": {"from_oklab": 1, "hash21": 4, "oklab": 1, "value_noise": 1}, "expressions": 59, "lanes": 111}},
-      "generated": {"roots": ["envelope_pond_r", "envelope_pond_g", "envelope_pond_b"], "functions": ["envelope_pond_b", "envelope_pond_g", "envelope_pond_r"], "total": {"static": {"f32.add": 194, "f32.div": 9, "f32.floor": 42, "f32.lt": 315, "f32.mul": 879, "f32.select": 315, "f32.sub": 184}, "calls": {}, "expressions": 1938, "lanes": 1938}},
-      "lanes_generated_over_original": 17.459,
-      "expressions_generated_over_original": 32.847,
-      "generated_more": {"f32.add": "194 > 4", "f32.div": "9 > 0", "f32.floor": "42 > 0", "f32.lt": "315 > 0", "f32.mul": "879 > 10", "f32.select": "315 > 0", "f32.sub": "184 > 5"},
+      "generated": {"roots": ["envelope_pond_r", "envelope_pond_g", "envelope_pond_b"], "functions": ["envelope_pond_b", "envelope_pond_g", "envelope_pond_r"], "total": {"static": {"f32.add": 194, "f32.div": 9, "f32.floor": 42, "f32.lt": 171, "f32.mul": 609, "f32.select": 171, "f32.sub": 184}, "calls": {}, "expressions": 1380, "lanes": 1380}},
+      "lanes_generated_over_original": 12.432,
+      "expressions_generated_over_original": 23.390,
+      "generated_more": {"f32.add": "194 > 4", "f32.div": "9 > 0", "f32.floor": "42 > 0", "f32.lt": "171 > 0", "f32.mul": "609 > 10", "f32.select": "171 > 0", "f32.sub": "184 > 5"},
       "original_more": {"f32.clamp": "1 > 0", "f32.fract": "1 > 0", "f32.mix": "3 > 0", "f32.smoothstep": "1 > 0", "vec2<f32>.add": "6 > 0", "vec2<f32>.div": "1 > 0", "vec2<f32>.dot": "1 > 0", "vec2<f32>.floor": "1 > 0", "vec2<f32>.fract": "2 > 0", "vec2<f32>.mul": "4 > 0", "vec2<f32>.sub": "1 > 0", "vec3<f32>.dot": "9 > 0", "vec3<f32>.max": "4 > 0", "vec3<f32>.mix": "2 > 0", "vec3<f32>.mul": "2 > 0", "vec3<f32>.pow": "1 > 0"}
     }
   ],

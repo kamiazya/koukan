@@ -192,7 +192,7 @@ and `pow` (GAPS.md 30), so the model:
 * computes `fract(x)` as `x - floor(x)` (WGSL's definition of `fract`), with the IR's `floor`
   (GAPS.md 29);
 * replaces `pow(max(x, 0), 1.0 / 3.0)` by a cube root: an exact scaling into `[1, 8)` by
-  powers of two, a cubic, three Newton steps without division and one correction. It
+  powers of two in seven stages, a cubic, two Newton steps without division and one correction. It
   approximates the real cube root of Ottosson's definition to within 0.9502 ULP (tested on every
   `f32`, not proven) and is not exact, while the original raises to the `f32` `0.33333334`, so
   `oklab` differs from the original by design;
@@ -205,14 +205,14 @@ The CPU reading of the original (`tests/common/color_reading.rs`) makes the same
 `dot`, `max`, `fract` and `mix`, and uses Rust's `powf` for `pow`.
 
 In the recorded run the cube root did not make `oklab` more accurate on the CPU than the
-original's reading with Rust's `powf`, and made it about 9 times slower; on lavapipe it was more
+original's reading with Rust's `powf`, and made it about 4.4 times slower; on lavapipe it was more
 accurate than the original there (measurements below).
 
 | Claim | Status | Evidence |
 |---|---|---|
 | The IR programs and their Rust and WGSL trees return the model's f32 reading | proof | `oklabLProgram_evalWith`, ..., `cbrtProgram_evalWith`, `rust_evalF32`, `wgsl_evalF32`, `wgsl_noConstArith` (for every binary32 implementation) |
 | `from_oklab` is never below 0; the cube root is `+0` for `x <= 0` and NaN | proof | `fromOklab_not_negative`, `cbrt_of_not_pos` |
-| The cube root is exact on every `f32` power of eight and on `n³`, `n < 256` | proof (`native_decide`) | `cbrt_powers_of_eight`, `cbrt_cubes` |
+| The cube root is exact on every `f32` power of eight and on `n³`, `n < 256`; the literals of its scaling stages are the `f32` powers of two they stand for | proof (`native_decide`) | `cbrt_powers_of_eight`, `cbrt_cubes`, `stage_literals` |
 | `luma(1, 1, 1) = 1`; `oklab(1, 1, 1) = (1, +0, 2^-24)`; black maps to `+0`; `value_noise = hash21` on the integers of `[-16, 16]²` | proof (`native_decide`) | `luma_white`, `oklab_white`, `black`, `noise_at_lattice` |
 | Rust's `f32::floor` and WGSL's `floor` compute `Binary32.floor` (roundToIntegralTowardNegative) | assumption (evidentc's target semantics; tested by the rows below) | GAPS.md 29 |
 | A product with a negated coefficient equals the subtraction, up to the sign of a zero | assumption (argument, tested) | GAPS.md 32; tested bit for bit through `from_oklab` and the next but one row |
@@ -419,8 +419,26 @@ them would fail on a correct one. The tables above state only what the tests ass
   6.41e-7 from the real numbers on the sRGB grid `k / 127` (generated: 4.47e-7; on the CPU, same
   grid, 4.47e-7 and 4.15e-7), and its cube root line 45 ULP on normal and 2.0e8 ULP on subnormal
   inputs (generated: 0.946 ULP).
-- Colour speed (`bash check.sh speed`, CPU): the three `oklab` functions take 8.8 times as long as
-  the original's reading.
+- Colour speed (`benches/speed.rs`, CPU, x86_64, rustc 1.97.1; three runs, medians of 31
+  alternating batches): the three `oklab` functions take 140 ns per colour against 32 ns for the
+  original's reading (4.4 times); three generated cube roots 47 ns against 15 ns for three `powf`
+  (3.2 times); the original's reading with its cube root line replaced by `oklab_cbrt`, which
+  computes three cube roots per colour instead of nine, 51 ns (1.6 times). So of the factor 4.4,
+  about 2.8 is the recomputation of GAPS.md 31 and about 1.6 the cube root. With the previous
+  scaling of 15 stages (same results: the cube root was equal bit for bit on all 2^32 inputs,
+  measured once), the same rows were 279, 92 and 99 ns (8.7, 6.2 and 3.1 times).
+- Colour speed, the target of 2 times the original's `oklab`: not reached. 2 times is 64 ns per
+  colour for nine cube roots, and the three-root reading above already takes 51 ns. Tried and
+  rejected: two Newton steps instead of three (the cube root stays within 0.9502 ULP on every
+  finite `x > 0`, and `oklab` took 121 ns, 3.8 times, but the error of `oklab` a against the real
+  numbers on the sRGB grid rose from 4.720e-7 to 4.807e-7, above the asserted 4.8e-7); a minimax
+  polynomial with one Newton step (on every `f32` of `[1, 8)`: 2.08 ULP for degree 4, 0.996 ULP for
+  degree 5, above the asserted 0.951; degree 6, 0.947 ULP, was neither timed nor checked against the
+  `oklab` bounds); evaluating the cubic by Estrin's scheme or the Newton step
+  as `(x z)(z z)` (within 3% of the speed of the code above). Fewer stages of this kind cannot
+  cover the exponents (`KoukanEvident.Color.stages`). What would reach it: several results per
+  program (takakazu #441), measured by the 51 ns reading above (1.6 times), and a cube root or a
+  bit cast from `f32` to `u32` in the IR (takakazu #440), which would replace the seven stages.
 - Brush: on the grid and 10^7 random inputs, the largest relative error of `cv_stroke_width`
   against the same formula over the real numbers is 383.66u for the generated code and for the
   original's reading (they are equal there); the error comes from the rounded corner near
@@ -513,17 +531,17 @@ once.
 | kernel | original lanes | generated lanes | generated / original | kinds generated has more of |
 |---|---:|---:|---:|---|
 | sumi ink | 13 | 90 | 6.923 | f32 add, mul, sub, neg, trunc; u32 shl; conversions (`exp` spelled out; original: `vec3<f32>` `exp`, mul) |
-| colour rgb (oklab, luma) | 27 | 1370 | 50.741 | f32 add, mul, sub, lt, select (original: `vec3<f32>` `dot`, `max`, `pow`) |
+| colour rgb (oklab, luma) | 27 | 812 | 30.074 | f32 add, mul, sub, lt, select (original: `vec3<f32>` `dot`, `max`, `pow`) |
 | colour lab (from_oklab) | 30 | 75 | 2.500 | f32 add, mul, sub, lt, select |
 | colour p (hash21, value_noise) | 34 | 115 | 3.382 | f32 add, mul, sub, floor (original: `vec2<f32>` `floor`, `fract`) |
-| colour cbrt | 6 | 143 | 23.833 | f32 add, mul, sub, lt, select (original: `pow`, `max`) |
+| colour cbrt | 6 | 81 | 13.500 | f32 add, mul, sub, lt, select (original: `pow`, `max`) |
 | brush stroke | 22 | 63 | 2.864 | f32 add, mul, sub, div, lt, select |
 | marks bend | 5 | 5 | 1.000 | none |
 | marks split | 58 | 256 | 4.414 | f32 add, mul, sub, div, lt, select, floor |
 | marks outline | 64 | 154 | 2.406 | f32 add, mul, sub, div, lt, select, sqrt, floor, neg |
 | marks paint (parts with the GPU's `pow`, `sin`) | 95 | 285 | 3.000 | f32 add, mul, sub, div, lt, select, floor, trunc; u32 shl; conversions |
 | print steps | 8 | 18 | 2.250 | f32 mul, sub, div, lt, select (original: `fract`, `smoothstep`) |
-| pond reflection (the three components) | 111 | 1938 | 17.459 | f32 add, mul, sub, div, lt, select, floor (original: `vec3<f32>` `pow`, `dot`, `max`, `mix`; `vec2<f32>` `floor`, `fract`; `smoothstep`, `clamp`) |
+| pond reflection (the three components) | 111 | 1380 | 12.432 | f32 add, mul, sub, div, lt, select, floor (original: `vec3<f32>` `pow`, `dot`, `max`, `mix`; `vec2<f32>` `floor`, `fract`; `smoothstep`, `clamp`) |
 
 `expressions_generated_over_original` in the file is the same ratio without the lane weights.
 Whether the extra arithmetic costs time is what `bash check.sh speed` measures.
