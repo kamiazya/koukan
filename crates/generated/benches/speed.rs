@@ -9,7 +9,10 @@
 //! The originals: `koukan_util::rng` and `koukan_nature::water::grid::GridWater` from
 //! ../original, and for sumi the CPU reading of the original WGSL line (the same expression in
 //! Rust `f32`, as in tests/sumi.rs), and for the colour helpers the CPU reading of the original
-//! WGSL in tests/common/color_reading.rs. The sky row has no original to time: the original
+//! WGSL in tests/common/color_reading.rs, for the brush stroke the CPU reading of the original WGSL
+//! in tests/common/brush_reading.rs (`pow` as Rust's `powf`), and for the colour grading the copy
+//! of the original Rust (crates/original/koukan-art/src/grading.rs) on the glam stand-in
+//! tests/common/glam_shim.rs. The sky row has no original to time: the original
 //! computes its Rayleigh coefficients inside the private constructor of `Atmosphere`.
 
 use koukan_evident_rng as generated;
@@ -21,6 +24,21 @@ use std::time::{Duration, Instant};
 
 #[path = "../tests/common/color_reading.rs"]
 mod color_original;
+
+#[path = "../tests/common/brush_reading.rs"]
+mod brush_original;
+
+// The copy of the original colour grading says `use glam::{Mat3, Vec3, Vec4}`; this crate stands
+// in for glam, as in tests/grading.rs.
+extern crate self as glam;
+
+#[path = "../tests/common/glam_shim.rs"]
+mod glam_shim;
+pub use glam_shim::{Mat3, Vec3, Vec4};
+
+#[path = "../../original/koukan-art/src/grading.rs"]
+#[allow(dead_code)]
+mod grading_original;
 
 const REPS: usize = 31;
 const N2: usize = N * N;
@@ -190,4 +208,38 @@ fn main() {
     row("colour `value_noise`", "CPU reading of `value_noise`", points.len(),
         || { for &[x, y] in &points { let (x, y) = black_box((x, y)); black_box(c::value_noise(x, y)); } },
         || { for &p in &points { black_box(color_original::value_noise(black_box(p))); } });
+
+    // Brush stroke: one (t, speed, wide, half_len) per call, both functions.
+    let strokes: Vec<[f32; 4]> = seeds
+        .iter()
+        .map(|&x| {
+            let u = |k: u32| ((x >> (16 * k)) & 0xFFFF) as f32 / 65536.0;
+            [3.0 * u(0) - 1.5, u(1), 4.0 * u(2), 4.0 * u(3)]
+        })
+        .collect();
+    use generated::brush as b;
+    row("brush stroke (`cv_stroke_lift`, `cv_stroke_width`)", "CPU reading of the original WGSL", strokes.len(),
+        || { for &[t, s, w, h] in &strokes { let (t, s, w, h) = black_box((t, s, w, h)); black_box([b::cv_stroke_lift(s), b::cv_stroke_width(t, s, w, h)]); } },
+        || { for &[t, s, w, h] in &strokes { let (t, s, w, h) = black_box((t, s, w, h)); black_box([brush_original::cv_stroke_lift(s), brush_original::cv_stroke_width(t, s, w, h)]); } });
+
+    // Colour grading: one temperature per call, the 9 entries of `white_balance`; one vignette
+    // per call, its three computed parameters.
+    use generated::grading as gr;
+    let temps: Vec<f32> = seeds.iter().map(|&x| (x >> 40) as f32 / (1u64 << 23) as f32 - 1.0).collect();
+    row("grading `white_balance` (9 entries)", "`grading::white_balance` (glam stand-in)", temps.len(),
+        || { for &t in &temps { let t = black_box(t); black_box([
+            gr::white_balance_00(t), gr::white_balance_01(t), gr::white_balance_02(t),
+            gr::white_balance_10(t), gr::white_balance_11(t), gr::white_balance_12(t),
+            gr::white_balance_20(t), gr::white_balance_21(t), gr::white_balance_22(t)]); } },
+        || { for &t in &temps { black_box(grading_original::white_balance(black_box(t))); } });
+    let vignettes: Vec<([f32; 3], u32, u32)> = seeds
+        .iter()
+        .map(|&x| {
+            let u = |k: u32| ((x >> (16 * k)) & 0xFFFF) as f32 / 65536.0 * 2.0 - 0.5;
+            ([u(0), u(1), u(2)], ((x >> 48) & 0x3FFF) as u32, ((x >> 34) & 0x3FFF) as u32)
+        })
+        .collect();
+    row("grading vignette (mid point, radius, aspect)", "`grading::vignette_parameters` (glam stand-in)", vignettes.len(),
+        || { for &([m, r, f], w, h) in &vignettes { let (m, r, f, w, h) = black_box((m, r, f, w, h)); black_box([gr::vignette_mid_point(m, r, f), gr::vignette_radius(r, f), gr::vignette_aspect(r, w, h)]); } },
+        || { for &([m, r, f], w, h) in &vignettes { let v = grading_original::Vignette { mid_point: m, roundness: r, feather: f }; black_box(grading_original::vignette_parameters(black_box(v), black_box(w), black_box(h))); } });
 }

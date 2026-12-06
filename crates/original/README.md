@@ -41,3 +41,27 @@ colour and noise helpers `koukan-art/shaders/color.wgsl` (`crates/generated/test
 the function bodies verbatim, the WESL keyword `public` removed, the comment translated into
 English). `crates/generated/tests/common/color_reading.rs` is not a copy: it is a CPU reading of
 that WGSL in Rust, written for the tests.
+
+`koukan-art/shaders/brush.wgsl` (the original koukan-art sources, git blob
+`bb3bef853ab110349114935d0cd362b42cf100f5`) is copied by hand into
+`crates/generated/tests/brush_original.wgsl` in the same way (function bodies verbatim, `public`
+removed, comments translated). `crates/generated/tests/common/brush_reading.rs` is a CPU reading
+of it, written for the tests.
+
+## koukan-art/src/grading.rs (Apache License 2.0)
+
+`koukan-art/src/grading.rs` (the original koukan-art sources, git blob
+`6aeb96daddacfbb636fc8019f988ea77155244e9`) is copied with its code verbatim; its comments, doc
+comments and the `reason` string of its one `#[expect]` attribute are translated from Japanese
+into English, and a header is added. It is not a crate: `crates/generated/tests/grading.rs` and
+`crates/generated/benches/speed.rs` include it with `#[path]` and supply its `use glam::{Mat3,
+Vec3, Vec4}` with `crates/generated/tests/common/glam_shim.rs`, a stand-in written for the tests
+that computes in glam 0.33's order (read from glam's source; glam is not a dependency).
+
+That file is derived from Google Filament 1.77 (`filament/src/details/ColorGrading.cpp`,
+`ColorSpaceUtils.h`, `PostProcessManager.cpp`, `shaders/src/inline_vignette.fs`), Copyright The
+Android Open Source Project, licensed under the Apache License, Version 2.0, whose text is
+`koukan-art/LICENSE-Apache-2.0` (Filament's `LICENSE`; Filament has no `NOTICE` file). It is
+the one file in this directory that is not under AGPL-3.0-only alone: it keeps the Apache License
+2.0, and is distributed as part of this AGPL-3.0-only project, which the Apache License 2.0
+permits. The comment at the top of this README ("Comments are in Japanese") does not apply to it.

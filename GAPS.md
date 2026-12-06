@@ -26,7 +26,8 @@ from the sky formula and are in the second part; item 19 from proving the genera
 functions exact; items 20 to 23 from the water surface grid, in the third part; items 24 to 28
 from the painting-medium shaders of koukan-art (the ink absorption of the ink-wash medium), in the
 fourth part; items 29 to 33 from the colour and noise helpers of the same shaders (OKLab, luma,
-hash and value noise), in the fifth part; item 34 from moving the pin to `f6d7372`. "Available at
+hash and value noise), in the fifth part; item 34 from moving the pin to `f6d7372`; items 35 to 37
+from the brush stroke and the colour grading, in the sixth part. "Available at
 the pin" means that the pinned evidentc has the feature and this project does not use it yet. "Workaround" describes what a
 generator outside evidentc had to do instead; none of the workarounds is proven at the level
 of the evidentc lowerings unless stated. "Status" gives the takakazu issue or pull request
@@ -68,6 +69,9 @@ that tracks or resolved the item.
 | 32. No negation or negative `f32` literals | new |
 | 33. WGSL compilers may reassociate | new (related: item 16, takakazu #73) |
 | 34. `u32` subtraction has no interval in an index | open: takakazu #445 (related: item 20) |
+| 35. No `mix` or `smoothstep` with a fixed formula | new; worked around by writing both by their WGSL definitions |
+| 36. Arithmetic on literals alone needs a declaration | new; worked around with a declaration per literal operand |
+| 37. No IEEE 754 `maxNum` / `minNum` (Rust's `f32::max`, `f32::min`) | new; worked around where one operand is a literal |
 
 ## 1. The straight-line IR has no wrapping addition or multiplication
 
@@ -810,3 +814,85 @@ same program with the wrapping sum passes. This project keeps the wrapping sums.
 Request: a case of `Expr.bound` for `a - b`, with `a` in `[la, ha)` and `b` in `[lb, hb)`: when no
 difference wraps (`hb - 1 ≤ la`), the difference is in `[la - (hb - 1), ha - lb)`; with its case of
 `Expr.bound_sound`.
+
+# Gaps found while porting the brush stroke and the colour grading (koukan-art)
+
+These come from porting both functions of koukan-art's `brush.wgsl` (`cv_stroke_lift`,
+`cv_stroke_width`) and the matrices and vignette parameters of its `grading.rs` (`grading_in`,
+`grading_out`, `white_balance`, `vignette_parameters`; derived from Google Filament) to
+`Evidentc.Ir.F32Program`s (`KoukanEvident.Brush`, `KoukanEvident.Grading`). Everything except
+`vignette_at` could be generated. Four earlier items came back, each now tracked by an open
+takakazu issue:
+
+* real `pow` (item 30, takakazu #440): `cv_stroke_width` computes `pow(w, 2.0)`, generated as
+  `w * w`; tested equal to Rust's `powf(w, 2.0)` on every `f32` `w` in `[0, 1]`, which is a
+  property of the libm, not of the WGSL `pow`. `vignette_at` raises to non-integer powers and is
+  not ported;
+* one result per program (item 31, takakazu #441): `white_balance` is nine programs, each
+  computing the whole matrix product for its entry. Measured on the CPU (rustc 1.97.1, release):
+  the nine entries take 274 ns per temperature against 41 ns for the original's `Mat3`
+  (README, Speed);
+* negative literals (item 32, takakazu #442): the six matrices have 15 negative entries. Each is now a
+  declaration `p = c` and a declaration `n = 0 - p`, which under `Binary32.rne` is the sign flip
+  of `c` for every `c` used (`KoukanEvident.Grading.neg_literals_exact`, `native_decide`), so
+  the generated code equals the original bit for bit without rewriting any sum; it does not hold
+  for `c = 0`, which none of the literals is;
+* reassociation (item 33, takakazu #443): on lavapipe, the generated `grading_in` and
+  `white_balance` differ from the generated Rust by up to 1.606e-6, `vignette_aspect` by one
+  ULP of 16384 after a cancellation; the brush stroke, `grading_out`, `vignette_mid_point` and
+  `vignette_radius` agree bit for bit. Whether lavapipe fuses or reassociates here is not
+  isolated.
+
+## 35. No `mix` or `smoothstep` with a fixed formula
+
+Status: new (item 24 asked for `smoothstep`; takakazu #339, closed, and #346 added comparison and
+`selectLt`, not `mix` or `smoothstep`). Draft issue written.
+
+`cv_stroke_width` calls `mix` four times and `smoothstep` twice. The port writes both by their
+WGSL definitions, `mix(a, b, t) = a (1 - t) + b t` and `smoothstep(lo, hi, x) = u u (3 - 2 u)`
+with `u = clamp((x - lo) / (hi - lo), 0, 1)`, one rounding per operation, and `t - (-1)` as
+`t + 1` (item 32). Written that way, the generated WESL equals the generated Rust bit for bit on
+lavapipe on 5,286,305 inputs. The hand copy of the original, which calls the built-ins, does not:
+on lavapipe its `cv_stroke_lift` (a single `mix`) differs from the formula on 316,991 of the same
+inputs, by up to 6 ULP, and `smoothstep` of a NaN `t` gives a number where the formula gives
+NaN. So the built-ins are not the formula on this driver; WGSL gives them no accuracy of their own
+beyond the formula. Every medium shader uses both, many times.
+
+Request: `FExpr.mix` and `FExpr.smoothstep` defined by these formulas (as `min`, `max` and
+`clamp` are defined from `selectLt`), printed as the formula in both targets, never as the
+built-in; with a note that a port that wants the target's built-in gets a different function.
+
+## 36. Arithmetic on literals alone needs a declaration
+
+Status: new. Draft issue written.
+
+`F32Program.checked` rejects `+`, `-`, `*` and `/` whose operands are all literals, because in
+WGSL such an expression is a const-expression that the compiler may evaluate with another
+precision. The original has several: `(-0.6) - (-1.0)` inside `smoothstep(-1.0, -0.6, t)`, and
+in `grading_out` (no parameters at all) every product of the two constant matrices. The port
+declares one operand (`let e06: f32 = 0.6;` then `1. - e06`); a WGSL `let` is not a
+const-expression, so the operation happens at run time with one rounding. It costs one
+declaration per such operation (each `grading_out_ij` declares every entry it reads) and the proofs
+are unchanged, but a reader has to know why the declaration is there.
+
+Request: let the lowering bind such literals itself (a fresh `let` per literal operand) or print
+the operation so that it is not a const-expression, with the theorem that the value is the
+one-rounding value; or document the declaration as the intended idiom.
+
+## 37. No IEEE 754 `maxNum` / `minNum` (Rust's `f32::max`, `f32::min`)
+
+Status: new. Draft issue written.
+
+`grading.rs` calls `k.max(0.0)`, `k.min(0.0)`, `y.max(1e-5)`, `roundness.min(0.5)` and
+`roundness.max(0.5)`. Rust's `f32::max` and `f32::min` return the other operand when one is NaN
+(IEEE 754-2008 `maxNum` / `minNum`); `FExpr.max a b` is `a < b ? b : a`, which returns `a` on a
+NaN. Where one operand is a literal, writing the comparison with the variable on the side that
+loses on a NaN gives Rust's value (`(0 < k) ? k : 0`), which is what the port does; for two
+variables there is no such order. WGSL's `max` and `min` leave NaN unspecified, so no single
+operation is right for both targets. Tested: the vignette parameters equal the original on NaN
+inputs, and `grading_in` of every NaN tested equals `grading_in(+0)`
+(`KoukanEvident.Grading.gradingIn_unordered` proves it for four NaN patterns).
+
+Request: `FExpr.maxNum` and `FExpr.minNum` with Rust's semantics, lowered to `f32::max` and
+`f32::min` in Rust and to comparisons and `select` in WGSL, with the lowering theorems.
+

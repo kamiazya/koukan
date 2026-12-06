@@ -6,7 +6,9 @@
 # water surface grid src/water.rs, src/water.wesl, water-manifest.json and tests/water-vectors.txt,
 # and for the ink of the sumi medium src/sumi.rs, src/sumi.wesl, sumi-manifest.json and
 # tests/sumi-vectors.txt, and for the colour and noise helpers src/color.rs, src/color.wesl,
-# color-manifest.json and tests/color-vectors.txt.
+# color-manifest.json and tests/color-vectors.txt, and for the brush stroke width src/brush.rs,
+# src/brush.wesl, brush-manifest.json and tests/brush-vectors.txt, and for the colour grading
+# src/grading.rs, src/grading.wesl, grading-manifest.json and tests/grading-vectors.txt.
 set -euo pipefail
 cd "$(dirname "$0")"
 export PATH="$HOME/.elan/bin:$PATH"
@@ -34,3 +36,11 @@ lake exe generate color-rust > "$dir/src/color.rs"
 lake exe generate color-wesl > "$dir/src/color.wesl"
 lake exe generate color-manifest > "$dir/color-manifest.json"
 lake exe generate color-vectors > "$dir/tests/color-vectors.txt"
+lake exe generate brush-rust > "$dir/src/brush.rs"
+lake exe generate brush-wesl > "$dir/src/brush.wesl"
+lake exe generate brush-manifest > "$dir/brush-manifest.json"
+lake exe generate brush-vectors > "$dir/tests/brush-vectors.txt"
+lake exe generate grading-rust > "$dir/src/grading.rs"
+lake exe generate grading-wesl > "$dir/src/grading.wesl"
+lake exe generate grading-manifest > "$dir/grading-manifest.json"
+lake exe generate grading-vectors > "$dir/tests/grading-vectors.txt"
