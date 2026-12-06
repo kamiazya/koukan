@@ -24,12 +24,17 @@ publish = false
 # Opt-in, for the tests only: also run the WESL module with wgpu (Vulkan backend) and compare
 # it with the reference implementation. Used by check.sh on Mesa lavapipe.
 gpu-test = ["dep:wgpu", "dep:pollster"]
+# Opt-in, for the tests only: count the operations of the generated and the original WGSL with
+# naga (tests/wgsl_cost.rs, wgsl-cost.json). Used by check.sh (step naga).
+wgsl-cost = ["dep:naga"]
 
 [dependencies]
 # Used only by tests/gpu.rs, with the feature gpu-test (a feature cannot enable a
 # dev-dependency). The same versions as takakazu's GPU conformance test.
 wgpu = { version = "=30.0.2", optional = true, default-features = false, features = ["std", "parking_lot", "vulkan", "wgsl"] }
 pollster = { version = "=1.0.3", optional = true }
+# Used only by tests/wgsl_cost.rs, with the feature wgsl-cost: the naga of wgpu =30.0.2.
+naga = { version = "=30.0.2", optional = true, default-features = false, features = ["wgsl-in"] }
 
 [dev-dependencies]
 # The reference implementation: the copies of the original sources in ../original (see
