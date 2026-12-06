@@ -364,7 +364,7 @@ precision Rust documents as non-deterministic. In practice the original's bits d
 the optimization level: without optimizations `powi` squares twice in `f32`; with them,
 LLVM folds `powi` of a constant to one rounding of `x⁴` computed in `f64`. Here this gave
 a 1-ULP difference on 5 of 10 inputs between the debug and release builds of the same
-original. A model cannot match "the original" bit for bit when the original has no fixed
+original (measured; the test asserts only bit equality in debug and at most 1 ULP in release). A model cannot match "the original" bit for bit when the original has no fixed
 value; it can match one build, and bound both.
 
 Request: an integer power by a constant in the IR, lowered to explicit products (so the
@@ -513,8 +513,8 @@ both factors of the last product are NaN (LLVM may swap the operands of a commut
 operation, and the hardware returns the first NaN operand); in the debug profile both return
 the same. Rust documents NaN bit patterns as non-deterministic. So "bit for bit" between two
 Rust functions, or between Rust and the IR's `Binary32.rne`, can hold only up to the bits of
-NaN results: over 58982400 compared cells, 4006366 NaN results differed in their bits and no
-other result differed.
+NaN results: over 58982400 compared cells, 4006366 NaN results differed in their bits (printed
+by the test, not asserted) and no other result differed (asserted).
 
 Request: state the Rust (and WGSL) semantics assumption with NaN results as a set (any NaN),
 and an equality of `f32` results that identifies all NaNs, so that a claim of bitwise

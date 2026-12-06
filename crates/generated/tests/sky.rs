@@ -139,5 +139,15 @@ fn nm_error_against_real() {
         max_ulp,
         100.0 * nearest as f64 / count as f64
     );
+    assert_eq!(count, 10_190_849);
     assert!(max_rel <= 9.0001 * U, "relative error above the argued bound");
+    assert!(max_rel <= NM_MAX_REL_U * U, "relative error above the measured {NM_MAX_REL_U} u");
+    assert!(max_ulp <= NM_MAX_ULP, "error above the measured {NM_MAX_ULP} ULP");
 }
+
+/// The measured maxima of `nm_error_against_real` (sky-manifest.json, nm_error_measured_cpu),
+/// rounded up at the fourth decimal. The generated code is f32 arithmetic only, so its results
+/// are fixed under round to nearest even; the f64 reference is within about 1e-15 of the real
+/// value, relative (below 1e-7 u), so it cannot move the maxima by 1e-4.
+const NM_MAX_REL_U: f64 = 7.9534;
+const NM_MAX_ULP: f64 = 6.9529;

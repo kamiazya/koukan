@@ -113,11 +113,11 @@ wavelength.
 | The IR program and its Rust and WGSL trees return the model's f32 expression (one rounding per operation) | proof | `bandProgram_eval`, `bandRust_evalF32`, `nmWgsl_evalF32`, ... (for every binary32 implementation) |
 | On the 10 bands, generated vs real `K / λ⁴` within 4u relative (3u fails for band 8) | proof (`native_decide`) | `band_error_bound`, `band_error_bound_tight`; assumes Rust rounds binary32 to nearest |
 | For every f32 in 1 to 10^6 nm, CPU `rayleigh_nm` vs the real value below 9.0001u relative | assumption (argument) | the standard floating-point model |
-| Measured on every f32 in 360 to 830 nm | test | at most 7.9533u relative, 6.9528 ULP |
+| Measured on every f32 in 360 to 830 nm | test | at most 7.9534u relative, 6.9529 ULP (the measured maxima, rounded up) |
 | CPU vs GPU within 42 ULP on any conforming WGSL implementation | assumption (argument) | from the WGSL accuracy rules; no theorem |
-| CPU vs GPU on lavapipe | test | 0 ULP on all 10,190,849 f32 in 360 to 830 nm and the 10 bands |
+| CPU vs GPU on lavapipe | test | within 42 ULP on all 10,190,849 f32 in 360 to 830 nm and the 10 bands; the bands also at 0 ULP (measured distances below) |
 | Generated vs original, original built without optimization | test | all 10 bands bit-identical |
-| Generated vs original, original built with optimization | test | 1 ULP apart on 5 bands (k = 0, 1, 2, 5, 9): LLVM evaluates the original's constant `powi` in f64; the generated code gives the same bits in both profiles |
+| Generated vs original, original built with optimization | test | at most 1 ULP apart on every band (which bands differ: below); the generated code gives the model's bits in both profiles |
 | The AST read over the reals is `K / λ⁴` | unknown | not proved here |
 
 ### Water: one grid step
@@ -133,7 +133,7 @@ for a 128 × 128 grid; the caller swaps.
 | Real-number energy stability: `E_d(a, b) = d · E_d(b, c)` per step; bounds for `d = q²`, `0 ≤ q ≤ 1`; decay for `0 ≤ d < 1` | proof (mathlib) | `lean/energy`: `energy_step`, `energy_lower`, `energy_nonneg`, `energy_decay`, `energy_decay_sqrt`; axioms `propext`, `Classical.choice`, `Quot.sound` only. Covers one damping factor for every updated cell and zero borders only; the heights are not shown to shrink at every step |
 | Per-cell damping (leaves, stones), f32 rounding error, and that the program read over the reals is the stepped equation | unknown | not proved |
 | Generated vs the original type itself (`GridWater::new(0.99)` with leaves and a stone, `GridWater::physical(1.0, Ripples::new(0.225), 128)`) | test | 1200 steps each with drops: 2 × 19,660,800 heights bit-identical (release and debug) |
-| Generated vs the copy of the private `tick` | test | 1000 grids and 4 runs of 200 steps (58,982,400 cells): equal on every non-NaN result; on finite inputs equal everywhere; where both are NaN, 4,006,366 cells differ in NaN payload or sign in release (0 in debug) |
+| Generated vs the copy of the private `tick` | test | 1000 grids and 4 runs of 200 steps (58,982,400 cells): equal on every result that is not NaN in both; on finite inputs equal everywhere; where both are NaN the payload or sign may differ (counts below) |
 | Generated Rust vs the Lean model | test | hashes equal on 4 grids |
 | GPU (lavapipe) vs generated Rust | test | 10 finite grids (163,840 cells) bit-identical; about 5 minutes on lavapipe |
 
@@ -157,10 +157,46 @@ is evidentc's `Evidentc.Ir.Exp.program`.
 | Transmittance does not increase with `v` | disproved | `transmit_not_monotone`: on [0, 1], 667, 787 and 1124 places where it rises by 1 ULP |
 | Transmittance in (0, 1] for every f32 `v` in [0, 1] | test (exhaustive) | `tests/sumi.rs` |
 | Relative error against the real value below 10.33u | assumption (argument) | an error bound for `exp` from takakazu's binary32-real (mathlib, not built here) combined by hand; no composed theorem |
-| Measured relative error against the real value | test (exhaustive over v) | at most 4.4391u |
-| Generated transmittance vs the CPU reading of the original (`(-v * k).exp()` in Rust f32) | test | all 1,065,353,217 f32 `v` in [0, 1] × 3 channels: about 0.5% differ, by at most 1 ULP |
-| GPU (lavapipe) vs generated Rust | test | 15,630,339 values bit-identical; the original line on lavapipe differs from its CPU reading by up to 11 ULP |
+| Measured relative error against the real value | test (exhaustive over v) | at most 3.3644u, 4.4392u, 3.3352u (r, g, b; the measured maxima, rounded up) |
+| Generated transmittance vs the CPU reading of the original (`(-v * k).exp()` in Rust f32) | test | all 1,065,353,217 f32 `v` in [0, 1] × 3 channels: at most 1 ULP apart (how many differ: below) |
+| GPU (lavapipe) vs generated Rust | test | 15,630,339 values bit-identical |
+| The original line on lavapipe gives the bits of its CPU reading | disproved (observed, not asserted) | most of the 15,630,339 values differ (below); WGSL leaves `exp` and `log` to the driver, so no count is asserted |
 | Other GPUs; the rest of `fs_sumi` | unknown | not ported |
+
+## Measurements (printed, not asserted)
+
+The tests print these numbers; `check.sh` does not compare them with anything. They come from one
+run of `bash check.sh cpu gpu` (rustc 1.97.1, x86_64-unknown-linux-gnu, glibc; Mesa lavapipe
+25.2.8, llvmpipe with LLVM 20.1.2) and may differ on another compiler, libm or driver without
+anything being wrong: several depend on the compiler, the libm or the driver, and an assert of
+them would fail on a correct one. The tables above state only what the tests assert.
+
+- Sky, `rayleigh_nm` on every f32 in 360 to 830 nm: the largest relative error, 7.9533u, is at
+  504.44666 nm, the largest error in ULP, 6.9528, at 531.59454 nm; 2,628,476 results (25.79%) are
+  the f32 nearest to `K / λ⁴`.
+- Sky, the original built with optimization: it differs from the generated code by 1 ULP on 5 of
+  the 10 bands (k = 0, 1, 2, 5, 9) and equals it on the others, because LLVM folds `powi(x, 4)` of
+  the constant `x` to one rounding of `x⁴` computed in f64. The largest relative error against
+  `K / λ⁴` is 3.7414u for both (band 8, where they agree); where they differ, the original is
+  closer on bands 1, 2, 5 and 9, the generated code on band 0.
+- Sky on lavapipe: `rayleigh_nm` equals the generated Rust bit for bit on all 10,190,849 inputs
+  (largest distance 0 ULP, against the asserted 42).
+- Water, the copy of the private `tick`: where both results are NaN, 4,006,366 cells differ in NaN
+  payload or sign in the release build, 0 in the debug build. When `before[k]` and `keep[k]` are
+  both NaN, in the release build the original returns the payload of `keep[k]` and the generated
+  function that of `before[k]`; in the debug build both return that of `before[k]`.
+- Water, a drop on the border row: the lift is 1e-2; after 1200 steps the energy is 1.58e-4,
+  against 4.6e-20 for the same drop in the middle after 1201 steps.
+- Sumi, every f32 `v` in [0, 1]: the CPU reading of the original has a largest relative error of
+  3.0874u, 4.0099u, 2.9856u (r, g, b) and no place where the transmittance increases with `v`.
+  The result is the f32 nearest to the real value for 98.83%, 98.72%, 98.93% of `v` (generated)
+  and 99.03%, 98.89%, 99.13% (original). The generated transmittance differs from the original's
+  on 5,423,195 (0.509%), 5,375,705 (0.505%) and 5,218,264 (0.490%) of the `v`; the whole line on
+  10^7 uniform random inputs per channel on 9.22%, 9.10% and 8.63% (larger because uniform `v`
+  are mostly near 1, where the bit patterns of [0, 1] are few).
+- Sumi on lavapipe: the original line differs from its CPU reading on 13,601,436 of 15,630,339
+  values, by at most 11 ULP, and from the generated code by at most 11 ULP. On the `v` sweep its
+  relative error against the real value reaches 8.8537u, that of the generated code 4.1553u.
 
 ## Speed
 
