@@ -33,7 +33,11 @@ README doctest, all behind `cfg` attributes that the tests leave off, so they ar
 New, not from the original: `Cargo.toml` in this directory, the workspace that supplies the
 `edition` and `license` fields the two manifests inherit.
 
-Two further pieces of the original are copied by hand into the tests, each saying so in a
+Three further pieces of the original are copied by hand into the tests, each saying so in a
 comment: the device branch of the private `GridWater::tick` (`original_tick` in
-`crates/generated/tests/water.rs`), and the ink line of the sumi medium shader
-`koukan-art/shaders/sumi.wgsl`, `fs_sumi` (`crates/generated/tests/sumi_original.wgsl`).
+`crates/generated/tests/water.rs`), the ink line of the sumi medium shader
+`koukan-art/shaders/sumi.wgsl`, `fs_sumi` (`crates/generated/tests/sumi_original.wgsl`), and the
+colour and noise helpers `koukan-art/shaders/color.wgsl` (`crates/generated/tests/color_original.wgsl`:
+the function bodies verbatim, the WESL keyword `public` removed, the comment translated into
+English). `crates/generated/tests/common/color_reading.rs` is not a copy: it is a CPU reading of
+that WGSL in Rust, written for the tests.

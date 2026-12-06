@@ -12,8 +12,8 @@
 #   gen      Regenerates the outputs into out/gen and fails if they differ from
 #            crates/generated, including cost.json (the static cost of the functions on words);
 #            negative control: a copy of cost.json with one count changed must differ.
-#   naga     Validates the WESL modules with naga, and the hand copy of the original sumi line
-#            (crates/generated/tests/sumi_original.wgsl).
+#   naga     Validates the WESL modules with naga, and the hand copies of the original sumi line
+#            and colour helpers (crates/generated/tests/sumi_original.wgsl, color_original.wgsl).
 #   cpu      cargo test --release with -D warnings: the generated code against the original
 #            (crates/original) and the vectors of the Lean model; the sky and water tests also in
 #            the debug profile (the original's sky coefficients depend on the optimization level).
@@ -23,7 +23,7 @@
 #            modules, each with one change, must make it fail, with mismatches only in the
 #            expected kernels.
 #   speed    Speed of the generated code against the original: on the CPU (cargo bench) and,
-#            unless --no-gpu, the sumi ink on lavapipe. Writes the Markdown table to
+#            unless --no-gpu, the sumi ink and the colour helpers on lavapipe. Writes the Markdown table to
 #            out/speed.md. A measurement, not a check: it fails only if it cannot run.
 #
 # Needs: elan (the Lean of lean/lean-toolchain), Rust 1.97.1, naga-cli 30.0.2, the crates of
@@ -111,7 +111,15 @@ step_lean() {
     KoukanEvident.xorshift64WordsWgsl_eval KoukanEvident.arrayWgsl_noConstArith \
     Evidentc.Ir.Exp.program_evalWith KoukanEvident.Sumi.programs_checked KoukanEvident.Sumi.program_checked \
     KoukanEvident.Sumi.program_evalWith KoukanEvident.Sumi.program_eval KoukanEvident.Sumi.rust_evalF32 \
-    KoukanEvident.Sumi.wgsl_evalF32 KoukanEvident.Sumi.wgsl_noConstArith; do
+    KoukanEvident.Sumi.wgsl_evalF32 KoukanEvident.Sumi.wgsl_noConstArith \
+    KoukanEvident.Color.programs_checked KoukanEvident.Color.program_checked \
+    KoukanEvident.Color.oklabLProgram_evalWith KoukanEvident.Color.oklabAProgram_evalWith \
+    KoukanEvident.Color.oklabBProgram_evalWith KoukanEvident.Color.fromOklabRProgram_evalWith \
+    KoukanEvident.Color.fromOklabGProgram_evalWith KoukanEvident.Color.fromOklabBProgram_evalWith \
+    KoukanEvident.Color.lumaProgram_evalWith KoukanEvident.Color.hashProgram_evalWith \
+    KoukanEvident.Color.noiseProgram_evalWith KoukanEvident.Color.cbrtProgram_evalWith \
+    KoukanEvident.Color.rust_evalF32 KoukanEvident.Color.wgsl_evalF32 KoukanEvident.Color.wgsl_noConstArith \
+    KoukanEvident.Color.fromOklab_not_negative KoukanEvident.Color.cbrt_of_not_pos; do
     grep -q "'$t' depends on axioms" out/axioms.txt || { echo "$t is not printed by Axioms.lean" >&2; exit 1; }
     if grep -E "'$t' depends on axioms: .*ofReduceBool" out/axioms.txt; then
       echo "$t unexpectedly depends on Lean.ofReduceBool" >&2; exit 1
@@ -136,7 +144,8 @@ step_gen() {
   for f in src/lib.rs src/rng.wesl manifest.json tests/vectors.txt cost.json \
     src/sky.rs src/sky.wesl sky-manifest.json tests/sky-vectors.txt \
     src/water.rs src/water.wesl water-manifest.json tests/water-vectors.txt \
-    src/sumi.rs src/sumi.wesl sumi-manifest.json tests/sumi-vectors.txt; do
+    src/sumi.rs src/sumi.wesl sumi-manifest.json tests/sumi-vectors.txt \
+    src/color.rs src/color.wesl color-manifest.json tests/color-vectors.txt; do
     cmp "out/gen/$f" "crates/generated/$f" || { echo "crates/generated/$f differs from the generator output" >&2; exit 1; }
   done
 
@@ -161,13 +170,16 @@ step_naga() {
   naga --input-kind wgsl crates/generated/src/sumi.wesl
   # The original line of sumi.wgsl, copied by hand into a WGSL function (the GPU comparison uses it).
   naga --input-kind wgsl crates/generated/tests/sumi_original.wgsl
+  naga --input-kind wgsl crates/generated/src/color.wesl
+  # The colour helpers of the original, copied by hand (the GPU comparison uses them).
+  naga --input-kind wgsl crates/generated/tests/color_original.wgsl
 }
 
 step_cpu() {
   echo "== CPU tests"
   rustc --version
   RUSTFLAGS="-D warnings" cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml \
-    --target-dir out/target -- --nocapture 2>&1 | tee out/cpu.txt | grep -E '^test |test result|compared|model vectors|^sky|^water|^sumi'
+    --target-dir out/target -- --nocapture 2>&1 | tee out/cpu.txt | grep -E '^test |test result|compared|model vectors|^sky|^water|^sumi|^color'
   echo "== CPU sky test, debug profile"
   RUSTFLAGS="-D warnings" cargo test --locked --offline --manifest-path crates/generated/Cargo.toml \
     --target-dir out/target-debug --test sky -- --nocapture 2>&1 | tee out/cpu-debug.txt | grep -E '^sky|test result'
@@ -283,6 +295,35 @@ step_cpu_neg() {
       || { cat "out/neg-cpu-$name.txt"; echo "negative control $name: no failing test (did the copy build?)" >&2; exit 1; }
     echo "negative control $name: detected ($(grep -E '^test .* FAILED$' "out/neg-cpu-$name.txt" | sed -E 's/^test ([a-z_]+) .*/\1/' | tr '\n' ' '))"
   done
+
+  echo "== CPU colour negative controls"
+  # name | sed expression on src/color.rs | text that must appear after the change | the test of
+  # tests/color.rs that must fail (each test of that file takes up to a minute or two, so only the
+  # one that the change is aimed at runs)
+  cmutants=(
+    "color-oklab-coef|/fn oklab_a/,/^}/s/(2.4285922050)/(2.4285932050)/|(2.4285932050)|oklab_on_srgb_grid"
+    "color-floor|/fn hash21/,/^}/s/(tx) - (1.)/(tx) - (2.)/|(tx) - (2.)|hash_and_noise_on_grid"
+    "color-cbrt-scale|/fn oklab_cbrt/,/^}/s/(s13) \* (4.)/(s13) * (3.)/|(s13) * (3.)|cbrt_every_f32"
+    "color-oklab-ppm|/fn oklab_l/,/^}/s/(((l_c) \* (0.2104542553)) + ((m_c) \* (0.7936177850))) - ((s_c) \* (0.0040720468))/((l_c) * (0.2104542553)) + (((m_c) * (0.7936177850)) - ((s_c) * (0.0040720468)))/|(((m_c) * (0.7936177850)) - ((s_c) * (0.0040720468)))|oklab_rewrite_on_srgb_grid"
+  )
+  for m in "${cmutants[@]}"; do
+    IFS='|' read -r name expr mark test <<< "$m"
+    d="out/neg-cpu/$name"
+    mkdir -p "$d"
+    cp -r crates/generated/Cargo.toml crates/generated/Cargo.lock crates/generated/src crates/generated/tests crates/generated/benches "$d/"
+    sed -i "s#path = \"../original/#path = \"$PWD/crates/original/#" "$d/Cargo.toml"
+    sed -i "$expr" "$d/src/color.rs"
+    if ! grep -qF -- "$mark" "$d/src/color.rs"; then
+      echo "negative control $name: the change was not applied" >&2; exit 1
+    fi
+    if cargo test --release --locked --offline --manifest-path "$d/Cargo.toml" --target-dir out/target-neg \
+      --test color "$test" -- --exact > "out/neg-cpu-$name.txt" 2>&1; then
+      echo "negative control $name: the CPU test passed on the changed code" >&2; exit 1
+    fi
+    grep -qE "^test $test .* FAILED$" "out/neg-cpu-$name.txt" \
+      || { cat "out/neg-cpu-$name.txt"; echo "negative control $name: $test did not fail (did the copy build?)" >&2; exit 1; }
+    echo "negative control $name: detected ($test)"
+  done
 }
 
 step_gpu() {
@@ -293,7 +334,7 @@ step_gpu() {
   fi
   cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml --target-dir out/target \
     --features gpu-test --test gpu -- --nocapture 2>&1 | tee out/gpu.txt | grep -E '^adapter|^gpu |test result'
-  grep -q 'test result: ok. 4 passed' out/gpu.txt
+  grep -q 'test result: ok. 5 passed' out/gpu.txt
 
   echo "== GPU negative controls"
   # name | sed expression on src/rng.wesl | expected mismatch flags for sequence, free, f32 (1 = some, 0 = none)
@@ -360,6 +401,31 @@ step_gpu() {
   grep '^gpu sumi:' out/neg-gpu-sumi.txt
   grep -qE '^gpu sumi: [0-9]+ words, [1-9][0-9]* mismatched' out/neg-gpu-sumi.txt \
     || { cat out/neg-gpu-sumi.txt; echo "GPU sumi negative control: no mismatch reported" >&2; exit 1; }
+  echo "== GPU colour negative controls"
+  # name | sed expression on src/color.wesl | the function that must report mismatches | a function
+  # that must report none
+  cgmutants=(
+    "color-hash|/fn hash21/,/^}/s/(33.33)/(33.34)/g|hash21|value_noise"
+    "color-oklab|/fn oklab_l/,/^}/s/(0.7936177850)/(0.7936187850)/|oklab_l|luma"
+    "color-cbrt-sign|/fn oklab_cbrt/,/^}/s/return c;/return 0. - c;/|oklab_cbrt|luma"
+  )
+  for m in "${cgmutants[@]}"; do
+    IFS='|' read -r name expr bad good <<< "$m"
+    f="out/neg-gpu-$name.wesl"
+    sed "$expr" crates/generated/src/color.wesl > "$f"
+    cmp -s "$f" crates/generated/src/color.wesl && { echo "GPU negative control $name: the change was not applied" >&2; exit 1; }
+    if COLOR_WESL="$PWD/$f" cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml \
+      --target-dir out/target --features gpu-test --test gpu color_on_gpu -- --nocapture > "out/neg-gpu-$name.txt" 2>&1; then
+      echo "GPU negative control $name: the GPU test passed on the changed WESL" >&2; exit 1
+    fi
+    grep -qE "^gpu color [a-z]+ generated-gpu-vs-cpu $bad: [0-9]+ words, [1-9][0-9]* mismatched" "out/neg-gpu-$name.txt" \
+      || { grep '^gpu color' "out/neg-gpu-$name.txt"; echo "GPU negative control $name: no mismatch in $bad" >&2; exit 1; }
+    grep -qE "^gpu color [a-z]+ generated-gpu-vs-cpu $good: [0-9]+ words, 0 mismatched" "out/neg-gpu-$name.txt" \
+      || { grep '^gpu color' "out/neg-gpu-$name.txt"; echo "GPU negative control $name: unexpected mismatch in $good" >&2; exit 1; }
+    grep -q "beyond the tolerance from the generated Rust: \[\"$bad\"\]" "out/neg-gpu-$name.txt" \
+      || { cat "out/neg-gpu-$name.txt"; echo "GPU negative control $name: the failure does not name $bad alone" >&2; exit 1; }
+    echo "GPU negative control $name: detected ($(grep -E "^gpu color [a-z]+ generated-gpu-vs-cpu $bad:" "out/neg-gpu-$name.txt" | sed -E 's/.*: ([0-9]+ words, [0-9]+ mismatched).*/\1/'))"
+  done
 }
 
 step_speed() {
@@ -377,11 +443,14 @@ step_speed() {
     cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml --target-dir out/target \
       --features gpu-test --test gpu sumi_speed_on_gpu -- --ignored --exact --nocapture > out/speed-gpu.txt 2>&1 \
       || { cat out/speed-gpu.txt; echo "the GPU speed comparison failed" >&2; exit 1; }
+    cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml --target-dir out/target \
+      --features gpu-test --test gpu color_speed_on_gpu -- --ignored --exact --nocapture >> out/speed-gpu.txt 2>&1 \
+      || { cat out/speed-gpu.txt; echo "the GPU speed comparison failed" >&2; exit 1; }
     {
       echo
       echo "### GPU (Mesa lavapipe)"
       echo
-      echo "Median of 31 dispatches (ns per pixel, the three channels; shader compilation and upload not timed). The other generated WESL kernels have no GPU original to compare with."
+      echo "Median of 31 dispatches (ns per item: for sumi a pixel, the three channels; for the colour helpers one input of the kernel, all its functions; shader compilation and upload not timed). The other generated WESL kernels have no GPU original to compare with."
       echo
       echo "| kernel | original | generated ns | original ns | generated / original |"
       echo "|---|---|---:|---:|---:|"

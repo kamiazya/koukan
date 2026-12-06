@@ -5,7 +5,8 @@
 # module src/sky.rs, src/sky.wesl, sky-manifest.json and tests/sky-vectors.txt, and for the
 # water surface grid src/water.rs, src/water.wesl, water-manifest.json and tests/water-vectors.txt,
 # and for the ink of the sumi medium src/sumi.rs, src/sumi.wesl, sumi-manifest.json and
-# tests/sumi-vectors.txt.
+# tests/sumi-vectors.txt, and for the colour and noise helpers src/color.rs, src/color.wesl,
+# color-manifest.json and tests/color-vectors.txt.
 set -euo pipefail
 cd "$(dirname "$0")"
 export PATH="$HOME/.elan/bin:$PATH"
@@ -29,3 +30,7 @@ lake exe generate sumi-rust > "$dir/src/sumi.rs"
 lake exe generate sumi-wesl > "$dir/src/sumi.wesl"
 lake exe generate sumi-manifest > "$dir/sumi-manifest.json"
 lake exe generate sumi-vectors > "$dir/tests/sumi-vectors.txt"
+lake exe generate color-rust > "$dir/src/color.rs"
+lake exe generate color-wesl > "$dir/src/color.wesl"
+lake exe generate color-manifest > "$dir/color-manifest.json"
+lake exe generate color-vectors > "$dir/tests/color-vectors.txt"

@@ -590,3 +590,261 @@ fn sumi_speed_on_gpu() {
     let (g, o) = (per(g[g.len() / 2]), per(o[o.len() / 2]));
     println!("gpu speed: | sumi ink (r, g, b), {n} pixels | `fs_sumi` line (tests/sumi_original.wgsl) | {g:.3} | {o:.3} | {:.3} |", g / o);
 }
+
+/// The compute entries of the colour helpers. Each reads `IN` words per item from `input` and
+/// writes `OUT` words per item to `output`: `rgb` (r, g, b) -> oklab L, a, b and luma; `lab`
+/// (L, a, b) -> from_oklab r, g, b; `p` (x, y) -> hash21, value_noise; `cbrt` x -> the cube root
+/// line of oklab. `{F}` is replaced by the calls of the generated module or of the original.
+fn color_entry(inw: u32, outw: u32, body: &str) -> String {
+    format!(
+        "
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {{
+    let i = gid.y * groups.x * 64u + gid.x;
+    if {inw}u * i + {}u >= arrayLength(&input) {{ return; }}
+    let x = bitcast<f32>(input[{inw}u * i]);
+    let y = bitcast<f32>(input[{inw}u * i + {}u]);
+    let z = bitcast<f32>(input[{inw}u * i + {}u]);
+    let o = {outw}u * i;
+{body}
+}}
+",
+        inw - 1,
+        1.min(inw - 1),
+        2.min(inw - 1)
+    )
+}
+
+const COLOR_RGB: &str = "    output[o] = bitcast<u32>(oklab_l(x, y, z));
+    output[o + 1u] = bitcast<u32>(oklab_a(x, y, z));
+    output[o + 2u] = bitcast<u32>(oklab_b(x, y, z));
+    output[o + 3u] = bitcast<u32>(luma(x, y, z));";
+const COLOR_RGB_ORIGINAL: &str = "    let c = oklab(vec3(x, y, z));
+    output[o] = bitcast<u32>(c.x);
+    output[o + 1u] = bitcast<u32>(c.y);
+    output[o + 2u] = bitcast<u32>(c.z);
+    output[o + 3u] = bitcast<u32>(luma(vec3(x, y, z)));";
+const COLOR_LAB: &str = "    output[o] = bitcast<u32>(from_oklab_r(x, y, z));
+    output[o + 1u] = bitcast<u32>(from_oklab_g(x, y, z));
+    output[o + 2u] = bitcast<u32>(from_oklab_b(x, y, z));";
+const COLOR_LAB_ORIGINAL: &str = "    let c = from_oklab(vec3(x, y, z));
+    output[o] = bitcast<u32>(c.x);
+    output[o + 1u] = bitcast<u32>(c.y);
+    output[o + 2u] = bitcast<u32>(c.z);";
+const COLOR_P: &str = "    output[o] = bitcast<u32>(hash21(x, y));
+    output[o + 1u] = bitcast<u32>(value_noise(x, y));";
+const COLOR_P_ORIGINAL: &str = "    output[o] = bitcast<u32>(hash21(vec2(x, y)));
+    output[o + 1u] = bitcast<u32>(value_noise(vec2(x, y)));";
+const COLOR_CBRT: &str = "    output[o] = bitcast<u32>(oklab_cbrt(x));";
+const COLOR_CBRT_ORIGINAL: &str = "    output[o] = bitcast<u32>(pow(max(vec3(x), vec3(0.0)), vec3(1.0 / 3.0)).x);";
+
+/// The inputs of the four colour kernels: the sRGB grid `k / 127` (128^3 colours), the Lab box
+/// of tests/color.rs at 128 values per axis, the points `(i / 8, j / 8)` for `i, j` in
+/// `-1024 .. 1023`, and every 256th `f32` bit pattern from `+0` below `+inf` with the edges
+/// `-0`, `-1`, `+inf`, NaN.
+fn color_inputs() -> [Vec<f32>; 4] {
+    let rgb: Vec<f32> = (0..1u32 << 21)
+        .flat_map(|i| [(i >> 14) as f32 / 127.0, ((i >> 7) & 127) as f32 / 127.0, (i & 127) as f32 / 127.0])
+        .collect();
+    let t = |k: u32, lo: f64, hi: f64| (lo + (hi - lo) * f64::from(k) / 127.0) as f32;
+    let lab: Vec<f32> =
+        (0..1u32 << 21).flat_map(|i| [t(i >> 14, 0.0, 1.0), t((i >> 7) & 127, -0.24, 0.28), t(i & 127, -0.32, 0.20)]).collect();
+    let p: Vec<f32> =
+        (0..1u32 << 22).flat_map(|i| [((i >> 11) as f32 - 1024.0) / 8.0, ((i & 2047) as f32 - 1024.0) / 8.0]).collect();
+    let mut cbrt: Vec<f32> = (0..0x7F80_0000u32 / 256).map(|i| f32::from_bits(i * 256)).collect();
+    cbrt.extend([-0.0, -1.0, f32::INFINITY, f32::NAN]);
+    [rgb, lab, p, cbrt]
+}
+
+/// The generated colour helpers on the CPU, in the output layout of the kernels.
+fn color_cpu(k: usize, x: &[f32]) -> Vec<f32> {
+    use koukan_evident_rng::color::*;
+    match k {
+        0 => x.chunks_exact(3).flat_map(|c| [oklab_l(c[0], c[1], c[2]), oklab_a(c[0], c[1], c[2]), oklab_b(c[0], c[1], c[2]), luma(c[0], c[1], c[2])]).collect(),
+        1 => x.chunks_exact(3).flat_map(|c| [from_oklab_r(c[0], c[1], c[2]), from_oklab_g(c[0], c[1], c[2]), from_oklab_b(c[0], c[1], c[2])]).collect(),
+        2 => x.chunks_exact(2).flat_map(|c| [hash21(c[0], c[1]), value_noise(c[0], c[1])]).collect(),
+        _ => x.iter().map(|&v| oklab_cbrt(v)).collect(),
+    }
+}
+
+/// The CPU reading of the original (tests/common/color_reading.rs), in the same layout.
+fn color_original_cpu(k: usize, x: &[f32]) -> Vec<f32> {
+    match k {
+        0 => x.chunks_exact(3).flat_map(|c| { let o = orig::oklab([c[0], c[1], c[2]]); [o[0], o[1], o[2], orig::luma([c[0], c[1], c[2]])] }).collect(),
+        1 => x.chunks_exact(3).flat_map(|c| orig::from_oklab([c[0], c[1], c[2]])).collect(),
+        2 => x.chunks_exact(2).flat_map(|c| [orig::hash21([c[0], c[1]]), orig::value_noise([c[0], c[1]])]).collect(),
+        _ => x.iter().map(|&v| orig::pow_third(v)).collect(),
+    }
+}
+
+#[path = "common/color_reading.rs"]
+mod orig;
+
+const COLOR_KERNELS: [(&str, u32, u32, &str, &str, [&str; 4]); 4] = [
+    ("rgb", 3, 4, COLOR_RGB, COLOR_RGB_ORIGINAL, ["oklab_l", "oklab_a", "oklab_b", "luma"]),
+    ("lab", 3, 3, COLOR_LAB, COLOR_LAB_ORIGINAL, ["from_oklab_r", "from_oklab_g", "from_oklab_b", ""]),
+    ("p", 2, 2, COLOR_P, COLOR_P_ORIGINAL, ["hash21", "value_noise", "", ""]),
+    ("cbrt", 1, 1, COLOR_CBRT, COLOR_CBRT_ORIGINAL, ["oklab_cbrt", "", "", ""]),
+];
+
+/// One comparison of two result arrays, per output function: words, mismatched words (NaN in
+/// both counts as equal), the largest ULP distance (`u32::MAX` when a mismatched pair differs in
+/// sign or is not finite, so that such a pair fails a ULP tolerance), and the largest absolute
+/// difference. Prints one line per function and returns the stats.
+fn report_color(what: &str, outw: usize, names: &[&str; 4], a: &[f32], b: &[f32]) -> Vec<(usize, u32, f64)> {
+    let mut out = Vec::new();
+    for (j, name) in names.iter().enumerate().take(outw) {
+        let (mut n, mut bad, mut ulp, mut abs, mut nan) = (0usize, 0usize, 0u32, 0f64, 0usize);
+        for (x, y) in a.iter().skip(j).step_by(outw).zip(b.iter().skip(j).step_by(outw)) {
+            n += 1;
+            if x.is_nan() && y.is_nan() {
+                nan += 1;
+                continue;
+            }
+            if x.to_bits() != y.to_bits() {
+                bad += 1;
+                ulp = ulp.max(if x.is_finite() && y.is_finite() && (x.is_sign_negative() == y.is_sign_negative()) {
+                    x.to_bits().abs_diff(y.to_bits())
+                } else {
+                    u32::MAX
+                });
+                let d = (f64::from(*x) - f64::from(*y)).abs();
+                abs = if d.is_nan() { f64::INFINITY } else { abs.max(d) };
+            }
+        }
+        println!("gpu color {what} {name}: {n} words, {bad} mismatched, max {ulp} ULP, max abs {abs:.3e}, NaN in both {nan}");
+        out.push((bad, ulp, abs));
+    }
+    out
+}
+
+/// The largest error against the real numbers (`f64`) of a kernel's results: absolute for the
+/// colour kernels, in ULP of the real value for the cube root (finite x > 0 only).
+fn color_real_error(k: usize, x: &[f32], out: &[f32]) -> f64 {
+    match k {
+        0 => x.chunks_exact(3).zip(out.chunks_exact(4)).fold(0f64, |m, (c, o)| {
+            let r = orig::oklab_real([c[0], c[1], c[2]]);
+            let l = orig::luma_real([c[0], c[1], c[2]]);
+            (0..3).map(|j| (f64::from(o[j]) - r[j]).abs()).fold(m.max((f64::from(o[3]) - l).abs()), f64::max)
+        }),
+        1 => x.chunks_exact(3).zip(out.chunks_exact(3)).fold(0f64, |m, (c, o)| {
+            let r = orig::from_oklab_real([c[0], c[1], c[2]]);
+            (0..3).map(|j| (f64::from(o[j]) - r[j]).abs()).fold(m, f64::max)
+        }),
+        3 => x.iter().zip(out).filter(|(v, _)| **v > 0.0 && v.is_finite()).fold(0f64, |m, (v, o)| {
+            let r = f64::from(*v).cbrt();
+            m.max((f64::from(*o) - r).abs() / 2f64.powi(r.log2().floor() as i32 - 23))
+        }),
+        _ => 0.0,
+    }
+}
+
+/// The tolerated distance of the generated WESL from the generated Rust on lavapipe, per kernel
+/// (`rgb`, `lab`: absolute; `p`: none; `cbrt`: ULP): the measured maxima. The cause is not
+/// tested here; an experiment that is not in this repository found products with a literal
+/// reassociated (GAPS.md 33).
+const COLOR_GPU_TOLERANCE: [f64; 4] = [2.4e-7, 9.6e-7, 0.0, 1.0];
+
+/// The generated colour helpers (src/color.wesl) on the GPU against the generated Rust
+/// (src/color.rs), and the original (tests/color_original.wgsl) on the GPU against its CPU
+/// reading, against the generated code and against the real numbers. Asserts that hash21,
+/// value_noise and luma of the generated WESL equal the generated Rust bit for bit and that the
+/// rest is within `COLOR_GPU_TOLERANCE`. COLOR_WESL replaces src/color.wesl by another file (the
+/// negative control of check.sh).
+#[test]
+fn color_on_gpu() {
+    let module = match std::env::var("COLOR_WESL") {
+        Ok(path) => std::fs::read_to_string(&path).expect("cannot read COLOR_WESL"),
+        Err(_) => include_str!("../src/color.wesl").to_string(),
+    };
+    let original = include_str!("color_original.wgsl");
+    let gpu = Gpu::new();
+    let inputs = color_inputs();
+    let mut failed = Vec::new();
+    for (k, (name, inw, outw, body, body_orig, names)) in COLOR_KERNELS.iter().enumerate() {
+        let x = &inputs[k];
+        let input: Vec<u32> = x.iter().map(|v| v.to_bits()).collect();
+        let n = x.len() / *inw as usize;
+        let words = n * *outw as usize;
+        let f = |w: Vec<u32>| -> Vec<f32> { w.into_iter().map(f32::from_bits).collect() };
+        let gen_gpu = f(gpu.run(&format!("{module}\n{ENTRY_HEADER}\n{}", color_entry(*inw, *outw, body)), &input, n, words));
+        let orig_gpu = f(gpu.run(&format!("{original}\n{ENTRY_HEADER}\n{}", color_entry(*inw, *outw, body_orig)), &input, n, words));
+        let gen_cpu = color_cpu(k, x);
+        let orig_cpu = color_original_cpu(k, x);
+        let o = *outw as usize;
+        let stats = report_color(&format!("{name} generated-gpu-vs-cpu"), o, names, &gen_gpu, &gen_cpu);
+        let bad: usize = stats.iter().map(|s| s.0).sum();
+        println!("gpu color-{name}: {words} words, {bad} mismatched");
+        report_color(&format!("{name} original-gpu-vs-cpu"), o, names, &orig_gpu, &orig_cpu);
+        report_color(&format!("{name} generated-gpu-vs-original-gpu"), o, names, &gen_gpu, &orig_gpu);
+        if k != 2 {
+            println!(
+                "gpu color {name} real: max error against the real numbers ({}): generated GPU {:.4e}, original GPU {:.4e}, generated CPU {:.4e}, original CPU {:.4e}",
+                if k == 3 { "ULP, finite x > 0" } else { "absolute" },
+                color_real_error(k, x, &gen_gpu),
+                color_real_error(k, x, &orig_gpu),
+                color_real_error(k, x, &gen_cpu),
+                color_real_error(k, x, &orig_cpu)
+            );
+        }
+        if k == 3 {
+            let normal: Vec<usize> = (0..x.len()).filter(|&j| x[j].is_normal() && x[j] > 0.0).collect();
+            let pick = |v: &[f32]| -> Vec<f32> { normal.iter().map(|&j| v[j]).collect() };
+            let xs = pick(x);
+            println!(
+                "gpu color cbrt real normal: on the {} normal x > 0: generated GPU {:.4} ULP, original GPU {:.4} ULP, original CPU {:.4} ULP",
+                xs.len(),
+                color_real_error(3, &xs, &pick(&gen_gpu)),
+                color_real_error(3, &xs, &pick(&orig_gpu)),
+                color_real_error(3, &xs, &pick(&orig_cpu))
+            );
+            let sub = x.iter().zip(&orig_gpu).filter(|(v, o)| **v > 0.0 && !v.is_normal() && **o == 0.0).count();
+            println!("gpu color cbrt subnormal: original GPU returns 0 on {sub} of the {} subnormal x > 0", x.iter().filter(|v| **v > 0.0 && !v.is_normal()).count());
+            for (j, v) in x.iter().enumerate().skip(x.len() - 4) {
+                println!("gpu color cbrt edge: x = {v:?}: generated GPU {:?}, CPU {:?}; original GPU {:?}, CPU {:?}", gen_gpu[j], gen_cpu[j], orig_gpu[j], orig_cpu[j]);
+            }
+        }
+        let tol = COLOR_GPU_TOLERANCE[k];
+        for (j, (b, ulp, abs)) in stats.iter().enumerate() {
+            let exact = k == 2 || (k == 0 && j == 3);
+            let ok = if exact { *b == 0 } else if k == 3 { f64::from(*ulp) <= tol } else { *abs <= tol };
+            if !ok {
+                failed.push(names[j]);
+            }
+        }
+    }
+    assert!(failed.is_empty(), "GPU colour helpers beyond the tolerance from the generated Rust: {failed:?}");
+}
+
+/// Speed of the generated colour helpers against the original on the GPU, per kernel of
+/// `color_on_gpu` (its inputs), as for `sumi_speed_on_gpu`. Prints Markdown table rows.
+#[test]
+#[ignore = "a speed measurement; run by check.sh speed"]
+fn color_speed_on_gpu() {
+    let gpu = Gpu::new();
+    let inputs = color_inputs();
+    for (k, (name, inw, outw, body, body_orig, names)) in COLOR_KERNELS.iter().enumerate() {
+        let input: Vec<u32> = inputs[k].iter().map(|v| v.to_bits()).collect();
+        let n = input.len() / *inw as usize;
+        let words = n * *outw as usize;
+        let generated = gpu.prepare(&format!("{}\n{ENTRY_HEADER}\n{}", include_str!("../src/color.wesl"), color_entry(*inw, *outw, body)), &input, n, words);
+        let original = gpu.prepare(&format!("{}\n{ENTRY_HEADER}\n{}", include_str!("color_original.wgsl"), color_entry(*inw, *outw, body_orig)), &input, n, words);
+        gpu.dispatch(&generated, false);
+        gpu.dispatch(&original, false);
+        let (mut g, mut o) = (Vec::new(), Vec::new());
+        for _ in 0..31 {
+            let t = std::time::Instant::now();
+            gpu.dispatch(&generated, false);
+            g.push(t.elapsed());
+            let t = std::time::Instant::now();
+            gpu.dispatch(&original, false);
+            o.push(t.elapsed());
+        }
+        g.sort();
+        o.sort();
+        let per = |d: std::time::Duration| d.as_secs_f64() * 1e9 / n as f64;
+        let (g, o) = (per(g[g.len() / 2]), per(o[o.len() / 2]));
+        let what = names.iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(", ");
+        println!("gpu speed: | colour `{name}` ({what}), {n} items | tests/color_original.wgsl | {g:.3} | {o:.3} | {:.3} |", g / o);
+    }
+}
