@@ -472,7 +472,7 @@ def claims : List Claim := [
 def manifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "xoshiro128++ (output rotl(s0 + s3, 7) + s0), seeded by two SplitMix64 outputs split into four words; next_f32 = (u >> 8) * 2^-24; signed = next_f32 * 2 - 1; free functions mix64, unit_of, mix32, xorshift32, xorshift64"),
-    ("evidentc", Json.str "git f6d73727746c92b395f093c97a660da5debaa4f4"),
+    ("evidentc", Json.str "git 010a406002acff6f6be3e56911d7bee6ac782684"),
     ("claims", claimsJson 1 claims),
     ("rewrites", Ir.Log.manifestMember 1
       [("xoshiro128pp_seed_words", seedWordsSource.rewrite.2), ("splitmix64_mix", mixWordsSource.rewrite.2),
@@ -603,7 +603,7 @@ def skyClaims : List Claim := [
 def skyManifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "Rayleigh scattering coefficient of air K / λ⁴ (1/km, λ in µm, K = 0.00124062), from koukan-nature sky::atmosphere (rayleigh_scatter): per band λ = (415 + 30 k) / 1000, k = 0 .. 9, and per wavelength in nm; evaluated as K / ((λ_nm / 1000)²)²"),
-    ("evidentc", Json.str "git f6d73727746c92b395f093c97a660da5debaa4f4"),
+    ("evidentc", Json.str "git 010a406002acff6f6be3e56911d7bee6ac782684"),
     ("claims", claimsJson 1 skyClaims)]
 
 end SkyGen
@@ -771,7 +771,7 @@ def waterManifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "one step of koukan-nature water::grid::GridWater::tick (device branch: Hugo Elias's 2-D water, C^2 = 1/2, cross stencil, damping factor on the whole new height) on 128 x 128 f32 cells; border cells not written; the caller swaps now and before"),
     ("original", Json.str "original koukan sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-nature/src/water/grid.rs"),
-    ("evidentc", Json.str "git f6d73727746c92b395f093c97a660da5debaa4f4"),
+    ("evidentc", Json.str "git 010a406002acff6f6be3e56911d7bee6ac782684"),
     ("claims", claimsJson 1 waterClaims)]
 
 end WaterGen
@@ -882,7 +882,7 @@ def sumiManifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "the ink of koukan-art's sumi medium (fs_sumi): color = paper * wash * exp(-v * log(SUMI_PAPER / SUMI_INK)) per channel of linear RGB (Beer–Lambert), SUMI_PAPER = (0.90, 0.87, 0.80), SUMI_INK = (0.035, 0.037, 0.045); exp is evidentc's f32 program Evidentc.Ir.Exp.program and the constant log is a literal"),
     ("original", Json.str "original koukan sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-art/shaders/sumi.wgsl (line 470)"),
-    ("evidentc", Json.str "git f6d73727746c92b395f093c97a660da5debaa4f4"),
+    ("evidentc", Json.str "git 010a406002acff6f6be3e56911d7bee6ac782684"),
     ("claims", claimsJson 1 sumiClaims)]
 
 end SumiGen
@@ -1029,7 +1029,7 @@ def colorManifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "the colour and noise helpers of koukan-art's painting-style shaders (color.wgsl): oklab and from_oklab (OKLab, Björn Ottosson 2020; one function per component), luma (Rec. 709), hash21 and value_noise, over f32 with one rounding per literal and operation; dot left to right, mix as a * (1 - t) + b * t, floor from trunc and a comparison, fract(x) = x - floor(x), and pow(x, 1/3) replaced by a cube root from exact scaling, a cubic and Newton steps (KoukanEvident.Color.cbrtR)"),
     ("original", Json.str "original koukan-art sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-art/shaders/color.wgsl (all five functions; a hand copy is crate/tests/color_original.wgsl)"),
-    ("evidentc", Json.str "git f6d73727746c92b395f093c97a660da5debaa4f4"),
+    ("evidentc", Json.str "git 010a406002acff6f6be3e56911d7bee6ac782684"),
     ("claims", claimsJson 1 colorClaims)]
 
 end ColorGen
@@ -1117,7 +1117,7 @@ def brushManifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "the width shape of one brush stroke of koukan-art's painting-style shaders (brush.wgsl): cv_stroke_lift(speed) = mix(0.5, 0.05, speed) and cv_stroke_width(t, speed, wide, half_len), over f32 with one rounding per literal and operation; mix, smoothstep, clamp and max by their WGSL definitions, and pow(w, 2.0) as w * w"),
     ("original", Json.str "original koukan-art sources, koukan-art/shaders/brush.wgsl (git blob bb3bef853ab110349114935d0cd362b42cf100f5; both functions; a hand copy is crate/tests/brush_original.wgsl)"),
-    ("evidentc", Json.str "git f6d73727746c92b395f093c97a660da5debaa4f4"),
+    ("evidentc", Json.str "git 010a406002acff6f6be3e56911d7bee6ac782684"),
     ("claims", claimsJson 1 brushClaims)]
 
 end BrushGen
@@ -1228,7 +1228,7 @@ def gradingManifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "colour grading of koukan-art (grading.rs, derived from Google Filament 1.77: ColorGrading.cpp and ColorSpaceUtils.h, Copyright (C) 2020 The Android Open Source Project; PostProcessManager.cpp, Copyright (C) 2016 The Android Open Source Project; inline_vignette.fs; Apache License 2.0): grading_in, grading_out and white_balance (CIECAT16 white balance through linear Rec. 2020) entry by entry, and the vignette parameters mid point, radius and aspect, over f32 with one rounding per literal and operation in glam 0.33's order"),
     ("original", Json.str "original koukan-art sources, koukan-art/src/grading.rs (git blob 6aeb96daddacfbb636fc8019f988ea77155244e9; a hand copy is crates/original/koukan-art/src/grading.rs)"),
-    ("evidentc", Json.str "git f6d73727746c92b395f093c97a660da5debaa4f4"),
+    ("evidentc", Json.str "git 010a406002acff6f6be3e56911d7bee6ac782684"),
     ("claims", claimsJson 1 gradingClaims)]
 
 end GradingGen
@@ -1363,7 +1363,7 @@ def marksManifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "four stroke marks of koukan-art's painting-style shaders (marks.wgsl): cv_stroke_bend, cv_stroke_split and cv_stroke_outline, and cv_stroke_paint as six generated parts that a caller composes with its own pow and sin, over f32 with one rounding per literal and operation; mix, smoothstep, clamp, max, min, abs, step and length by their WGSL definitions, pow(w, 2.0) as w * w and exp as evidentc's Exp.program"),
     ("original", Json.str "original koukan-art sources, koukan-art marks.wgsl (the four functions cv_stroke_bend, cv_stroke_split, cv_stroke_paint and cv_stroke_outline, with the edge wobble of the outline as the argument ragged; a hand copy is crate/tests/marks_original.wgsl)"),
-    ("evidentc", Json.str "git f6d73727746c92b395f093c97a660da5debaa4f4"),
+    ("evidentc", Json.str "git 010a406002acff6f6be3e56911d7bee6ac782684"),
     ("claims", claimsJson 1 marksClaims)]
 
 end MarksGen
@@ -1439,7 +1439,7 @@ def printManifest : String :=
   Json.objectLines 0 [
     ("model", Json.str "the tone steps of a woodblock print, from koukan-art's painting-style shaders (shin_hanga.wgsl): print_steps(l, steps, soft) = (floor(s) + smoothstep(0.5 - soft, 0.5 + soft, fract(s))) / steps with s = l * steps, over f32 with one rounding per literal and operation; floor from trunc and a comparison, fract(s) = s - floor(s), smoothstep and clamp by their WGSL definitions. steps and soft are arguments (in the original, fields of a parameter struct the library does not set)"),
     ("original", Json.str "original koukan-art sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-art/shaders/shin_hanga.wgsl (git blob c9d92f4cd0ba1820fdcb565fb320e35ef71c51cc; the tone-step function only, with its two parameters as arguments; a hand copy is crate/tests/print_original.wgsl)"),
-    ("evidentc", Json.str "git f6d73727746c92b395f093c97a660da5debaa4f4"),
+    ("evidentc", Json.str "git 010a406002acff6f6be3e56911d7bee6ac782684"),
     ("claims", claimsJson 1 printClaims)]
 
 end PrintGen

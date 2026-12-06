@@ -485,9 +485,11 @@ def opsWith (rnd : Rounding) : Binary32Ops (BitVec 32) where
   div := divWith rnd
   add := addWith rnd
   sub := subWith rnd
+  neg := neg
   ofU32 := ofU32With rnd
   sqrt := sqrtWith rnd
   trunc := trunc
+  floor := floor
   toU32 := toU32
   ofBits := ofBits
   lt := lt
