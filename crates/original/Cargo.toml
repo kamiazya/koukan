@@ -1,0 +1,10 @@
+# Workspace glue for the copied original crates (koukan-util, koukan-nature). Not part of the
+# original sources: it supplies the inherited `edition` and `license` fields their manifests use.
+[workspace]
+resolver = "3"
+members = ["koukan-util", "koukan-nature"]
+
+[workspace.package]
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false

@@ -1,0 +1,34 @@
+[package]
+name = "koukan-util"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "分野によらない小さな道具箱: 種から決まる乱数・PBT の入力の分布の確かめ。道具ごとの feature で選ぶ(既定は何も入らない)"
+readme = "README.md"
+keywords = ["random", "rng", "deterministic", "property-testing", "utility"]
+categories = ["algorithms", "development-tools::testing"]
+
+# 入れてよいのは、空・水・絵などの意味を持たず、ほかの分野でもそのまま使える道具だけ。道具ごとに feature を 1 つ
+[features]
+default = []
+# 種から決まる小さな乱数(xoshiro128++・SplitMix64 の混ぜ方)。暗号には使わない
+rng = []
+# PBT の入力の分布の確かめ(Kotest の withDensity に当たる仕組み。テストの道具なので dev-dependencies で使う)
+density = []
+# 状態の要約(FNV-1a。動きの状態が前と同じかを比べる)
+digest = []
+# 単位の型(度・ラジアン・方角。取り違えをコンパイルで止める)
+units = []
+
+# 単位の型の性質のテスト
+[dev-dependencies]
+proptest = "1.11"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+pedantic = { level = "warn", priority = -1 }

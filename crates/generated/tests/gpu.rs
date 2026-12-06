@@ -1,0 +1,592 @@
+//! Runs the generated WESL module (src/rng.wesl, plain WGSL) as wgpu compute shaders and
+//! compares every output word with the reference implementation (`koukan_util::rng`).
+//! Written by hand. Only with `--features gpu-test`; check.sh runs it on Mesa lavapipe.
+//!
+//! Three kernels:
+//! * sequence: per seed (lo, hi), `xoshiro128pp_seed`, then CALLS calls cycling
+//!   `xoshiro128pp_next_u32`, `_next_f32` and `_signed` (f32 as bits), then the 4 state words;
+//! * free: per 64-bit input (lo, hi), the words of mix64, the bits of unit_of, mix32,
+//!   xorshift32 and xorshift64 of the input;
+//! * f32: per word u, the bits of the f32 tails (`xoshiro128pp_unit_f32`,
+//!   `xoshiro128pp_signed_f32`, `unit_of_f32(u & 0xffff)`), over all 2^24 values of u >> 8.
+//!
+//! The environment variable RNG_WESL replaces src/rng.wesl by another file (the negative
+//! control of check.sh). Without a Vulkan adapter the test fails.
+#![cfg(feature = "gpu-test")]
+
+use koukan_util::rng as reference;
+use wgpu::util::DeviceExt;
+
+const CALLS: usize = 512;
+const WORKGROUP: u32 = 64;
+const MAX_GROUPS_X: u32 = 1024;
+
+const ENTRY_HEADER: &str = "
+@group(0) @binding(0) var<storage, read> input: array<u32>;
+@group(0) @binding(1) var<storage, read_write> output: array<u32>;
+";
+
+fn entry_sequence() -> String {
+    format!(
+        "const CALLS: u32 = {CALLS}u;
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {{
+    let i = gid.y * groups.x * 64u + gid.x;
+    if i >= arrayLength(&input) / 2u {{ return; }}
+    var s = xoshiro128pp_seed(input[2u * i], input[2u * i + 1u]);
+    let base = i * (CALLS + 4u);
+    for (var k = 0u; k < CALLS; k++) {{
+        var w = 0u;
+        switch k % 3u {{
+            case 0u: {{ w = xoshiro128pp_next_u32(&s); }}
+            case 1u: {{ w = bitcast<u32>(xoshiro128pp_next_f32(&s)); }}
+            default: {{ w = bitcast<u32>(xoshiro128pp_signed(&s)); }}
+        }}
+        output[base + k] = w;
+    }}
+    output[base + CALLS] = s.x;
+    output[base + CALLS + 1u] = s.y;
+    output[base + CALLS + 2u] = s.z;
+    output[base + CALLS + 3u] = s.w;
+}}
+"
+    )
+}
+
+const ENTRY_FREE: &str = "
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {
+    let i = gid.y * groups.x * 64u + gid.x;
+    if i >= arrayLength(&input) / 2u { return; }
+    let lo = input[2u * i];
+    let hi = input[2u * i + 1u];
+    let o = 7u * i;
+    output[o] = splitmix64_mix_lo(lo, hi);
+    output[o + 1u] = splitmix64_mix_hi(lo, hi);
+    output[o + 2u] = bitcast<u32>(unit_of_f32(unit_of_numerator(lo, hi)));
+    output[o + 3u] = mix32(lo);
+    output[o + 4u] = xorshift32_step(lo);
+    output[o + 5u] = xorshift64_lo(lo, hi);
+    output[o + 6u] = xorshift64_hi(lo, hi);
+}
+";
+
+const ENTRY_F32: &str = "
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {
+    let i = gid.y * groups.x * 64u + gid.x;
+    if i >= arrayLength(&input) { return; }
+    let u = input[i];
+    output[3u * i] = bitcast<u32>(xoshiro128pp_unit_f32(u));
+    output[3u * i + 1u] = bitcast<u32>(xoshiro128pp_signed_f32(u));
+    output[3u * i + 2u] = bitcast<u32>(unit_of_f32(u & 0xffffu));
+}
+";
+
+fn spread(seed: u64, count: usize) -> Vec<u64> {
+    let mut s = seed;
+    (0..count)
+        .map(|_| {
+            s = s.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = s;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            z ^ (z >> 31)
+        })
+        .collect()
+}
+
+fn words(v: &[u64]) -> Vec<u32> {
+    v.iter().flat_map(|&x| [x as u32, (x >> 32) as u32]).collect()
+}
+
+fn fnv1a(words: &[u32]) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    for w in words {
+        for b in w.to_le_bytes() {
+            h = (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+    h
+}
+
+struct Gpu {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+}
+
+impl Gpu {
+    fn new() -> Self {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            backends: wgpu::Backends::VULKAN,
+            ..wgpu::InstanceDescriptor::new_without_display_handle()
+        });
+        let adapter = pollster::block_on(instance.request_adapter(&Default::default()))
+            .expect("no Vulkan adapter");
+        let info = adapter.get_info();
+        println!(
+            "adapter: name {:?}, device type {:?}, driver {:?}, driver info {:?}, backend {:?}",
+            info.name, info.device_type, info.driver, info.driver_info, info.backend
+        );
+        let mut limits = wgpu::Limits::default();
+        limits.max_storage_buffer_binding_size = 1 << 27;
+        limits.max_buffer_size = 1 << 27;
+        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+            required_limits: limits,
+            ..Default::default()
+        }))
+        .expect("cannot create the device");
+        Self { device, queue }
+    }
+
+    /// Compiles `main` of `wgsl` and uploads `input`, for `items` items and `out_words` words.
+    fn prepare(&self, wgsl: &str, input: &[u32], items: usize, out_words: usize) -> Prepared {
+        let device = &self.device;
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: None,
+            source: wgpu::ShaderSource::Wgsl(wgsl.into()),
+        });
+        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: None,
+            layout: None,
+            module: &module,
+            entry_point: Some("main"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
+        let bytes: Vec<u8> = input.iter().flat_map(|w| w.to_le_bytes()).collect();
+        let input_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: None,
+            contents: &bytes,
+            usage: wgpu::BufferUsages::STORAGE,
+        });
+        let size = (out_words * 4) as u64;
+        let output_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            mapped_at_creation: false,
+        });
+        let read_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: input_buf.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: output_buf.as_entire_binding() },
+            ],
+        });
+        let groups = (items as u32).div_ceil(WORKGROUP);
+        let (gx, gy) = if groups <= MAX_GROUPS_X { (groups, 1) } else { (MAX_GROUPS_X, groups.div_ceil(MAX_GROUPS_X)) };
+        Prepared { pipeline, bind, output_buf, read_buf, size, gx, gy }
+    }
+
+    /// Dispatches the prepared kernel once (and copies its output to the read buffer if `copy`),
+    /// and waits for the GPU.
+    fn dispatch(&self, p: &Prepared, copy: bool) {
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        {
+            let mut pass = encoder.begin_compute_pass(&Default::default());
+            pass.set_pipeline(&p.pipeline);
+            pass.set_bind_group(0, &p.bind, &[]);
+            pass.dispatch_workgroups(p.gx, p.gy, 1);
+        }
+        if copy {
+            encoder.copy_buffer_to_buffer(&p.output_buf, 0, &p.read_buf, 0, p.size);
+        }
+        self.queue.submit([encoder.finish()]);
+        self.device
+            .poll(wgpu::PollType::Wait { submission_index: None, timeout: None })
+            .expect("waiting for the GPU failed");
+    }
+
+    /// Runs `main` of `wgsl` over `items` items and returns `out_words` words.
+    fn run(&self, wgsl: &str, input: &[u32], items: usize, out_words: usize) -> Vec<u32> {
+        let p = self.prepare(wgsl, input, items, out_words);
+        self.dispatch(&p, true);
+        let slice = p.read_buf.slice(..);
+        slice.map_async(wgpu::MapMode::Read, |r| r.expect("mapping the output buffer failed"));
+        self.device
+            .poll(wgpu::PollType::Wait { submission_index: None, timeout: None })
+            .expect("waiting for the GPU failed");
+        let out: Vec<u32> = slice
+            .get_mapped_range()
+            .expect("cannot read the output buffer")
+            .chunks_exact(4)
+            .map(|c| u32::from_le_bytes(c.try_into().unwrap()))
+            .collect();
+        p.read_buf.unmap();
+        out
+    }
+}
+
+/// A compiled kernel with its buffers (`Gpu::prepare`).
+struct Prepared {
+    pipeline: wgpu::ComputePipeline,
+    bind: wgpu::BindGroup,
+    output_buf: wgpu::Buffer,
+    read_buf: wgpu::Buffer,
+    size: u64,
+    gx: u32,
+    gy: u32,
+}
+
+/// Compares and prints one line; returns the number of mismatched words.
+fn report(name: &str, input: &[u32], gpu: &[u32], cpu: &[u32]) -> usize {
+    assert_eq!(gpu.len(), cpu.len());
+    let bad: Vec<usize> = (0..cpu.len()).filter(|&i| gpu[i] != cpu[i]).collect();
+    println!(
+        "gpu {name}: {} words, {} mismatched, input fnv1a64 {:016x}, reference fnv1a64 {:016x}, gpu fnv1a64 {:016x}",
+        cpu.len(),
+        bad.len(),
+        fnv1a(input),
+        fnv1a(cpu),
+        fnv1a(gpu)
+    );
+    for &i in bad.iter().take(3) {
+        println!("  word {i}: gpu {:08x}, reference {:08x}", gpu[i], cpu[i]);
+    }
+    bad.len()
+}
+
+#[test]
+fn wesl_on_gpu_equals_reference() {
+    let module = match std::env::var("RNG_WESL") {
+        Ok(path) => std::fs::read_to_string(&path).expect("cannot read RNG_WESL"),
+        Err(_) => include_str!("../src/rng.wesl").to_string(),
+    };
+    let gpu = Gpu::new();
+    let mut mismatched = 0;
+
+    // sequence
+    let mut seeds = vec![0, 1, 42, u64::MAX, 1 << 63, 0xffff_ffff, 1 << 32];
+    seeds.push(0u64.wrapping_sub(0x9e37_79b9_7f4a_7c15));
+    seeds.push(0u64.wrapping_sub(0x9e37_79b9_7f4a_7c15u64.wrapping_mul(2)));
+    seeds.extend(spread(0x6770_7573, 16384));
+    let input = words(&seeds);
+    let wgsl = format!("{module}\n{ENTRY_HEADER}\n{}", entry_sequence());
+    let out = gpu.run(&wgsl, &input, seeds.len(), seeds.len() * (CALLS + 4));
+    let mut cpu = Vec::with_capacity(out.len());
+    for &seed in &seeds {
+        let mut r = reference::Rng::new(seed);
+        for k in 0..CALLS {
+            cpu.push(match k % 3 {
+                0 => r.next_u32(),
+                1 => r.next_f32().to_bits(),
+                _ => r.signed().to_bits(),
+            });
+        }
+        cpu.extend(r.state());
+    }
+    mismatched += report("sequence", &input, &out, &cpu);
+
+    // free functions
+    let inputs = spread(0x6672_6565, 1 << 20);
+    let input = words(&inputs);
+    let wgsl = format!("{module}\n{ENTRY_HEADER}\n{ENTRY_FREE}");
+    let out = gpu.run(&wgsl, &input, inputs.len(), inputs.len() * 7);
+    let mut cpu = Vec::with_capacity(out.len());
+    for &v in &inputs {
+        let m = reference::mix64(v);
+        let (mut x32, mut x64) = (v as u32, v);
+        reference::xorshift32(&mut x32);
+        reference::xorshift64(&mut x64);
+        cpu.extend([
+            m as u32,
+            (m >> 32) as u32,
+            reference::unit_of(v).to_bits(),
+            reference::mix32(v as u32),
+            x32,
+            x64 as u32,
+            (x64 >> 32) as u32,
+        ]);
+    }
+    mismatched += report("free", &input, &out, &cpu);
+
+    // f32 tails, all 2^24 values of u >> 8, in 4 chunks
+    let wgsl = format!("{module}\n{ENTRY_HEADER}\n{ENTRY_F32}");
+    let (mut all_in, mut all_gpu, mut all_cpu) = (Vec::new(), Vec::new(), Vec::new());
+    for chunk in 0u32..4 {
+        let input: Vec<u32> = (chunk << 22..(chunk + 1) << 22)
+            .map(|v| (v << 8) | (v.wrapping_mul(0x9e37_79b9) >> 24))
+            .collect();
+        let out = gpu.run(&wgsl, &input, input.len(), input.len() * 3);
+        for &u in &input {
+            let unit = (u >> 8) as f32 * (1.0 / 16_777_216.0);
+            all_cpu.extend([
+                unit.to_bits(),
+                (unit * 2.0 - 1.0).to_bits(),
+                (f32::from((u & 0xffff) as u16) / 65_536.0).to_bits(),
+            ]);
+        }
+        all_in.extend(input);
+        all_gpu.extend(out);
+    }
+    mismatched += report("f32", &all_in, &all_gpu, &all_cpu);
+
+    assert_eq!(mismatched, 0, "GPU output differs from the reference");
+}
+
+const ENTRY_SKY_NM: &str = "
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {
+    let i = gid.y * groups.x * 64u + gid.x;
+    if i >= arrayLength(&input) { return; }
+    output[i] = bitcast<u32>(rayleigh_nm(bitcast<f32>(input[i])));
+}
+";
+
+const ENTRY_SKY_BAND: &str = "
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {
+    let i = gid.y * groups.x * 64u + gid.x;
+    if i >= arrayLength(&input) { return; }
+    output[i] = bitcast<u32>(rayleigh_band(input[i]));
+}
+";
+
+/// The CPU–GPU tolerance of sky-manifest.json (cpu_gpu_tolerance), in ULP (the bit distance
+/// of two positive f32).
+const SKY_TOLERANCE_ULP: u32 = 42;
+
+/// Prints one line with the number of differing words and the largest bit distance; returns
+/// the largest bit distance.
+fn report_ulp(name: &str, input: &[u32], gpu: &[u32], cpu: &[u32]) -> u32 {
+    assert_eq!(gpu.len(), cpu.len());
+    let d: Vec<u32> = gpu.iter().zip(cpu).map(|(g, c)| g.abs_diff(*c)).collect();
+    let max = d.iter().copied().max().unwrap_or(0);
+    let mut hist = [0usize; 4];
+    for &x in &d {
+        hist[(x as usize).min(3)] += 1;
+    }
+    println!(
+        "gpu {name}: {} words, {} mismatched, max {max} ULP (0: {}, 1: {}, 2: {}, 3 or more: {}), input fnv1a64 {:016x}, reference fnv1a64 {:016x}, gpu fnv1a64 {:016x}",
+        cpu.len(),
+        cpu.len() - hist[0],
+        hist[0],
+        hist[1],
+        hist[2],
+        hist[3],
+        fnv1a(input),
+        fnv1a(cpu),
+        fnv1a(gpu)
+    );
+    max
+}
+
+/// The generated sky module (src/sky.wesl) on the GPU against the generated Rust
+/// (src/sky.rs): every f32 wavelength in [360, 830] nm and the 10 bands, within the tolerance.
+/// SKY_WESL replaces src/sky.wesl by another file (the negative control of check.sh).
+#[test]
+fn sky_on_gpu_within_tolerance() {
+    use koukan_evident_rng::sky::{rayleigh_band, rayleigh_nm};
+    let module = match std::env::var("SKY_WESL") {
+        Ok(path) => std::fs::read_to_string(&path).expect("cannot read SKY_WESL"),
+        Err(_) => include_str!("../src/sky.wesl").to_string(),
+    };
+    let gpu = Gpu::new();
+    let input: Vec<u32> = (360.0f32.to_bits()..=830.0f32.to_bits()).collect();
+    let out = gpu.run(&format!("{module}\n{ENTRY_HEADER}\n{ENTRY_SKY_NM}"), &input, input.len(), input.len());
+    let cpu: Vec<u32> = input.iter().map(|&b| rayleigh_nm(f32::from_bits(b)).to_bits()).collect();
+    let nm = report_ulp("sky-nm", &input, &out, &cpu);
+
+    let input: Vec<u32> = (0..10).collect();
+    let out = gpu.run(&format!("{module}\n{ENTRY_HEADER}\n{ENTRY_SKY_BAND}"), &input, input.len(), input.len());
+    let cpu: Vec<u32> = input.iter().map(|&k| rayleigh_band(k).to_bits()).collect();
+    let band = report_ulp("sky-band", &input, &out, &cpu);
+    assert!(nm.max(band) <= SKY_TOLERANCE_ULP, "GPU result beyond the CPU–GPU tolerance");
+}
+
+/// The compute entry of the water step: invocation `t` copies cells `now`, `before` and `keep` of
+/// triple `t` from `input` into function-scope arrays, calls water_tick, and writes `before`.
+const ENTRY_WATER: &str = "
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {
+    let t = gid.y * groups.x * 64u + gid.x;
+    if t >= arrayLength(&output) / 16384u { return; }
+    var a: array<f32, 16384>;
+    var b: array<f32, 16384>;
+    var c: array<f32, 16384>;
+    for (var k = 0u; k < 16384u; k++) {
+        a[k] = bitcast<f32>(input[49152u * t + k]);
+        b[k] = bitcast<f32>(input[49152u * t + 16384u + k]);
+        c[k] = bitcast<f32>(input[49152u * t + 32768u + k]);
+    }
+    water_tick(&a, &b, &c);
+    for (var k = 0u; k < 16384u; k++) {
+        output[16384u * t + k] = bitcast<u32>(b[k]);
+    }
+}
+";
+
+/// The generated water module (src/water.wesl) on the GPU against the generated Rust
+/// (src/water.rs), bit for bit, on finite fields: the inputs zero and spike of tests/water.rs and 8
+/// triples of values in [-1, 1) or scaled by 2^-30 to 2^30, with the original's per-cell factors.
+/// WATER_WESL replaces src/water.wesl by another file (the negative control of check.sh).
+#[test]
+fn water_on_gpu_equals_cpu() {
+    use koukan_evident_rng::water::water_tick;
+    const N2: usize = 16384;
+    let module = match std::env::var("WATER_WESL") {
+        Ok(path) => std::fs::read_to_string(&path).expect("cannot read WATER_WESL"),
+        Err(_) => include_str!("../src/water.wesl").to_string(),
+    };
+    let unit = |w: u32| (w >> 8) as f32 * (1.0 / 8_388_608.0) - 1.0;
+    let factor = |w: u32| match w % 4 {
+        0 => 0.0f32,
+        1 => 0.97,
+        2 => 0.97_f32 * 0.6_f32,
+        _ => (w >> 8) as f32 * (1.0 / 16_777_216.0),
+    };
+    let mut triples: Vec<[Vec<f32>; 3]> = Vec::new();
+    let mut spike = vec![0.0f32; N2];
+    spike[64 * 128 + 64] = 1.0;
+    triples.push([vec![0.0; N2], vec![0.0; N2], vec![0.97; N2]]);
+    triples.push([spike, vec![0.0; N2], vec![0.97; N2]]);
+    for t in 0..8u64 {
+        let w = |s: u64| -> Vec<u32> { words(&spread(0x7761_7465_0000 + 16 * t + s, N2 / 2)) };
+        let scale = t % 2 == 1;
+        let field = |a: u64, b: u64| -> Vec<f32> {
+            w(a).into_iter()
+                .zip(w(b))
+                .map(|(x, y)| if scale { unit(x) * f32::from_bits((127 + y % 61 - 30) << 23) } else { unit(x) })
+                .collect()
+        };
+        triples.push([field(1, 2), field(3, 4), w(5).into_iter().map(factor).collect()]);
+    }
+    let input: Vec<u32> = triples.iter().flat_map(|t| t.iter().flatten().map(|x| x.to_bits())).collect();
+    let gpu = Gpu::new();
+    let out = gpu.run(&format!("{module}\n{ENTRY_HEADER}\n{ENTRY_WATER}"), &input, triples.len(), triples.len() * N2);
+    let mut cpu = Vec::with_capacity(out.len());
+    for [a, b, c] in &triples {
+        let mut b = b.clone();
+        let bm: &mut [f32; N2] = b.as_mut_slice().try_into().unwrap();
+        water_tick(a.as_slice().try_into().unwrap(), bm, c.as_slice().try_into().unwrap());
+        cpu.extend(b.iter().map(|x| x.to_bits()));
+    }
+    let bad = report("water", &input, &out, &cpu);
+    assert_eq!(bad, 0, "GPU water step differs from the generated Rust");
+}
+
+/// The compute entry of the sumi ink: invocation `t` reads (paper, wash, v) from words 3t .. 3t + 2
+/// and writes the red, green and blue results to words 3t .. 3t + 2, with the generated
+/// functions (`sumi_ink_r`, `_g`, `_b`) or the original line (`original_ink`).
+const ENTRY_SUMI: &str = "
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {
+    let i = gid.y * groups.x * 64u + gid.x;
+    if 3u * i + 2u >= arrayLength(&input) { return; }
+    let paper = bitcast<f32>(input[3u * i]);
+    let wash = bitcast<f32>(input[3u * i + 1u]);
+    let v = bitcast<f32>(input[3u * i + 2u]);
+    output[3u * i] = bitcast<u32>(sumi_ink_r(paper, wash, v));
+    output[3u * i + 1u] = bitcast<u32>(sumi_ink_g(paper, wash, v));
+    output[3u * i + 2u] = bitcast<u32>(sumi_ink_b(paper, wash, v));
+}
+";
+
+const ENTRY_SUMI_ORIGINAL: &str = "
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {
+    let i = gid.y * groups.x * 64u + gid.x;
+    if 3u * i + 2u >= arrayLength(&input) { return; }
+    let paper = bitcast<f32>(input[3u * i]);
+    let wash = bitcast<f32>(input[3u * i + 1u]);
+    let v = bitcast<f32>(input[3u * i + 2u]);
+    let c = original_ink(vec3(paper), vec3(wash), v);
+    output[3u * i] = bitcast<u32>(c.x);
+    output[3u * i + 1u] = bitcast<u32>(c.y);
+    output[3u * i + 2u] = bitcast<u32>(c.z);
+}
+";
+
+/// The generated sumi ink (src/sumi.wesl) on the GPU against the generated Rust (src/sumi.rs),
+/// and the original line (tests/sumi_original.wgsl) on the GPU against its CPU reference (Rust
+/// f32 `exp` and `ln`). Inputs: every 256th f32 bit pattern v in [0, 1] and v = 1 with
+/// paper = wash = 1 (4161537 triples), and 2^20 random (paper, wash, v) in [0, 1]^3. Asserts
+/// that the generated WESL equals the generated Rust bit for bit; only prints the original's
+/// distances. SUMI_WESL replaces src/sumi.wesl by another file (the negative control of check.sh).
+#[test]
+fn sumi_on_gpu() {
+    use koukan_evident_rng::sumi::{sumi_ink_b, sumi_ink_g, sumi_ink_r};
+    let module = match std::env::var("SUMI_WESL") {
+        Ok(path) => std::fs::read_to_string(&path).expect("cannot read SUMI_WESL"),
+        Err(_) => include_str!("../src/sumi.wesl").to_string(),
+    };
+    let original = include_str!("sumi_original.wgsl");
+    let mut triples: Vec<[f32; 3]> = (0..=0x3F80_0000u32 / 256).map(|i| [1.0, 1.0, f32::from_bits(i * 256)]).collect();
+    let r = words(&spread(0x7375_6d69, 3 << 19));
+    let unit = |w: u32| (w >> 8) as f32 * (1.0 / 16_777_216.0);
+    triples.extend(r.chunks_exact(3).map(|c| [unit(c[0]), unit(c[1]), unit(c[2])]));
+    let input: Vec<u32> = triples.iter().flatten().map(|x| x.to_bits()).collect();
+    let k = [(0.90f32 / 0.035f32).ln(), (0.87f32 / 0.037f32).ln(), (0.80f32 / 0.045f32).ln()];
+    let gen_cpu: Vec<u32> = triples
+        .iter()
+        .flat_map(|&[p, w, v]| [sumi_ink_r(p, w, v), sumi_ink_g(p, w, v), sumi_ink_b(p, w, v)].map(f32::to_bits))
+        .collect();
+    let orig_cpu: Vec<u32> =
+        triples.iter().flat_map(|&[p, w, v]| k.map(|k| (p * w * (-v * k).exp()).to_bits())).collect();
+    let gpu = Gpu::new();
+    let n = triples.len();
+    let gen_gpu = gpu.run(&format!("{module}\n{ENTRY_HEADER}\n{ENTRY_SUMI}"), &input, n, 3 * n);
+    let orig_gpu = gpu.run(&format!("{original}\n{ENTRY_HEADER}\n{ENTRY_SUMI_ORIGINAL}"), &input, n, 3 * n);
+    let bad = report("sumi", &input, &gen_gpu, &gen_cpu);
+    report_ulp("sumi-original-gpu-vs-cpu", &input, &orig_gpu, &orig_cpu);
+    report_ulp("sumi-generated-gpu-vs-original-gpu", &input, &gen_gpu, &orig_gpu);
+    // On the sweep (paper = wash = 1), the relative error against exp(-v ln(PAPER / INK)) with
+    // the decimal constants, in f64, in units of 2^-24.
+    let ln_k = [(0.90f64 / 0.035).ln(), (0.87f64 / 0.037).ln(), (0.80f64 / 0.045).ln()];
+    let sweep = (0x3F80_0000u32 / 256 + 1) as usize;
+    let max_err = |out: &[u32]| -> f64 {
+        (0..3 * sweep)
+            .map(|j| {
+                let r = (-f64::from(triples[j / 3][2]) * ln_k[j % 3]).exp();
+                (f64::from(f32::from_bits(out[j])) - r).abs() / r * 16_777_216.0
+            })
+            .fold(0.0, f64::max)
+    };
+    println!(
+        "gpu sumi-real: on the {sweep} v of the sweep, max relative error against the real number: generated (GPU) {:.4} u, original (GPU) {:.4} u",
+        max_err(&gen_gpu),
+        max_err(&orig_gpu)
+    );
+    assert_eq!(bad, 0, "GPU sumi ink differs from the generated Rust");
+}
+
+/// Speed of the generated sumi ink (src/sumi.wesl) against the original line
+/// (tests/sumi_original.wgsl) on the GPU, on the random inputs of `sumi_on_gpu` (2^20 pixels):
+/// the median over 31 dispatches of the time from submitting one dispatch to the end of the
+/// wait, after one warm-up dispatch; the shader compilation and the upload are not timed.
+/// Prints a Markdown table row. A measurement, not a check: `cargo test ... -- --ignored`.
+#[test]
+#[ignore = "a speed measurement; run by check.sh speed"]
+fn sumi_speed_on_gpu() {
+    let r = words(&spread(0x7375_6d69, 3 << 20));
+    let unit = |w: u32| (w >> 8) as f32 * (1.0 / 16_777_216.0);
+    let input: Vec<u32> = r.iter().map(|&w| unit(w).to_bits()).collect();
+    let n = input.len() / 3;
+    let gpu = Gpu::new();
+    let generated = gpu.prepare(&format!("{}\n{ENTRY_HEADER}\n{ENTRY_SUMI}", include_str!("../src/sumi.wesl")), &input, n, 3 * n);
+    let original = gpu.prepare(&format!("{}\n{ENTRY_HEADER}\n{ENTRY_SUMI_ORIGINAL}", include_str!("sumi_original.wgsl")), &input, n, 3 * n);
+    gpu.dispatch(&generated, false);
+    gpu.dispatch(&original, false);
+    let (mut g, mut o) = (Vec::new(), Vec::new());
+    for _ in 0..31 {
+        let t = std::time::Instant::now();
+        gpu.dispatch(&generated, false);
+        g.push(t.elapsed());
+        let t = std::time::Instant::now();
+        gpu.dispatch(&original, false);
+        o.push(t.elapsed());
+    }
+    g.sort();
+    o.sort();
+    let per = |d: std::time::Duration| d.as_secs_f64() * 1e9 / n as f64;
+    let (g, o) = (per(g[g.len() / 2]), per(o[o.len() / 2]));
+    println!("gpu speed: | sumi ink (r, g, b), {n} pixels | `fs_sumi` line (tests/sumi_original.wgsl) | {g:.3} | {o:.3} | {:.3} |", g / o);
+}

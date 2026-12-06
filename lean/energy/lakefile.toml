@@ -1,0 +1,13 @@
+# The energy stability of the exact real-number water step (KoukanEvident.Water). Kept apart
+# from the main package, which uses Lean core and evidentc only: this package needs mathlib
+# (sums over ℤ × ℤ as finsum). See README.md, "Water surface grid".
+name = "koukan-water-energy"
+defaultTargets = ["WaterEnergy"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.19.0"
+
+[[lean_lib]]
+name = "WaterEnergy"

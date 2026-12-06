@@ -1,0 +1,17 @@
+name = "koukan-evident"
+defaultTargets = ["KoukanEvident", "generate"]
+
+# takakazu's evidentc library (Lean core and evident-std only, no mathlib), pinned to a commit.
+# Fetched into this project's .lake/packages, so building
+# never writes into the takakazu checkout. See README.md.
+[[require]]
+name = "evidentc"
+git = "https://github.com/kamiazya/takakazu"
+rev = "cebfafab8a847fc747ea6c0793236c374a0444fc"
+
+[[lean_lib]]
+name = "KoukanEvident"
+
+[[lean_exe]]
+name = "generate"
+root = "Main"

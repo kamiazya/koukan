@@ -1,0 +1,55 @@
+[package]
+name = "koukan-nature"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "景色を描くための自然(物理の現象・季節・生き物の動き): 空(太陽と月・暦・空の色・雲・霧・虹・星)・水(水面の升目・波紋・渦・風の波・水の中の光)・地表近くの風。分野ごとの feature で選ぶ"
+readme = "README.md"
+keywords = ["sky", "water", "wind", "atmosphere", "simulation"]
+categories = ["graphics", "science", "simulation"]
+
+[dependencies]
+koukan-util = { path = "../koukan-util", features = ["rng", "units"] }
+# 欄の多い記録の型を名前付きで作るビルダー(組み立てのときだけ使うマクロ。動くときの中身はない)
+bon = "3.10.3"
+# `gpu` を選んだときだけ使う(下の [features])
+wgpu = { version = "30", default-features = false, features = ["wgsl"], optional = true }
+bytemuck = { version = "1.25", features = ["derive"], optional = true }
+glam = { version = "0.33", optional = true }
+# `wesl` を選んだときだけ: パッケージの型と、それを公開するマクロ(依存なしの小さなライブラリ)
+wesl-core = { version = "0.1.0", optional = true }
+
+# `wesl`・`gpu` を選んだときだけ: shaders/ の下を WESL のパッケージにする・自分のシェーダを組み立てる(build.rs)
+[build-dependencies]
+wesl = { version = "0.6.0", default-features = false, features = ["package"], optional = true }
+
+# 分野ごとに 1 つ(既定は何も入らない)。新しい自然の式はクレートを増やさず、ここに分野の feature として足す
+[features]
+default = []
+# 空: 太陽と月・暦・空の色(散乱)・雲・霧・虹・光環・星・天気を受け取る式(koukan_nature::sky)
+sky = ["koukan-util/units"]
+# 水: 水面の高さの升目・波紋・渦・風の波とさざ波・水の中の光(koukan_nature::water。風の式を使う)
+water = ["wind"]
+# 地表近くの風: 高さごとの風速・乱れ・瞬間風速の場(koukan_nature::wind)
+wind = []
+# 季節: 落葉樹の紅葉の進み・春の暖かさの積算(芽吹き・花・蛍の羽化)(koukan_nature::season。平年の気温と積雪の式を使う)
+season = ["sky"]
+# 植物の形: 生育の型(株立ちの草など)と育ち具合から、茎・葉・穂の骨組みを育てる(koukan_nature::plant)
+plant = []
+# 生き物の動き: 泳ぐ体・頭と部品(Reynolds の操舵)・群れ(boids)・時計・向きの変え方(koukan_nature::motion)
+motion = ["koukan-util/digest"]
+# 向きの変え方の決まり(弧を描いて曲がる)を毎歩見張り、破れば止める(テストと PC の道具で)
+watch = ["motion"]
+# 選んだ分野のシェーダの部品を WESL のパッケージとして配る(koukan_nature::koukan_sky::PACKAGE・koukan_water::PACKAGE)
+wesl = ["dep:wesl-core", "dep:wesl"]
+# 水面の升目を GPU(wgpu の compute)で進める koukan_nature::water::gpu と、その傾きから底の光を描く部品
+gpu = ["water", "dep:wgpu", "dep:bytemuck", "dep:glam", "dep:wesl"]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+pedantic = { level = "warn", priority = -1 }

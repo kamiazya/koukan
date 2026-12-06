@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Builds the Lean project (the proofs) and writes the generated files into DIR (default:
+# ../crates/generated; a relative DIR is taken from this directory): src/lib.rs, src/rng.wesl, manifest.json, tests/vectors.txt and cost.json (the static
+# cost of the functions on words), and for the sky
+# module src/sky.rs, src/sky.wesl, sky-manifest.json and tests/sky-vectors.txt, and for the
+# water surface grid src/water.rs, src/water.wesl, water-manifest.json and tests/water-vectors.txt,
+# and for the ink of the sumi medium src/sumi.rs, src/sumi.wesl, sumi-manifest.json and
+# tests/sumi-vectors.txt.
+set -euo pipefail
+cd "$(dirname "$0")"
+export PATH="$HOME/.elan/bin:$PATH"
+dir="${1:-../crates/generated}"
+mkdir -p "$dir/src" "$dir/tests"
+lake build
+lake exe generate rust > "$dir/src/lib.rs"
+lake exe generate wesl > "$dir/src/rng.wesl"
+lake exe generate manifest > "$dir/manifest.json"
+lake exe generate vectors > "$dir/tests/vectors.txt"
+lake exe generate cost > "$dir/cost.json"
+lake exe generate sky-rust > "$dir/src/sky.rs"
+lake exe generate sky-wesl > "$dir/src/sky.wesl"
+lake exe generate sky-manifest > "$dir/sky-manifest.json"
+lake exe generate sky-vectors > "$dir/tests/sky-vectors.txt"
+lake exe generate water-rust > "$dir/src/water.rs"
+lake exe generate water-wesl > "$dir/src/water.wesl"
+lake exe generate water-manifest > "$dir/water-manifest.json"
+lake exe generate water-vectors > "$dir/tests/water-vectors.txt"
+lake exe generate sumi-rust > "$dir/src/sumi.rs"
+lake exe generate sumi-wesl > "$dir/src/sumi.wesl"
+lake exe generate sumi-manifest > "$dir/sumi-manifest.json"
+lake exe generate sumi-vectors > "$dir/tests/sumi-vectors.txt"

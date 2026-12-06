@@ -1,0 +1,142 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # elan-init.sh at leanprover/elan v4.5.0.
+  ELAN_INIT: https://raw.githubusercontent.com/leanprover/elan/36ddaff586712bd1b667caf5ee2a55137eb5a89a/elan-init.sh
+  RUST_VERSION: 1.97.1
+  NAGA_VERSION: 30.0.2
+
+jobs:
+  lean:
+    name: lean (proofs, axioms, regenerate and diff)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - name: Install elan
+        run: |
+          curl -sSfL "$ELAN_INIT" | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: lean/.lake/packages
+          key: lake-packages-${{ hashFiles('lean/lean-toolchain', 'lean/lake-manifest.json') }}
+      - name: Proofs, axioms, generated files and cost.json are up to date
+        run: bash check.sh lean gen
+
+  energy:
+    name: energy (mathlib, stability of the water step)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - name: Install elan
+        run: |
+          curl -sSfL "$ELAN_INIT" | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            ~/.cache/mathlib
+            lean/energy/.lake/packages
+          key: energy-${{ hashFiles('lean/energy/lean-toolchain', 'lean/energy/lake-manifest.json') }}
+      - name: Build and check the axioms
+        run: bash check.sh energy
+
+  cpu:
+    name: cpu (tests, negative controls, speed)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/bin/naga
+          key: cargo-cpu-${{ env.RUST_VERSION }}-naga-${{ env.NAGA_VERSION }}-${{ hashFiles('crates/generated/Cargo.lock') }}
+      - name: Install naga-cli
+        run: |
+          command -v naga > /dev/null && naga --version | grep -q "$NAGA_VERSION" \
+            || cargo +"$RUST_VERSION" install naga-cli --version "$NAGA_VERSION" --locked
+      - name: Fetch crates
+        run: cargo +"$RUST_VERSION" fetch --locked --manifest-path crates/generated/Cargo.toml
+      - name: naga, CPU tests, CPU negative controls, CPU speed
+        run: bash check.sh --no-gpu naga cpu cpu-neg speed
+      - name: Speed table
+        if: always()
+        run: |
+          if [ -f out/speed.md ]; then
+            { echo "## Speed, generated / original (cpu job)"; echo; cat out/speed.md; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  gpu:
+    name: gpu (Mesa lavapipe, negative controls, speed)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - name: Install the Vulkan loader and lavapipe
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1
+      - name: Install Rust
+        run: rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: cargo-gpu-${{ env.RUST_VERSION }}-${{ hashFiles('crates/generated/Cargo.lock') }}
+      - name: Fetch crates
+        run: cargo +"$RUST_VERSION" fetch --locked --manifest-path crates/generated/Cargo.toml
+      - name: GPU test, GPU negative controls, speed
+        run: bash check.sh gpu speed
+      - name: Speed table
+        if: always()
+        run: |
+          if [ -f out/speed.md ]; then
+            { echo "## Speed, generated / original (gpu job)"; echo; cat out/speed.md; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  ci:
+    name: ci
+    if: always()
+    needs: [lean, energy, cpu, gpu]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do
+            if [ "$r" != "success" ]; then
+              echo "::error::A required job did not succeed ($r)."
+              exit 1
+            fi
+          done
