@@ -4,8 +4,7 @@
 
 fn print_steps(l: f32, steps: f32, soft: f32) -> f32 {
     let s: f32 = (l) * (steps);
-    let ts: f32 = trunc(s);
-    let fl: f32 = select(ts, (ts) - (1.), (s) < (ts));
+    let fl: f32 = floor(s);
     let f: f32 = (s) - (fl);
     let lo: f32 = (0.5) - (soft);
     let hi: f32 = (0.5) + (soft);

@@ -23,15 +23,14 @@ the shared IR (`Evidentc.Ir.F32Program`):
 
 * `exp` is evidentc's own `f32` program `Evidentc.Ir.Exp.program` (argument reduction with
   `trunc`, a degree-7 polynomial, scaling by a bit cast). Its declarations read the variable
-  `x`; here `x` is declared first as `(0 - v) · K_c`, and the exponential's declarations and
+  `x`; here `x` is declared first as `(-v) · K_c`, and the exponential's declarations and
   result follow unchanged.
 * `log(SUMI_PAPER / SUMI_INK)` is a constant. The IR has no `log`, so `K_c` is a decimal
   literal: the shortest decimal of the `f32` value that Rust's `f32::ln` returns on the `f32`
   quotient (`3.2470467`, `3.1575754`, `2.8779492`; `crate/tests/sumi.rs` checks the bits).
   The original computes it in the shader, where the WGSL `log` is accurate to 3 ULP
   (outside `[0.5, 2]`), so the original's own constant is implementation-dependent.
-* `-v` is written `0 - v`: the IR has no negation and its literals are non-negative. The
-  two differ only for `v = +0` (`+0` instead of `-0`), where `exp` returns `1` for both.
+* `-v` is the IR's negation (`FExpr.neg`, the sign bit flipped), as in the original.
 
 One program per channel (`sumi_ink_r`, `sumi_ink_g`, `sumi_ink_b`), each with the `f32`
 parameters `paper`, `wash` and `v` and the result `(paper · wash) · T_c(v)`, in the order of
@@ -77,10 +76,10 @@ section Reading
 
 variable {F : Type} (ops : Binary32Ops F)
 
-/-- The exponent `(0 - v) · K`. -/
-def exponent (k v : F) : F := ops.mul (ops.sub (ops.ofDecimal 0 0) v) k
+/-- The exponent `(-v) · K`. -/
+def exponent (k v : F) : F := ops.mul (ops.neg v) k
 
-/-- The transmittance `T(v) = exp((0 - v) · K)`, with evidentc's `exp` program (`none` where
+/-- The transmittance `T(v) = exp((-v) · K)`, with evidentc's `exp` program (`none` where
 that program has none: outside `|x| ≤ 87` the conversion or the bit cast may fail). -/
 def transmit (k v : F) : Option F := Exp.value ops (exponent ops k v)
 
@@ -95,7 +94,7 @@ end Reading
 def program (c : Channel) : F32Program where
   params := [("paper", .f32), ("wash", .f32), ("v", .f32)]
   body := []
-  decls := ("x", .mul (.sub (.lit 0 0) (.var "v")) (.lit c.kM c.kE)) :: Exp.program.decls
+  decls := ("x", .mul (.neg (.var "v")) (.lit c.kM c.kE)) :: Exp.program.decls
   result := .mul (.mul (.var "paper") (.var "wash")) Exp.program.result
 
 theorem programs_checked : channels.all (fun c => (program c).checked) = true := by decide

@@ -35,8 +35,8 @@ definitions, one rounding per literal and operation, as in `KoukanEvident.Brush`
 `smoothstep`, `clamp`, `max`) and:
 
 * `min(a, b)` as `FExpr.min a b` (`b` if `b < a`, otherwise `a`);
-* `abs(x)` as `x < 0 ? 0 - x : x`. For `x < 0`, `0 - x` is `-x` exactly; it differs from `abs`
-  only on `-0` (it returns `-0`) and in the sign of a NaN;
+* `abs(x)` as `x < 0 ? -x : x`, with the IR's negation; it differs from `abs` only on `-0` (it
+  returns `-0`) and in the sign of a NaN;
 * `step(e, 0.5)`, which is `1` if `e ≤ 0.5` and `0` otherwise (also on a NaN `e`), as
   `e < 0.50000006 ? 1 : 0`: `0.50000006` rounds to the `f32` after `0.5` (`step_edge_bits`), so
   `e < 0.50000006` is `e ≤ 0.5` for every `f32` `e`, NaN included;
@@ -84,8 +84,8 @@ def d (k : Nat × Nat) : F := ops.ofDecimal k.1 k.2
 /-- `FExpr.min a b`: `b` if `b < a`, otherwise `a`. -/
 def minR (a b : F) : F := if ops.lt b a then b else a
 
-/-- `abs(x)` as `x < 0 ? 0 - x : x`. -/
-def absR (x : F) : F := if ops.lt x (Brush.zero ops) then ops.sub (Brush.zero ops) x else x
+/-- `abs(x)` as `x < 0 ? -x : x`. -/
+def absR (x : F) : F := if ops.lt x (Brush.zero ops) then ops.neg x else x
 
 /-- `smoothstep` from its numerator `x - lo` and denominator `hi - lo`. -/
 def smoothR (n den : F) : F := Brush.cubicR ops (Brush.clamp01 ops (ops.div n den))
@@ -131,9 +131,9 @@ def alongR (t : F) : F := Brush.clamp01 ops (ops.mul (ops.add t (Brush.one ops))
 /-- The exponent `mix(1.2, 0.7, speed)` of the amount. -/
 def exponentR (speed : F) : F := Brush.mixR ops (d ops (12, 1)) (d ops (7, 1)) speed
 
-/-- The argument `0 - min(s, 87)` of the exponential of a heap with the square `s`. -/
+/-- The argument `-min(s, 87)` of the exponential of a heap with the square `s`. -/
 def heapArg (s : F) : F :=
-  ops.sub (Brush.zero ops) (if ops.lt s (d ops (87, 0)) then s else d ops (87, 0))
+  ops.neg (if ops.lt s (d ops (87, 0)) then s else d ops (87, 0))
 
 /-- `exp(-s)` of a square `s`, `0` from `s = 87` on: evidentc's `exp` at `heapArg s` (`none`
 where that program has none). -/
@@ -195,8 +195,8 @@ def smoothDecls (q u : String) (num den : FExpr) : List (String × FExpr) :=
 
 def smoothE (u : String) : FExpr := Brush.cubicE u
 
-/-- `abs(e)` as `e < 0 ? 0 - e : e`. -/
-def absE (e : FExpr) : FExpr := .selectLt e lit0 (.sub lit0 e) e
+/-- `abs(e)` as `e < 0 ? -e : e`. -/
+def absE (e : FExpr) : FExpr := .selectLt e lit0 (.neg e) e
 
 def f32Params (ns : List String) : List (String × Ty) := ns.map fun n => (n, .f32)
 
@@ -259,7 +259,7 @@ evidentc's `exp` of `x` (`t`, `k`, `r`, `p`). -/
 def heapDecls (c s : Nat × Nat) : List (String × FExpr) :=
   [("w", .div (.sub (x "along") (l c)) (l s)),
    ("sq", .pow "w" 2),
-   ("x", .sub lit0 (.selectLt (x "sq") (.lit 87 0) (x "sq") (.lit 87 0)))] ++
+   ("x", .neg (.selectLt (x "sq") (.lit 87 0) (x "sq") (.lit 87 0)))] ++
   Exp.program.decls
 
 /-- The heap factor: the exponential, `0` from a square of `87` on. -/
@@ -417,10 +417,10 @@ theorem wgsl_noConstArith {n : String} {p : F32Program} (h : (n, p) ∈ programs
 
 /-! ## Properties -/
 
-/-- `abs` as written returns `0 - x` below `0` and `x` otherwise, over every interface; under
+/-- `abs` as written returns `-x` below `0` and `x` otherwise, over every interface; under
 `Binary32.rne` it differs from `abs` only on `-0` (and in the sign of a NaN). -/
 theorem absR_cases {F : Type} (ops : Binary32Ops F) (v : F) :
-    (ops.lt v (Brush.zero ops) = true ∧ absR ops v = ops.sub (Brush.zero ops) v) ∨
+    (ops.lt v (Brush.zero ops) = true ∧ absR ops v = ops.neg v) ∨
     (ops.lt v (Brush.zero ops) = false ∧ absR ops v = v) := by
   unfold absR
   cases h : ops.lt v (Brush.zero ops) <;> simp

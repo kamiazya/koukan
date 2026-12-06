@@ -21,13 +21,11 @@ All of it is `f32` arithmetic on vectors, so it fits the `f32` programs of the s
   `from_oklab_r`, `from_oklab_g`, `from_oklab_b`); each program recomputes what the components
   share. `dot(x, y)` is written `(x₀ y₀ + x₁ y₁) + x₂ y₂`, left to right; WGSL does not fix
   the order or forbid fusion, so this is one reading of the original.
-* Negative literals (GAPS.md 32): the IR's literals are non-negative, so `x · (-k)` is written as a
-  subtraction (`(a + x · (-k))` as `a - x · k`, and so on). Under round to nearest even this
-  gives the same value up to the sign of a zero result, because rounding is symmetric.
-* `floor` and `fract` (GAPS.md 29): the IR has `trunc` and `selectLt`, so
-  `floor(x) = (x < trunc(x)) ? trunc(x) - 1 : trunc(x)` and `fract(x) = x - floor(x)` (WGSL
-  defines `fract` by this formula). For `|x| < 2^23` not an integer, `trunc(x) - 1` is exact;
-  from `2^23` up every `f32` is an integer and the comparison is false.
+* Negative coefficients (GAPS.md 32): `x · (-k)` is written as a subtraction (`(a + x · (-k))`
+  as `a - x · k`, and so on), not with the IR's negation. Under round to nearest even this gives
+  the same value up to the sign of a zero result, because rounding is symmetric.
+* `fract` (GAPS.md 29): `fract(x) = x - floor(x)` (`FExpr.fract`, WGSL's definition of
+  `fract`), with the IR's `floor`.
 * `pow(x, 1/3)` (GAPS.md 30): the IR has no `pow`, `cbrt`, `log` or bit cast from
   `f32` to `u32`. The cube root is `cbrtR`: an exact scaling of `x > 0` into `[1, 8)` by 15
   comparisons and multiplications by powers of two (`stages`), a cubic polynomial for
@@ -87,12 +85,8 @@ def one : F := ops.ofDecimal 1 0
 /-- `max(x, 0)`: `0` if `x < 0`, otherwise `x` (WGSL's `max` with `<` read as `ops.lt`). -/
 def maxZero (x : F) : F := if ops.lt x (zero ops) then zero ops else x
 
-/-- `floor(x)` from `trunc` and a comparison. -/
-def floorR (x : F) : F :=
-  if ops.lt x (ops.trunc x) then ops.sub (ops.trunc x) (one ops) else ops.trunc x
-
 /-- `fract(x) = x - floor(x)`. -/
-def fractR (x : F) : F := ops.sub x (floorR ops x)
+def fractR (x : F) : F := ops.sub x (ops.floor x)
 
 /-- `mix(a, b, t) = a · (1 - t) + b · t`. -/
 def mixR (a b t : F) : F := ops.add (ops.mul a (ops.sub (one ops) t)) (ops.mul b t)
@@ -221,8 +215,8 @@ def hashR (px py : F) : F :=
   fractR ops (ops.mul (ops.add ax ay) ax)
 
 def noiseR (px py : F) : F :=
-  let ix := floorR ops px
-  let iy := floorR ops py
+  let ix := ops.floor px
+  let iy := ops.floor py
   let fx := ops.sub px ix
   let fy := ops.sub py iy
   let ux := ops.mul (ops.mul fx fx) (ops.sub (ops.ofDecimal 3 0) (ops.mul (ops.ofDecimal 2 0) fx))
@@ -243,10 +237,6 @@ def v (n : String) : FExpr := .var n
 def l (k : Nat × Nat) : FExpr := .lit k.1 k.2
 def lit0 : FExpr := .lit 0 0
 def lit1 : FExpr := .lit 1 0
-
-/-- The declarations of `floor(x)` into `f` (with `t` for `trunc(x)`). -/
-def floorDecls (x t f : String) : List (String × FExpr) :=
-  [(t, .trunc (v x)), (f, .selectLt (v x) (v t) (.sub (v t) lit1) (v t))]
 
 /-- `max(x, 0)` as a `selectLt`. -/
 def maxZeroE (x : FExpr) : FExpr := .selectLt x lit0 lit0 x
@@ -348,17 +338,16 @@ def lumaProgram : F32Program :=
 
 /-- The declarations of `hash21(ex, ey)` into `{p}h`. -/
 def hashDecls (p : String) (ex ey : FExpr) : List (String × FExpr) :=
-  [(s!"{p}vx", .mul ex (l (1031, 4)))] ++ floorDecls s!"{p}vx" s!"{p}tx" s!"{p}fx" ++
-  [(s!"{p}qx", .sub (v s!"{p}vx") (v s!"{p}fx")),
-   (s!"{p}vy", .mul ey (l (1030, 4)))] ++ floorDecls s!"{p}vy" s!"{p}ty" s!"{p}fy" ++
-  [(s!"{p}qy", .sub (v s!"{p}vy") (v s!"{p}fy")),
+  [(s!"{p}vx", .mul ex (l (1031, 4))),
+   (s!"{p}qx", FExpr.fract (v s!"{p}vx")),
+   (s!"{p}vy", .mul ey (l (1030, 4))),
+   (s!"{p}qy", FExpr.fract (v s!"{p}vy")),
    (s!"{p}dq", .add (.mul (v s!"{p}qx") (.add (v s!"{p}qy") (l (3333, 2))))
       (.mul (v s!"{p}qy") (.add (v s!"{p}qx") (l (3333, 2))))),
    (s!"{p}ax", .add (v s!"{p}qx") (v s!"{p}dq")),
    (s!"{p}ay", .add (v s!"{p}qy") (v s!"{p}dq")),
-   (s!"{p}w", .mul (.add (v s!"{p}ax") (v s!"{p}ay")) (v s!"{p}ax"))] ++
-  floorDecls s!"{p}w" s!"{p}tw" s!"{p}fw" ++
-  [(s!"{p}h", .sub (v s!"{p}w") (v s!"{p}fw"))]
+   (s!"{p}w", .mul (.add (v s!"{p}ax") (v s!"{p}ay")) (v s!"{p}ax")),
+   (s!"{p}h", FExpr.fract (v s!"{p}w"))]
 
 def pParams : List (String × Ty) := [("px", .f32), ("py", .f32)]
 
@@ -372,8 +361,8 @@ def cubicE (f : String) : FExpr := .mul (.mul (v f) (v f)) (.sub (.lit 3 0) (.mu
 the two mixes along `x` (`{p}m1`, `{p}m2`); the noise itself is `noiseResult p`. Other modules
 splice them to compute the noise of a declared point. -/
 def noiseDecls (p x y : String) : List (String × FExpr) :=
-  floorDecls x s!"{p}tx" s!"{p}ix" ++ floorDecls y s!"{p}ty" s!"{p}iy" ++
-  [(s!"{p}fx", .sub (v x) (v s!"{p}ix")), (s!"{p}fy", .sub (v y) (v s!"{p}iy")),
+  [(s!"{p}ix", .floor (v x)), (s!"{p}iy", .floor (v y)),
+   (s!"{p}fx", .sub (v x) (v s!"{p}ix")), (s!"{p}fy", .sub (v y) (v s!"{p}iy")),
    (s!"{p}ux", cubicE s!"{p}fx"), (s!"{p}uy", cubicE s!"{p}fy")] ++
   hashDecls s!"{p}a_" (v s!"{p}ix") (v s!"{p}iy") ++
   hashDecls s!"{p}b_" (.add (v s!"{p}ix") lit1) (.add (v s!"{p}iy") lit0) ++

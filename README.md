@@ -183,18 +183,18 @@ is evidentc's `Evidentc.Ir.Exp.program`.
 The original WESL module has five functions on `vec2<f32>` and `vec3<f32>`. The generated code
 has one function per output component: `oklab_l`, `oklab_a`, `oklab_b` (linear sRGB to OKLab),
 `from_oklab_r`, `_g`, `_b`, `luma`, `hash21(px, py)`, `value_noise(px, py)`, and `oklab_cbrt`, the
-cube root that `oklab` inlines, exported for its tests. The IR lacks four things the original
-uses (GAPS.md 29 to 32), so the model:
+cube root that `oklab` inlines, exported for its tests. The IR lacks vectors (GAPS.md 25, 31)
+and `pow` (GAPS.md 30), so the model:
 
-* computes `floor(x)` as `(x < trunc(x)) ? trunc(x) - 1 : trunc(x)` and `fract(x)` as
-  `x - floor(x)` (WGSL's definition of `fract`);
+* computes `fract(x)` as `x - floor(x)` (WGSL's definition of `fract`), with the IR's `floor`
+  (GAPS.md 29);
 * replaces `pow(max(x, 0), 1.0 / 3.0)` by a cube root: an exact scaling into `[1, 8)` by
   powers of two, a cubic, three Newton steps without division and one correction. It
   approximates the real cube root of Ottosson's definition to within 0.9502 ULP (tested on every
   `f32`, not proven) and is not exact, while the original raises to the `f32` `0.33333334`, so
   `oklab` differs from the original by design;
 * writes `dot` left to right, `mix(a, b, t)` as `a (1 - t) + b t` (WGSL's definition), and a
-  product with a negative coefficient as a subtraction;
+  product with a negative coefficient as a subtraction (GAPS.md 32);
 * recomputes the shared parts in every component function (`oklab` computes nine cube roots per
   colour).
 
@@ -211,7 +211,7 @@ accurate than the original there (measurements below).
 | `from_oklab` is never below 0; the cube root is `+0` for `x <= 0` and NaN | proof | `fromOklab_not_negative`, `cbrt_of_not_pos` |
 | The cube root is exact on every `f32` power of eight and on `n³`, `n < 256` | proof (`native_decide`) | `cbrt_powers_of_eight`, `cbrt_cubes` |
 | `luma(1, 1, 1) = 1`; `oklab(1, 1, 1) = (1, +0, 2^-24)`; black maps to `+0`; `value_noise = hash21` on the integers of `[-16, 16]²` | proof (`native_decide`) | `luma_white`, `oklab_white`, `black`, `noise_at_lattice` |
-| `floor` from `trunc` is exact for every `f32` | assumption (argument, tested) | GAPS.md 29 |
+| Rust's `f32::floor` and WGSL's `floor` compute `Binary32.floor` (roundToIntegralTowardNegative) | assumption (evidentc's target semantics; tested by the rows below) | GAPS.md 29 |
 | A product with a negated coefficient equals the subtraction, up to the sign of a zero | assumption (argument, tested) | GAPS.md 32; tested bit for bit through `from_oklab` and the next but one row |
 | Cube root against the real cube root, every finite `x > 0` | test (exhaustive) | within 0.951 ULP (the measured maximum, rounded up); `+0` on every other pattern but `+inf`, NaN at `+inf` |
 | `oklab` on the sRGB grid `k / 255` (2^24 colours) | test | within 3.9e-7 of the original's CPU reading and within 4.8e-7 of the real numbers, per component (the measured maxima, rounded up; per component: below) |
@@ -252,7 +252,7 @@ entry (`grading_in_ij`, `grading_out_ij`, `white_balance_ij`, GAPS.md 31), and t
 vignette parameters `vignette_mid_point`, `vignette_radius`, `vignette_aspect` (the fourth is the
 feather itself). The model keeps glam 0.33's order of the matrix products (read from glam's
 source; an assumption about the glam the original builds with), writes each negative literal
-`-c` as `0 - c` (proven exact for every literal used, GAPS.md 32) and `f32::max` / `f32::min`
+`-c` as the IR's negation of `c`, as Rust reads it (GAPS.md 32), and `f32::max` / `f32::min`
 with a literal as one comparison that returns the literal on a NaN (GAPS.md 37). The tests
 compile the copy of the original (`crates/original/koukan-art/src/grading.rs`) on a stand-in for
 glam (`tests/common/glam_shim.rs`), which computes in glam's order. `vignette_at` (real powers)
@@ -262,7 +262,7 @@ and `LUMINANCE_REC2020` are not ported.
 |---|---|---|
 | The 30 IR programs and their Rust and WGSL trees return the model's f32 reading | proof | `gradingInProgram_evalWith`, `gradingOutProgram_evalWith`, `whiteBalanceProgram_evalWith`, `vMidProgram_evalWith`, `vRadiusProgram_evalWith`, `vAspectProgram_evalWith`, `rust_evalF32`, `wgsl_evalF32`, `wgsl_noConstArith` |
 | A NaN or `-0` temperature gives `grading_in(+0)`; above 1 `grading_in(1)`, below -1 `grading_in(-1)` | proof (the NaN cases on four bit patterns by `decide`); test on the 257 NaN temperatures of `tests/grading.rs` | `gradingK_of_unordered`, `gradingIn_of_above`, `gradingIn_of_below`, `gradingIn_unordered`; `matrices_against_original` |
-| `0 - c` is the negated f32 of `c` for every negative literal | proof (`native_decide`) | `neg_literals_exact` |
+| `0 - c` equals the negation `-c` that the programs use, for every negative literal | proof (`native_decide`) | `neg_literals_exact` |
 | `white_balance(0)` is not the identity (diagonal 1 + 1.55e-4, 1 - 5.2e-7, 1 + 5.4e-4) | proof (`native_decide`) | `white_balance_zero` |
 | The original computes in glam 0.33's order, without fused multiply-add | assumption | glam's source, read by hand |
 | `grading_in`, `white_balance`, `grading_out` vs the original | test | bit for bit on 133,234,698 temperatures (every 16th f32 in [-1, 1], every 2^16-th bit pattern, the edges) |
@@ -278,7 +278,7 @@ bristles), `cv_stroke_paint` (the height of the paint layer across and along the
 `cv_stroke_outline` (the softened coverage of a rounded rectangle whose half width wobbles by the
 argument `ragged`). `cv_stroke_lift` and `value_noise`, which the original imports, are those of
 the brush and colour kernels. The model writes `mix`, `smoothstep`, `clamp`, `max` and `min` as for
-the brush stroke, `abs(x)` as `x < 0 ? 0 - x : x` (it differs from `abs` only on `-0`), `step(e, 0.5)`
+the brush stroke, `abs(x)` as `x < 0 ? -x : x` (it differs from `abs` only on `-0`), `step(e, 0.5)`
 as `e < 0.50000006 ? 1 : 0` (exact on every `f32`, GAPS.md 40), `length` of a pair as
 `sqrt(x * x + y * y)`, `pow(w, 2.0)` as `w * w`, and `exp` as evidentc's `exp` program, clamped at
 `87` (GAPS.md 39).
@@ -291,7 +291,7 @@ non-integer exponent (GAPS.md 38). Six generated parts (`cv_stroke_paint_along`,
 | Claim | Status | Evidence |
 |---|---|---|
 | The nine IR programs and their Rust and WGSL trees return the model's f32 reading | proof | `bendProgram_evalWith`, ..., `composeProgram_evalWith`, `startHeapProgram_evalWith`, `endHeapProgram_evalWith`, `rust_evalF32`, `wgsl_evalF32`, `wgsl_noConstArith` |
-| `abs` as written is `0 - x` below 0 and `x` otherwise | proof | `absR_cases` |
+| `abs` as written is `-x` below 0 and `x` otherwise | proof | `absR_cases` |
 | `0.50000006` is the `f32` after `0.5` | proof (`decide +kernel`) | `step_edge_bits` |
 | `e < 0.50000006` is `step(e, 0.5)` on every `f32` `e` | test (exhaustive) | `step_matches_wgsl_step` |
 | `x - (-s)` as `x + s` | assumption (argument, tested) | IEEE 754 defines `a - b` as `a + (-b)` |
@@ -319,7 +319,7 @@ CPU reading of the original (`tests/common/print_reading.rs`) uses Rust's `f32::
 | The IR program and its Rust and WGSL trees return the model's f32 reading | proof | `program_evalWith`, `rust_evalF32`, `wgsl_evalF32`, `wgsl_noConstArith` (for every binary32 implementation) |
 | `print_steps(0, n, soft) = +0` and `print_steps(1, n, soft) = 1` for `n` in 1 to 16 and `soft` in `{0, 1/64, ..., 1/2}` | proof (`native_decide`) | `ends` |
 | `print_steps(1/8, 4, 0)` is NaN | proof (`native_decide`) | `nan_at_half` |
-| `floor` from `trunc` is exact for every `f32` | assumption (argument, tested) | GAPS.md 29 |
+| Rust's `f32::floor` and WGSL's `floor` compute `Binary32.floor` | assumption (evidentc's target semantics; tested by the next rows) | GAPS.md 29 |
 | Generated vs the CPU reading of the original | test | bit for bit on 20,404,480 inputs in the ranges above and on every `f32` `l` at (5, 1/8); NaN only at `soft = 0`; every result with `soft > 0` in [0, 1] |
 | GPU (lavapipe) vs generated Rust | test | bit for bit on 5,406,880 inputs |
 | The original WGSL on lavapipe gives the bits of its CPU reading | disproved (observed, not asserted) | it differs (below) |
@@ -451,23 +451,23 @@ operation on constant expressions on both sides alike (a `let` binding of a lite
 so `(1.) - (e06)` with `let e06: f32 = 0.6` is counted). Most of the difference below is the
 generated code spelling out what the original calls as a built-in: `exp` as evidentc's
 polynomial program, the cube root of `pow(x, 1/3)` as scaling steps, a polynomial and Newton steps, `clamp`,
-`max` and `smoothstep` as `select`s and arithmetic, `floor` and `fract` through `trunc`, and
+`max` and `smoothstep` as `select`s and arithmetic, and
 `oklab_l`, `_a`, `_b` each recomputing the three cube roots that the original's `oklab` computes
 once.
 
 | kernel | original lanes | generated lanes | generated / original | kinds generated has more of |
 |---|---:|---:|---:|---|
-| sumi ink | 13 | 90 | 6.923 | f32 add, mul, sub, trunc; u32 shl; conversions (`exp` spelled out; original: `vec3<f32>` `exp`, mul) |
+| sumi ink | 13 | 90 | 6.923 | f32 add, mul, sub, neg, trunc; u32 shl; conversions (`exp` spelled out; original: `vec3<f32>` `exp`, mul) |
 | colour rgb (oklab, luma) | 27 | 1370 | 50.741 | f32 add, mul, sub, lt, select (original: `vec3<f32>` `dot`, `max`, `pow`) |
 | colour lab (from_oklab) | 30 | 75 | 2.500 | f32 add, mul, sub, lt, select |
-| colour p (hash21, value_noise) | 34 | 166 | 4.882 | f32 add, mul, sub, lt, select, trunc |
+| colour p (hash21, value_noise) | 34 | 115 | 3.382 | f32 add, mul, sub, floor (original: `vec2<f32>` `floor`, `fract`) |
 | colour cbrt | 6 | 143 | 23.833 | f32 add, mul, sub, lt, select (original: `pow`, `max`) |
 | brush stroke | 22 | 63 | 2.864 | f32 add, mul, sub, div, lt, select |
 | marks bend | 5 | 5 | 1.000 | none |
-| marks split | 58 | 340 | 5.862 | f32 add, mul, sub, div, lt, select, trunc |
-| marks outline | 64 | 196 | 3.062 | f32 add, mul, sub, div, lt, select, sqrt, trunc |
-| marks paint (parts with the GPU's `pow`, `sin`) | 95 | 327 | 3.442 | f32 add, mul, sub, div, lt, select, trunc; u32 shl; conversions |
-| print steps | 8 | 21 | 2.625 | f32 add, mul, sub, div, lt, select, trunc (original: `floor`, `fract`, `smoothstep`) |
+| marks split | 58 | 256 | 4.414 | f32 add, mul, sub, div, lt, select, floor |
+| marks outline | 64 | 154 | 2.406 | f32 add, mul, sub, div, lt, select, sqrt, floor, neg |
+| marks paint (parts with the GPU's `pow`, `sin`) | 95 | 285 | 3.000 | f32 add, mul, sub, div, lt, select, floor, trunc; u32 shl; conversions |
+| print steps | 8 | 18 | 2.250 | f32 mul, sub, div, lt, select (original: `fract`, `smoothstep`) |
 
 `expressions_generated_over_original` in the file is the same ratio without the lane weights.
 Whether the extra arithmetic costs time is what `bash check.sh speed` measures.
