@@ -63,7 +63,11 @@ lavapipe() {
 
 step_lean() {
   echo "== proofs and axioms"
-  (cd lean && lake build)
+  # Grading (about 10 GiB) and Marks (about 7 GiB) are the heaviest modules, both from the
+  # kernel checking evidentc's F32Program.checked. Lake builds independent modules in
+  # parallel and has no job limit, so together they exceed a 16 GiB runner; build Grading
+  # first so the two never run at once.
+  (cd lean && lake build KoukanEvident.Grading && lake build)
   (cd lean && lake env lean Axioms.lean) > out/axioms.txt 2>&1
   cat out/axioms.txt
   if grep -q sorryAx out/axioms.txt; then echo "sorryAx found" >&2; exit 1; fi
