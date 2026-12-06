@@ -48,7 +48,7 @@ implementation (the original koukan sources, commit `7f08981e`) on the CPU and o
 bash lean/gen.sh            # build the proofs and regenerate crates/generated
 bash check.sh               # every check (needs lavapipe)
 bash check.sh --no-gpu      # without the GPU steps
-bash check.sh cpu cpu-neg   # selected steps: lean energy gen naga cpu cpu-neg gpu speed
+bash check.sh cpu cpu-neg   # selected steps: lean energy gen naga cpu cpu-neg gpu gpu-neg speed
 ```
 
 The steps:
@@ -66,16 +66,17 @@ The steps:
    profile).
 6. `cpu-neg`: copies of the crate, each with one change to a generated file (23 in total), must
    fail a test.
-7. `gpu`: the GPU test on lavapipe, then GPU negative controls (13 changed WESL modules) that must
-   fail with mismatches only in the expected kernels.
-8. `speed`: generated / original speed (below). A measurement; it fails only if it cannot run.
+7. `gpu`: the GPU test on lavapipe.
+8. `gpu-neg`: GPU negative controls on lavapipe (13 changed WESL modules) that must fail with
+   mismatches only in the expected kernels.
+9. `speed`: generated / original speed (below). A measurement; it fails only if it cannot run.
 
 Needs: elan (Lean `v4.19.0`, from `lean/lean-toolchain`), Rust 1.97.1, naga-cli 30.0.2, the crates
 of `crates/generated/Cargo.lock` in the cargo cache (`cargo fetch --locked`; the checks run cargo
 with `--offline --locked`), network access for the mathlib cache, and for the GPU steps the
 Vulkan loader and lavapipe (`mesa-vulkan-drivers`). CI (`.github/workflows/ci.yml`) runs the same
-steps in four jobs: `lean` (`lean gen`), `energy`, `cpu` (`naga cpu cpu-neg speed`) and `gpu`
-(`gpu speed`), and writes the speed table to the job summary.
+steps in five jobs: `lean` (`lean gen`), `energy`, `cpu` (`naga cpu cpu-neg speed`), `gpu`
+(`gpu speed`) and `gpu-neg`, and writes the speed table to the job summary.
 
 ## What is proved, what is tested, what is assumed
 
