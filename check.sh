@@ -21,9 +21,9 @@
 #            the debug profile (the original's sky coefficients depend on the optimization level).
 #   cpu-neg  CPU negative controls: copies of the crate, each with one change to a generated
 #            file, must fail the CPU test.
-#   gpu      The GPU test on Mesa lavapipe, then GPU negative controls: copies of the WESL
-#            modules, each with one change, must make it fail, with mismatches only in the
-#            expected kernels.
+#   gpu      The GPU test on Mesa lavapipe.
+#   gpu-neg  GPU negative controls on Mesa lavapipe: copies of the WESL modules, each with one
+#            change, must make the GPU test fail, with mismatches only in the expected kernels.
 #   speed    Speed of the generated code against the original: on the CPU (cargo bench) and,
 #            unless --no-gpu, the sumi ink, the colour helpers, the brush stroke and the stroke marks
 #            on lavapipe. Writes the Markdown table to
@@ -42,13 +42,13 @@ steps=()
 for a in "$@"; do
   case "$a" in
     --no-gpu) gpu=0 ;;
-    lean|energy|gen|naga|cpu|cpu-neg|gpu|speed) steps+=("$a") ;;
+    lean|energy|gen|naga|cpu|cpu-neg|gpu|gpu-neg|speed) steps+=("$a") ;;
     *) echo "unknown argument: $a" >&2; exit 2 ;;
   esac
 done
 if [ "${#steps[@]}" = 0 ]; then
   steps=(lean energy gen naga cpu cpu-neg)
-  [ "$gpu" = 1 ] && steps+=(gpu)
+  [ "$gpu" = 1 ] && steps+=(gpu gpu-neg)
   steps+=(speed)
 fi
 mkdir -p out
@@ -412,7 +412,10 @@ step_gpu() {
   cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml --target-dir out/target \
     --features gpu-test --test gpu -- --nocapture 2>&1 | tee out/gpu.txt | grep -E '^adapter|^gpu |test result'
   grep -q 'test result: ok. 8 passed' out/gpu.txt
+}
 
+step_gpu_neg() {
+  lavapipe
   echo "== GPU negative controls"
   # name | sed expression on src/rng.wesl | expected mismatch flags for sequence, free, f32 (1 = some, 0 = none)
   gmutants=(

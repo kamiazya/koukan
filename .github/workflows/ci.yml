@@ -92,7 +92,7 @@ jobs:
           fi
 
   gpu:
-    name: gpu (Mesa lavapipe, negative controls, speed)
+    name: gpu (Mesa lavapipe, speed)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -113,7 +113,7 @@ jobs:
           key: cargo-gpu-${{ env.RUST_VERSION }}-${{ hashFiles('crates/generated/Cargo.lock') }}
       - name: Fetch crates
         run: cargo +"$RUST_VERSION" fetch --locked --manifest-path crates/generated/Cargo.toml
-      - name: GPU test, GPU negative controls, speed
+      - name: GPU test, speed
         run: bash check.sh gpu speed
       - name: Speed table
         if: always()
@@ -122,10 +122,35 @@ jobs:
             { echo "## Speed, generated / original (gpu job)"; echo; cat out/speed.md; } >> "$GITHUB_STEP_SUMMARY"
           fi
 
+  gpu-neg:
+    name: gpu-neg (Mesa lavapipe, negative controls)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - name: Install the Vulkan loader and lavapipe
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1
+      - name: Install Rust
+        run: rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: cargo-gpu-${{ env.RUST_VERSION }}-${{ hashFiles('crates/generated/Cargo.lock') }}
+      - name: Fetch crates
+        run: cargo +"$RUST_VERSION" fetch --locked --manifest-path crates/generated/Cargo.toml
+      - name: GPU negative controls
+        run: bash check.sh gpu-neg
+
   ci:
     name: ci
     if: always()
-    needs: [lean, energy, cpu, gpu]
+    needs: [lean, energy, cpu, gpu, gpu-neg]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
