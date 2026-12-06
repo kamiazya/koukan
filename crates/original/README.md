@@ -55,6 +55,13 @@ wobble from the argument `ragged` instead of a constant; the other bodies are ve
 of the file is not copied. `crates/generated/tests/common/marks_reading.rs` is a CPU reading of it,
 written for the tests.
 
+The tone-step function of `koukan-art/shaders/shin_hanga.wgsl` (the original koukan-art sources,
+git blob `c9d92f4cd0ba1820fdcb565fb320e35ef71c51cc`) is copied by hand into
+`crates/generated/tests/print_original.wgsl` as `print_steps`: the two fields of the parameter
+struct it reads (`steps` and `soft`, which the library does not set) become arguments, the
+comment is translated, and the body is otherwise verbatim; the rest of the file is not copied.
+`crates/generated/tests/common/print_reading.rs` is a CPU reading of it, written for the tests.
+
 ## koukan-art/src/grading.rs (Apache License 2.0)
 
 `koukan-art/src/grading.rs` (the original koukan-art sources, git blob

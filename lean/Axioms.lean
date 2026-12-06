@@ -232,3 +232,11 @@ import KoukanEvident
 #print axioms KoukanEvident.Marks.wgsl_noConstArith
 #print axioms KoukanEvident.Marks.absR_cases
 #print axioms KoukanEvident.Marks.step_edge_bits
+#print axioms KoukanEvident.PrintSteps.programs_checked
+#print axioms KoukanEvident.PrintSteps.program_checked
+#print axioms KoukanEvident.PrintSteps.program_evalWith
+#print axioms KoukanEvident.PrintSteps.rust_evalF32
+#print axioms KoukanEvident.PrintSteps.wgsl_evalF32
+#print axioms KoukanEvident.PrintSteps.wgsl_noConstArith
+#print axioms KoukanEvident.PrintSteps.ends
+#print axioms KoukanEvident.PrintSteps.nan_at_half

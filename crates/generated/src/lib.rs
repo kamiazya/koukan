@@ -11,6 +11,7 @@ pub mod brush;
 pub mod color;
 pub mod grading;
 pub mod marks;
+pub mod print;
 pub mod sky;
 pub mod sumi;
 pub mod water;
