@@ -18,7 +18,8 @@ replaced as the baseline. Items 12 to 18 come
 from the sky formula and are in the second part; item 19 from proving the generator's `f32`
 functions exact; items 20 to 23 from the water surface grid, in the third part; items 24 to 28
 from the painting-medium shaders of koukan-art (the ink absorption of the ink-wash medium), in the
-fourth part. "Available at
+fourth part; items 29 to 33 from the colour and noise helpers of the same shaders (OKLab, luma,
+hash and value noise), in the fifth part. "Available at
 the pin" means that the pinned evidentc has the feature and this project does not use it yet. "Workaround" describes what a
 generator outside evidentc had to do instead; none of the workarounds is proven at the level
 of the evidentc lowerings unless stated. "Status" gives the takakazu issue or pull request
@@ -54,6 +55,11 @@ that tracks or resolved the item.
 | 26. No `log`, `sin`, `cos`, `atan2`, real `pow`, `floor` or `fract` | `exp` available at the pin (`Evidentc.Ir.Exp`, used here; takakazu #94 closed); the rest new |
 | 27. Shader inputs other than scalar parameters | new |
 | 28. A library program cannot be called, only spliced | new (related: takakazu #86) |
+| 29. No `floor` or `fract` | open: takakazu #340; worked around with `trunc` and `selectLt` |
+| 30. No cube root, real `pow` or bit cast from `f32` to `u32` | new (takakazu #340 asks for `log`, `sin`, `cos`, `floor`, `fract`, not these; the bit cast is the open half of item 8); worked around with exact scaling and Newton steps |
+| 31. An `f32` program returns one value | new (related: item 25) |
+| 32. No negation or negative `f32` literals | new |
+| 33. WGSL compilers may reassociate | new (related: item 16, takakazu #73) |
 
 ## 1. The straight-line IR has no wrapping addition or multiplication
 
@@ -633,4 +639,130 @@ manifest, not a theorem (item 14, takakazu #86).
 
 Request: calls of `f32` programs in `FExpr` (inlined with fresh names by the lowering), with a
 theorem that the call has the callee's value, and error bounds that compose through a call.
+
+# Gaps found while porting the colour and noise helpers (koukan-art)
+
+These come from porting all five functions of koukan-art's `color.wgsl` (`oklab`, `from_oklab`,
+`luma`, `hash21`, `value_noise`) to `Evidentc.Ir.F32Program`s (`KoukanEvident.Color`). Every
+function could be generated; four items below needed a workaround, and one is a measured
+difference between the WGSL semantics of the proofs and a driver.
+
+## 29. No `floor` or `fract`
+
+Status: open, takakazu #340 (which asks for `floor` and `fract` with exact semantics; item 26).
+
+`hash21` and `value_noise` use `floor` and `fract` of arbitrary `f32` values, including negative
+ones. The IR has `trunc` and, since takakazu #346, `selectLt`.
+
+Workaround (cheap and, by argument, exact): `floor(x) = (x < trunc(x)) ? trunc(x) - 1 :
+trunc(x)` and `fract(x) = x - floor(x)`, the definition WGSL gives for `fract`. For `|x| < 2^23`
+not an integer, `trunc(x) - 1` is an integer of at most 24 bits, so the subtraction is exact; from
+`2^23` up every `f32` is an integer and the comparison is false; `-0` stays `-0`. This is an
+argument, not a theorem: proving it needs lemmas about `Binary32.trunc` and `Binary32.lt` that
+evidentc does not have. Tested: `value_noise(x, 0.5)` equals a reading of the original with
+Rust's `f32::floor` on every `f32` bit pattern `x`, and `hash21` and `value_noise` on 2^26 grid
+points; on lavapipe, bit for bit on 2^22 points. Each `floor` costs a comparison and a selection
+more than the target's own `floor`; measured on the CPU, the generated `hash21` and `value_noise`
+are as fast as the reading of the original.
+
+Request: `FExpr.floor` and `FExpr.fract` (or `FExpr.floor` defined from `trunc` and `selectLt`,
+as `min` and `max` are), lowered to the targets' `floor` and to `x - floor(x)`, with a theorem
+that `Binary32.rne`'s reading is the IEEE 754 roundToIntegralTowardNegative.
+
+## 30. No cube root, real `pow` or bit cast from `f32` to `u32`
+
+Status: new (takakazu #340 asks for `log`, `sin`, `cos`, `floor` and `fract`, not for these; the bit
+cast is the open half of item 8).
+
+`oklab` computes `pow(max(lms, 0), 1.0 / 3.0)`. The IR has neither `pow` with a non-integer
+exponent nor `cbrt`, and no `log` to build them. The usual cube root starts from the exponent
+bits of `x`, but `FExpr.ofBits` goes only from `u32` to `f32`; nothing reads the bits of an `f32`.
+
+Workaround (`KoukanEvident.Color.cbrtR`, about 37 declarations per cube root): scale `x > 0`
+into `[1, 8)` by 15 comparisons and multiplications by powers of two (up by `2^48`, `2^48`,
+`2^48`, `2^24`, `2^12`, `2^6`, `2^3` while the product stays below 8, then down by `2^-24` five
+times, `2^-12`, `2^-6`, `2^-3`), keeping the exact scale `2^-m` beside it; a cubic for
+`x^(-1/3)`; three Newton steps for the inverse cube root (no division, since WGSL's `/` is only
+accurate to 2.5 ULP); `y = x z²`; one correction of `y`; the scale. `0` for `x <= 0` and NaN.
+Every scaling is exact, so the error is that of `[1, 8)`. Proven (`native_decide`): exact on all
+`f32` powers of eight and on `n³` for `n < 256`. It is an approximation, not an exact cube
+root: on every finite `x > 0` (Rust) the test asserts 0.951 ULP and measures 0.9502 ULP from the
+real cube root; it prints, without asserting, that the result is the nearest `f32` for 88.4% of
+`x`. On lavapipe the test asserts that it is within 1 ULP of the Rust result and measures 85 of
+8355844 inputs that differ. The price: on the CPU, three cube roots take 92 ns against 15 ns for
+three `powf` (about 6 times; a measurement); `cbrt(+inf)` is NaN.
+
+This also changes the function: the original's `pow(x, 1.0 / 3.0)` raises to the `f32`
+`0.33333334`, not to `1/3`. Measured, not asserted: read with Rust's `powf`, it is within
+16.6 ULP of the real cube root and nearest for 4.8% of `x`, and the two cube roots are at most
+17 ULP apart; on lavapipe it is up to 45 ULP away on normal `x` and up to 2.0e8 ULP on subnormal
+`x`. The generated `oklab` follows Ottosson's definition with the cube root above, and differs
+from the original's CPU reading by up to 3.9e-7 on the sRGB cube (asserted).
+
+The cube root does not make `oklab` more accurate on the CPU: on the sRGB grid its largest error
+against the real numbers is 4.720e-7 (a) and 1.550e-7 (L), against 4.125e-7 and 1.506e-7 for
+the original's reading with `powf` (equal for b), and the three `oklab` functions are about 9
+times slower (item 31). On lavapipe it is more accurate than the original there: 4.47e-7 against
+6.41e-7 on the sRGB grid `k / 127`. All four are measurements.
+
+Request: a cube root as an `f32` library program with a proven error bound, as `Exp.program`
+is for `exp`; a bit cast from `f32` to `u32` in `FWord` (so a range reduction is one shift
+instead of 15 stages); and `pow` with a stated accuracy as an assumed target operation.
+
+## 31. An `f32` program returns one value
+
+Status: new (related: item 25; `ArrayProgram`, takakazu #100, returns several `u32` words).
+
+`oklab` returns three components that share three cube roots; `from_oklab` three that share
+three cubes. With one `f32` result per program, the port has one function per component, and
+each recomputes the shared part: a pixel of `oklab` computes nine cube roots instead of three.
+Measured on the CPU (Rust 1.97.1, release): the three `oklab` functions take 281 ns per colour,
+three cube roots alone 92 ns, the original's reading 32 ns. On the GPU the shader compiler
+inlines the three calls into one entry point and the ratio is 1.7 (lavapipe, two runs), so the cost is
+mostly on the CPU, where rustc does not merge the three functions.
+
+Request: `f32` programs with several results (as `ArrayProgram` for `u32`), lowered to an array
+or a struct in Rust and to `vec3<f32>` or `array<f32, N>` in WGSL, with the lowering theorems.
+
+## 32. No negation or negative `f32` literals
+
+Status: new.
+
+`FExpr.lit` takes a natural number, and there is no negation. Seven coefficients of the original
+are negative (`dot(r, vec3(0.2104542553, 0.7936177850, -0.0040720468))` and the rows of
+`from_oklab`). The port writes each such dot product with subtractions (`(x a + y b) - z c`,
+`z c - (x a + y b)`, ...). Under round to nearest even this has the same value, because rounding
+is symmetric, up to the sign of a zero result; that is an argument, not a theorem, and it does
+not hold for the directed roundings WGSL also allows. Tested: `from_oklab` equals the original's
+reading bit for bit on 2^24 points, and so does `oklab` on the sRGB grid once the reading's cube
+root line is replaced by the generated cube root (`oklab_rewrite_on_srgb_grid`), which leaves
+only the subtractions different. The ink step (item 28) wrote `-v` as `0 - v`, which differs
+for `v = +0`.
+
+Request: `FExpr.neg` (an exact sign change, printed as unary `-`) and negative literals, with
+their lowering theorems.
+
+## 33. WGSL compilers may reassociate
+
+Status: new (related: item 16, takakazu #73).
+
+The WGSL lowering theorems describe the WGSL AST evaluated as written. On Mesa lavapipe
+(25.2.8, LLVM 20.1.2), the generated `from_oklab` differs from the generated Rust on 34 to 40%
+of the tested Lab points, by up to 9.5e-7 (`color_on_gpu`; it asserts 9.6e-7).
+
+The cause below is an observation from a one-off experiment that is not in this repository
+(no test or bench reproduces it): on the same 2097152 points, the sums `l + a k` and the cubes
+alone agreed bit for bit, but the partial sum
+`((rl rl) rl) 4.0767416621 - ((rm rm) rm) 3.3077115913` differed on 61% of the points, and every
+GPU result equalled the CPU's `(rl (rl k₁)) rl - (rm (rm k₂)) rm`, i.e. the products with a
+literal were reassociated; the same sum computed with `fma` matched on fewer points, so it did
+not look like fusion.
+takakazu's GPU conformance notes cite WGSL § 15.7.5 as allowing such rewrites and attribute a
+similar one to Mesa's NIR optimizer and to naga writing no `NoContraction`; neither is checked
+here. `hash21`, `value_noise` and `luma`, which have no chain of products with a literal, agree bit
+for bit; `oklab` and the cube root differ on a few results.
+
+Request: a relational semantics of WGSL that admits reassociation (item 16), so that a claim
+about the GPU states what it covers; or a lowering that fixes the order (for example through a
+barrier the WGSL compilers respect), with the conditions under which it does.
 

@@ -3,7 +3,7 @@
 Graphics kernels generated from Lean models, with machine-checked lowering to Rust and WGSL,
 checked against the original Rust they were ported from.
 
-Four kernels are modelled in Lean 4 and emitted as Rust and WESL (plain WGSL) by `evidentc`, the
+Five kernels are modelled in Lean 4 and emitted as Rust and WESL (plain WGSL) by `evidentc`, the
 code generator of [takakazu](https://github.com/kamiazya/takakazu) (pinned to commit
 `cebfafab8a847fc747ea6c0793236c374a0444fc` in `lean/lakefile.toml`). evidentc proves that the
 emitted Rust and WGSL syntax trees compute what the Lean program computes; this repository proves
@@ -17,6 +17,7 @@ implementation (the original koukan sources, commit `7f08981e`) on the CPU and o
 | Sky: the Rayleigh scattering coefficient `K / λ⁴` per wavelength band | `src/sky.rs`, `src/sky.wesl` | `koukan_nature::sky::atmosphere` |
 | Water: one step of the 128 × 128 height grid (Hugo Elias's 2-D water) | `src/water.rs`, `src/water.wesl` | `koukan_nature::water::grid::GridWater::tick` |
 | Sumi ink absorption (Beer–Lambert), per channel | `src/sumi.rs`, `src/sumi.wesl` | the ink line of `fs_sumi` in the sumi medium shader |
+| Colour and noise helpers: OKLab both ways, Rec. 709 luma, `hash21`, `value_noise` | `src/color.rs`, `src/color.wesl` | the five functions of koukan-art's `color.wgsl` (the original koukan-art sources, same commit) |
 
 ## Layout
 
@@ -26,7 +27,9 @@ implementation (the original koukan sources, commit `7f08981e`) on the CPU and o
 - `lean/energy/`: a separate Lean package with mathlib: the energy stability of the exact
   real-number water step.
 - `crates/generated/`: the generated crate. `Cargo.toml`, `tests/*.rs`,
-  `tests/sumi_original.wgsl` and `benches/speed.rs` are written by hand; `src/*`, the
+  `tests/common/color_reading.rs` (a CPU reading of the original colour helpers),
+  `tests/sumi_original.wgsl`, `tests/color_original.wgsl` and `benches/speed.rs` are written by
+  hand; `src/*`, the
   `*manifest.json` files (the list of claims and their status), `tests/*vectors.txt` (values of
   the Lean model) and `cost.json` (static operation counts) are generated. The manifests name the
   tests by their paths under `crate/`, which is `crates/generated/` here.
@@ -52,12 +55,13 @@ The steps:
    than `propext`, `Classical.choice` and `Quot.sound`.
 3. `gen`: regenerates every generated file, including `cost.json`, and fails on any difference.
    Negative control: a `cost.json` with one count changed must differ.
-4. `naga`: validates the WESL modules and the hand copy of the original sumi line.
+4. `naga`: validates the WESL modules and the hand copies of the original sumi line and colour
+   helpers.
 5. `cpu`: `cargo test --release` with `-D warnings` (the sky and water tests also in the debug
    profile).
-6. `cpu-neg`: copies of the crate, each with one change to a generated file (12 in total), must
+6. `cpu-neg`: copies of the crate, each with one change to a generated file (16 in total), must
    fail a test.
-7. `gpu`: the GPU test on lavapipe, then GPU negative controls (6 changed WESL modules) that must
+7. `gpu`: the GPU test on lavapipe, then GPU negative controls (9 changed WESL modules) that must
    fail with mismatches only in the expected kernels.
 8. `speed`: generated / original speed (below). A measurement; it fails only if it cannot run.
 
@@ -73,7 +77,7 @@ steps in four jobs: `lean` (`lean gen`), `energy`, `cpu` (`naga cpu cpu-neg spee
 "Proof" means a Lean theorem whose axioms `check.sh` prints. "Test" means a comparison run by
 `check.sh` on the stated inputs and environment; a finite test is not a guarantee for other
 inputs, compilers or GPUs. "Assumption" means a claim this repository relies on without proof.
-The exact lists are the four manifests in `crates/generated`. Below, u = 2^-24.
+The exact lists are the five manifests in `crates/generated`. Below, u = 2^-24.
 
 Theorems that use `bv_decide` or `native_decide` depend on `Lean.ofReduceBool` (they trust the
 Lean compiler); `check.sh` fails if any theorem in its list does. None of the random-number
@@ -163,6 +167,50 @@ is evidentc's `Evidentc.Ir.Exp.program`.
 | The original line on lavapipe gives the bits of its CPU reading | disproved (observed, not asserted) | most of the 15,630,339 values differ (below); WGSL leaves `exp` and `log` to the driver, so no count is asserted |
 | Other GPUs; the rest of `fs_sumi` | unknown | not ported |
 
+### Colour and noise helpers
+
+The original WESL module has five functions on `vec2<f32>` and `vec3<f32>`. The generated code
+has one function per output component: `oklab_l`, `oklab_a`, `oklab_b` (linear sRGB to OKLab),
+`from_oklab_r`, `_g`, `_b`, `luma`, `hash21(px, py)`, `value_noise(px, py)`, and `oklab_cbrt`, the
+cube root that `oklab` inlines, exported for its tests. The IR lacks four things the original
+uses (GAPS.md 29 to 32), so the model:
+
+* computes `floor(x)` as `(x < trunc(x)) ? trunc(x) - 1 : trunc(x)` and `fract(x)` as
+  `x - floor(x)` (WGSL's definition of `fract`);
+* replaces `pow(max(x, 0), 1.0 / 3.0)` by a cube root: an exact scaling into `[1, 8)` by
+  powers of two, a cubic, three Newton steps without division and one correction. It
+  approximates the real cube root of Ottosson's definition to within 0.9502 ULP (tested on every
+  `f32`, not proven) and is not exact, while the original raises to the `f32` `0.33333334`, so
+  `oklab` differs from the original by design;
+* writes `dot` left to right, `mix(a, b, t)` as `a (1 - t) + b t` (WGSL's definition), and a
+  product with a negative coefficient as a subtraction;
+* recomputes the shared parts in every component function (`oklab` computes nine cube roots per
+  colour).
+
+The CPU reading of the original (`tests/common/color_reading.rs`) makes the same choices for
+`dot`, `max`, `fract` and `mix`, and uses Rust's `powf` for `pow`.
+
+In the recorded run the cube root did not make `oklab` more accurate on the CPU than the
+original's reading with Rust's `powf`, and made it about 9 times slower; on lavapipe it was more
+accurate than the original there (measurements below).
+
+| Claim | Status | Evidence |
+|---|---|---|
+| The IR programs and their Rust and WGSL trees return the model's f32 reading | proof | `oklabLProgram_evalWith`, ..., `cbrtProgram_evalWith`, `rust_evalF32`, `wgsl_evalF32`, `wgsl_noConstArith` (for every binary32 implementation) |
+| `from_oklab` is never below 0; the cube root is `+0` for `x <= 0` and NaN | proof | `fromOklab_not_negative`, `cbrt_of_not_pos` |
+| The cube root is exact on every `f32` power of eight and on `n³`, `n < 256` | proof (`native_decide`) | `cbrt_powers_of_eight`, `cbrt_cubes` |
+| `luma(1, 1, 1) = 1`; `oklab(1, 1, 1) = (1, +0, 2^-24)`; black maps to `+0`; `value_noise = hash21` on the integers of `[-16, 16]²` | proof (`native_decide`) | `luma_white`, `oklab_white`, `black`, `noise_at_lattice` |
+| `floor` from `trunc` is exact for every `f32` | assumption (argument, tested) | GAPS.md 29 |
+| A product with a negated coefficient equals the subtraction, up to the sign of a zero | assumption (argument, tested) | GAPS.md 32; tested bit for bit through `from_oklab` and the next but one row |
+| Cube root against the real cube root, every finite `x > 0` | test (exhaustive) | within 0.951 ULP (the measured maximum, rounded up); `+0` on every other pattern but `+inf`, NaN at `+inf` |
+| `oklab` on the sRGB grid `k / 255` (2^24 colours) | test | within 3.9e-7 of the original's CPU reading and within 4.8e-7 of the real numbers, per component (the measured maxima, rounded up; per component: below) |
+| `oklab` against the original's CPU reading with its cube root line replaced by `oklab_cbrt`, on the sRGB grid | test | bit for bit on every colour and component: the subtractions for negative coefficients change no bit there |
+| `from_oklab` on a 256³ grid of the Lab box of the sRGB cube; `luma` on the sRGB grid | test | bit for bit equal to the original's CPU reading; within 2.8e-6 and 9.8e-8 of the real numbers (the measured maxima, rounded up) |
+| `hash21`, `value_noise` on 2^26 points, and `value_noise(x, 0.5)` on every `f32` `x` | test | bit for bit equal to the original's CPU reading; every result in [0, 1] |
+| lavapipe evaluates the generated WGSL as written, with round to nearest even | disproved (observed, not asserted) | `from_oklab` differs from the generated Rust, while `wgsl_evalF32` and `rust_evalF32` give the two ASTs one value under round to nearest even (with the assumption that rustc computes that, tested by the model vectors); the cause (reassociation, GAPS.md 33) is an observation not in this repository |
+| Generated WESL on lavapipe vs generated Rust | test | `hash21`, `value_noise`, `luma` bit for bit; `oklab` within 2.4e-7, `from_oklab` within 9.6e-7, the cube root within 1 ULP and of the same sign (the measured maxima; how many differ: below) |
+| Other GPUs and drivers | unknown | |
+
 ## Measurements (printed, not asserted)
 
 The tests print these numbers; `check.sh` does not compare them with anything. They come from one
@@ -197,13 +245,33 @@ them would fail on a correct one. The tables above state only what the tests ass
 - Sumi on lavapipe: the original line differs from its CPU reading on 13,601,436 of 15,630,339
   values, by at most 11 ULP, and from the generated code by at most 11 ULP. On the `v` sweep its
   relative error against the real value reaches 8.8537u, that of the generated code 4.1553u.
+- Colour, the cube root on every finite `x > 0`: the largest error against the real cube root is
+  0.9502 ULP (at x = 6.37039e-39, a subnormal), and the result is the f32 nearest to it for
+  88.41% of `x`. The original's `pow(x, 1.0 / 3.0)`, read as Rust's `powf` with the f32 exponent
+  0.33333334, is within 16.61 ULP and nearest for 4.83%; the two differ on 95.17% of `x`, by at
+  most 17 ULP.
+- Colour, `oklab` on the sRGB grid `k / 255`: it differs from the original's CPU reading on
+  13.35% (L), 34.92% (a), 22.16% (b) of the colours, by at most 1.79e-7, 3.87e-7, 1.79e-7. The
+  largest error against the real numbers is 1.550e-7, 4.720e-7, 1.814e-7 for the generated code
+  and 1.506e-7, 4.125e-7, 1.814e-7 for the original's reading, so the generated `oklab` is not
+  more accurate on the CPU. The round trip `from_oklab(oklab(c))` is within 2.98e-6 of `c` for
+  both. `from_oklab` and `luma` are at most 2.77e-6 and 9.77e-8 from the real numbers.
+- Colour on lavapipe: the generated WESL differs from the generated Rust on 22, 79, 53 of
+  2,097,152 colours for `oklab` L, a, b, on 825,834, 846,316, 706,508 of 2,097,152 points for
+  `from_oklab` r, g, b (by up to 9.54e-7), and on 85 of 8,355,844 cube roots, by 1 ULP. The
+  original there: `hash21` and `value_noise` equal the generated code; `oklab` and `luma` reach
+  6.41e-7 from the real numbers on the sRGB grid `k / 127` (generated: 4.47e-7; on the CPU, same
+  grid, 4.47e-7 and 4.15e-7), and its cube root line 45 ULP on normal and 2.0e8 ULP on subnormal
+  inputs (generated: 0.946 ULP).
+- Colour speed (`bash check.sh speed`, CPU): the three `oklab` functions take 8.8 times as long as
+  the original's reading.
 
 ## Speed
 
 `bash check.sh speed` prints a Markdown table: the median over 31 runs of the time per call of
 the generated code and of the original on the same inputs, and the ratio generated / original
-(`crates/generated/benches/speed.rs`). On the GPU only the sumi ink has an original to compare
-with (the original WGSL line); it is timed on lavapipe. These are measurements on one machine,
+(`crates/generated/benches/speed.rs`). On the GPU the sumi ink and the colour helpers have an
+original to compare with (the original WGSL); they are timed on lavapipe. These are measurements on one machine,
 not claims. The static operation counts of the integer functions are `cost.json`, checked by the
 `gen` step.
 

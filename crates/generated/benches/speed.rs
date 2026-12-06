@@ -8,8 +8,9 @@
 //!
 //! The originals: `koukan_util::rng` and `koukan_nature::water::grid::GridWater` from
 //! ../original, and for sumi the CPU reading of the original WGSL line (the same expression in
-//! Rust `f32`, as in tests/sumi.rs). The sky row has no original to time: the original computes
-//! its Rayleigh coefficients inside the private constructor of `Atmosphere`.
+//! Rust `f32`, as in tests/sumi.rs), and for the colour helpers the CPU reading of the original
+//! WGSL in tests/common/color_reading.rs. The sky row has no original to time: the original
+//! computes its Rayleigh coefficients inside the private constructor of `Atmosphere`.
 
 use koukan_evident_rng as generated;
 use koukan_nature::water::grid::{GridWater, N};
@@ -17,6 +18,9 @@ use koukan_util::rng as original;
 use koukan_util::units::Seconds;
 use std::hint::black_box;
 use std::time::{Duration, Instant};
+
+#[path = "../tests/common/color_reading.rs"]
+mod color_original;
 
 const REPS: usize = 31;
 const N2: usize = N * N;
@@ -163,4 +167,27 @@ fn main() {
                 black_box(k.map(|k| p * w * (-v * k).exp()));
             }
         });
+
+    // Colour helpers: one colour (three channels) or one point per call.
+    use generated::color as c;
+    let points: Vec<[f32; 2]> = triples.iter().map(|t| [t[0] * 1024.0 - 512.0, t[1] * 1024.0 - 512.0]).collect();
+    let labs: Vec<[f32; 3]> = triples.iter().map(|t| [t[0], t[1] * 0.52 - 0.24, t[2] * 0.52 - 0.32]).collect();
+    row("colour `oklab` (L, a, b)", "CPU reading of `oklab`", triples.len(),
+        || { for &[r, g, b] in &triples { let (r, g, b) = black_box((r, g, b)); black_box([c::oklab_l(r, g, b), c::oklab_a(r, g, b), c::oklab_b(r, g, b)]); } },
+        || { for &t in &triples { black_box(color_original::oklab(black_box(t))); } });
+    row("colour `oklab_cbrt` (three per call)", "`pow(max(x, 0.0), 1.0 / 3.0)` (Rust `powf`), three per call", triples.len(),
+        || { for &[r, g, b] in &triples { let (r, g, b) = black_box((r, g, b)); black_box([c::oklab_cbrt(r), c::oklab_cbrt(g), c::oklab_cbrt(b)]); } },
+        || { for &t in &triples { black_box(black_box(t).map(color_original::pow_third)); } });
+    row("colour `from_oklab` (r, g, b)", "CPU reading of `from_oklab`", labs.len(),
+        || { for &[l, a, b] in &labs { let (l, a, b) = black_box((l, a, b)); black_box([c::from_oklab_r(l, a, b), c::from_oklab_g(l, a, b), c::from_oklab_b(l, a, b)]); } },
+        || { for &t in &labs { black_box(color_original::from_oklab(black_box(t))); } });
+    row("colour `luma`", "CPU reading of `luma`", triples.len(),
+        || { for &[r, g, b] in &triples { let (r, g, b) = black_box((r, g, b)); black_box(c::luma(r, g, b)); } },
+        || { for &t in &triples { black_box(color_original::luma(black_box(t))); } });
+    row("colour `hash21`", "CPU reading of `hash21`", points.len(),
+        || { for &[x, y] in &points { let (x, y) = black_box((x, y)); black_box(c::hash21(x, y)); } },
+        || { for &p in &points { black_box(color_original::hash21(black_box(p))); } });
+    row("colour `value_noise`", "CPU reading of `value_noise`", points.len(),
+        || { for &[x, y] in &points { let (x, y) = black_box((x, y)); black_box(c::value_noise(x, y)); } },
+        || { for &p in &points { black_box(color_original::value_noise(black_box(p))); } });
 }

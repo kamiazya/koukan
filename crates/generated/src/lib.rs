@@ -7,6 +7,7 @@
 //! free functions at the end, including the one-word forms of the functions that return
 //! several words, are fixed text of the generator.
 
+pub mod color;
 pub mod sky;
 pub mod sumi;
 pub mod water;
