@@ -26,12 +26,19 @@ struct Channel {
     /// The f32 bits of the literal K of the generated code (Lean theorem KoukanEvident.Sumi.k_bits).
     k_bits: u32,
     generated: fn(f32, f32, f32) -> f32,
+    /// The measured largest relative error of the generated transmittance against the real
+    /// number over every f32 v in [0, 1], in u, rounded up at the fourth decimal (see
+    /// `transmittance_every_v_in_unit_interval`).
+    max_err_u: f64,
+    /// The number of f32 v in (0, 1] where the generated transmittance is above the one at the
+    /// previous f32 (see the claim transmit_not_monotone of sumi-manifest.json).
+    increases: u64,
 }
 
 const CHANNELS: [Channel; 3] = [
-    Channel { name: "r", paper: 0.90, ink: 0.035, paper_dec: 0.90, ink_dec: 0.035, k_bits: 0x404f_cf9d, generated: sumi_ink_r },
-    Channel { name: "g", paper: 0.87, ink: 0.037, paper_dec: 0.87, ink_dec: 0.037, k_bits: 0x404a_15b7, generated: sumi_ink_g },
-    Channel { name: "b", paper: 0.80, ink: 0.045, paper_dec: 0.80, ink_dec: 0.045, k_bits: 0x4038_3052, generated: sumi_ink_b },
+    Channel { name: "r", paper: 0.90, ink: 0.035, paper_dec: 0.90, ink_dec: 0.035, k_bits: 0x404f_cf9d, generated: sumi_ink_r, max_err_u: 3.3644, increases: 667 },
+    Channel { name: "g", paper: 0.87, ink: 0.037, paper_dec: 0.87, ink_dec: 0.037, k_bits: 0x404a_15b7, generated: sumi_ink_g, max_err_u: 4.4392, increases: 787 },
+    Channel { name: "b", paper: 0.80, ink: 0.045, paper_dec: 0.80, ink_dec: 0.045, k_bits: 0x4038_3052, generated: sumi_ink_b, max_err_u: 3.3352, increases: 1124 },
 ];
 
 impl Channel {
@@ -222,16 +229,19 @@ fn transmittance_every_v_in_unit_interval() {
         );
         assert_eq!(s.count, u64::from(end));
         assert_eq!(s.gen_out_of_range, 0, "channel {}: a transmittance outside (0, 1]", c.name);
-        // Not monotone: see the claim transmit_not_monotone of sumi-manifest.json.
+        // Not monotone: see the claim transmit_not_monotone of sumi-manifest.json. The generated
+        // code is f32 arithmetic only, so the count is fixed under round to nearest even.
+        assert_eq!(s.gen_not_monotone, c.increases, "channel {}: number of increases", c.name);
         assert!(s.max_increase_ulp <= MAX_INCREASE_ULP, "channel {}: an increase beyond {MAX_INCREASE_ULP} ULP", c.name);
         assert!(s.max_ulp <= MAX_ULP_ORIGINAL, "channel {}: beyond {MAX_ULP_ORIGINAL} ULP from the original", c.name);
-        assert!(s.gen_err <= MAX_ERR_REAL_U, "channel {}: beyond {MAX_ERR_REAL_U} u from the real number", c.name);
+        // The f64 reference is within about 1e-15 of the real number, relative (below 1e-7 u),
+        // so it cannot move the maximum by the 1e-4 u of rounding up.
+        assert!(s.gen_err <= c.max_err_u, "channel {}: beyond {} u from the real number", c.name, c.max_err_u);
     }
 }
 
 /// The tested bounds of sumi-manifest.json (measured, with no margin beyond rounding up).
 const MAX_ULP_ORIGINAL: u32 = 1;
-const MAX_ERR_REAL_U: f64 = 4.44;
 /// The largest increase of the generated transmittance from one f32 v to the next.
 const MAX_INCREASE_ULP: u32 = 1;
 /// The bound for the whole line, (paper · wash) · T(v), on random inputs.

@@ -209,13 +209,13 @@ step_cpu_neg() {
   done
 
   echo "== CPU sky negative controls"
-  # name | sed expression on src/sky.rs | text that must appear after the change
+  # name | sed expression on src/sky.rs | text that must appear after the change | the failing tests
   smutants=(
-    "sky-k|/fn rayleigh_band/,/^}/s/(0.00124062)/(0.00124063)/|(0.00124063)"
-    "sky-nm-thousand|/fn rayleigh_nm/,/^}/s/((wavelength_nm) \/ (1000.))/((wavelength_nm) \/ (999.))/|(999.)"
+    "sky-k|/fn rayleigh_band/,/^}/s/(0.00124062)/(0.00124063)/|(0.00124063)|bands_against_original model_vectors_equal_generated"
+    "sky-nm-thousand|/fn rayleigh_nm/,/^}/s/((wavelength_nm) \/ (1000.))/((wavelength_nm) \/ (999.))/|(999.)|bands_against_original nm_error_against_real"
   )
   for m in "${smutants[@]}"; do
-    IFS='|' read -r name expr mark <<< "$m"
+    IFS='|' read -r name expr mark want <<< "$m"
     d="out/neg-cpu/$name"
     mkdir -p "$d"
     cp -r crates/generated/Cargo.toml crates/generated/Cargo.lock crates/generated/src crates/generated/tests crates/generated/benches "$d/"
@@ -228,9 +228,10 @@ step_cpu_neg() {
       --test sky > "out/neg-cpu-$name.txt" 2>&1; then
       echo "negative control $name: the CPU test passed on the changed code" >&2; exit 1
     fi
-    grep -qE '^test .* FAILED$' "out/neg-cpu-$name.txt" \
-      || { cat "out/neg-cpu-$name.txt"; echo "negative control $name: no failing test (did the copy build?)" >&2; exit 1; }
-    echo "negative control $name: detected ($(grep -E '^test .* FAILED$' "out/neg-cpu-$name.txt" | sed -E 's/^test ([a-z_]+) .*/\1/' | tr '\n' ' '))"
+    got=$(grep -E '^test .* FAILED$' "out/neg-cpu-$name.txt" | sed -E 's/^test ([a-z_]+) .*/\1/' | sort | tr '\n' ' ')
+    [ "${got% }" = "$want" ] \
+      || { cat "out/neg-cpu-$name.txt"; echo "negative control $name: failing tests '${got% }', expected '$want'" >&2; exit 1; }
+    echo "negative control $name: detected ($got)"
   done
 
   echo "== CPU water negative controls"
