@@ -70,13 +70,13 @@ that tracks or resolved the item.
 | 32. No negation or negative `f32` literals | open: takakazu #442 |
 | 33. WGSL compilers may reassociate | open: takakazu #443 (related: item 16, takakazu #73) |
 | 34. `u32` subtraction has no interval in an index | open: takakazu #445 (related: item 20) |
-| 35. No `mix` or `smoothstep` with a fixed formula | new; worked around by writing both by their WGSL definitions |
-| 36. Arithmetic on literals alone needs a declaration | new; worked around with a declaration per literal operand |
-| 37. No IEEE 754 `maxNum` / `minNum` (Rust's `f32::max`, `f32::min`) | new; worked around where one operand is a literal |
-| 38. A missing built-in keeps a whole function out of the IR | new (related: items 26, 28, 30); worked around by generating the parts around `pow` and `sin` |
-| 39. `Exp.program` has no value below `-87` | new; worked around with a clamp and a selection |
-| 40. No `≤` comparison, so no `step` that holds on NaN | new (related: item 24); worked around with the literal after `0.5` |
-| 41. `Exp.program` cannot be spliced twice into one program | new (related: item 28); worked around with one program per exponential |
+| 35. No `mix` or `smoothstep` with a fixed formula | open: takakazu #451; worked around by writing both by their WGSL definitions |
+| 36. Arithmetic on literals alone needs a declaration | open: takakazu #452; worked around with a declaration per literal operand |
+| 37. No IEEE 754 `maxNum` / `minNum` (Rust's `f32::max`, `f32::min`) | open: takakazu #453; worked around where one operand is a literal |
+| 38. A missing built-in keeps a whole function out of the IR | open: takakazu #454 (related: items 26, 28, 30); worked around by generating the parts around `pow` and `sin` |
+| 39. `Exp.program` has no value below `-87` | open: takakazu #455; worked around with a clamp and a selection |
+| 40. No `≤` comparison, so no `step` that holds on NaN | open: takakazu #456 (related: item 24); worked around with the literal after `0.5` |
+| 41. `Exp.program` cannot be spliced twice into one program | open: takakazu #457 (related: item 28); worked around with one program per exponential |
 
 ## 1. The straight-line IR has no wrapping addition or multiplication
 
