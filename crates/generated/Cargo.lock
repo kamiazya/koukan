@@ -302,6 +302,7 @@ version = "0.0.0"
 dependencies = [
  "koukan-nature",
  "koukan-util",
+ "naga",
  "pollster",
  "wgpu",
 ]
