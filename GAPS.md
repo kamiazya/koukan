@@ -49,9 +49,9 @@ that tracks or resolved the item.
 | 11. Static test evidence in manifests | available at the pin (takakazu #122, closes #79); not used here |
 | 12. No `f32` local variables | available at the pin (takakazu #99); not used here. Shared subexpressions: takakazu #124 and #128 applied to the multi-result `u32` programs (each 16-bit partial product now computed once); #125 (`f32`) not applied; #83 open |
 | 13. No integer power with a fixed rounding; build-dependent originals | power available at the pin (takakazu #108); not used here |
-| 14. No error bound against the real numbers | open: takakazu #73 |
+| 14. No error bound against the real numbers | resolved by takakazu #73, #97 in `experiments/binary32-real` (not in the library; needs mathlib); not used here; composition across programs: open, takakazu #86 |
 | 15. The binary32 model cannot be evaluated by the kernel | available at the pin (takakazu #103, `decide +kernel`); `band_error_bound` still uses `native_decide` |
-| 16. No model of the WGSL accuracy allowances | open: takakazu #73, #86 |
+| 16. No model of the WGSL accuracy allowances | resolved by takakazu #73, #97 in `experiments/binary32-real` (`AllowedOps`); WGSL's allowances assumed, not proven; not used here |
 | 17. No transcendental functions, comparisons or `f64` | open: takakazu #77 (comparisons); new (the rest) |
 | 18. The exact reading needs mathlib | new |
 | 19. No core-only lemma that a scaled integer is exactly representable | new (related: takakazu #93) |
@@ -68,7 +68,7 @@ that tracks or resolved the item.
 | 30. No cube root, real `pow` or bit cast from `f32` to `u32` | open: takakazu #440 (#340 asks for `log`, `sin`, `cos`, `floor`, `fract`, not these; the bit cast is the open half of item 8); worked around with exact scaling and Newton steps |
 | 31. An `f32` program returns one value | open: takakazu #441 (related: item 25) |
 | 32. No negation or negative `f32` literals | open: takakazu #442 |
-| 33. WGSL compilers may reassociate | open: takakazu #443 (related: item 16, takakazu #73) |
+| 33. WGSL compilers may reassociate | open: takakazu #443 (related: item 16) |
 | 34. `u32` subtraction has no interval in an index | open: takakazu #445 (related: item 20) |
 | 35. No `mix` or `smoothstep` with a fixed formula | open: takakazu #451; worked around by writing both by their WGSL definitions |
 | 36. Arithmetic on literals alone needs a declaration | open: takakazu #452; worked around with a declaration per literal operand |
@@ -396,7 +396,11 @@ implementation has build-dependent bits (a claim per build profile).
 
 ## 14. No error bound against the real numbers
 
-Status: open, takakazu #73.
+Status: resolved by takakazu #73 and #97, in the package `experiments/binary32-real`, which
+depends on mathlib and is not part of the library: the standard-model lemmas (`Binary32Real.*_rel`
+in the normal range, `*_err` over the full range) and a composition rule over expression trees
+(`Binary32Real.Expr.allowed_rel`). Not used here, so the bound below is still argued by hand.
+Composing the bounds of separate programs: open, takakazu #86.
 
 There is no theorem relating `Binary32.rne` to real numbers (the standard model: each
 correctly rounded operation is `x (1 + δ)` with `|δ| ≤ 2^-24` when nothing underflows or
@@ -424,7 +428,11 @@ about binary32 results can be checked by `decide`.
 
 ## 16. No model of the WGSL accuracy allowances
 
-Status: open, takakazu #73 (and #86).
+Status: resolved by takakazu #73 and #97: `experiments/binary32-real` has a relational semantics
+with an allowance per operation (`Binary32Real.AllowedOps`) and `Expr.allowed_rel` keeps an
+expression's result in an interval computed from them; derive-rayleigh instantiates WGSL's
+allowances (`wgslAllowed`) under the assumed claim `wgsl_error_model`. Not used here, so the
+CPU-GPU tolerance below is still an argument tested on one driver.
 
 `Binary32Ops` gives each operation one function. WGSL allows `+` and `*` to round up or
 down, `/` to be within 2.5 ULP, and literals to go through `AbstractFloat`, so a GPU result
@@ -779,7 +787,7 @@ their lowering theorems.
 
 ## 33. WGSL compilers may reassociate
 
-Status: open, takakazu #443 (related: item 16, takakazu #73).
+Status: open, takakazu #443 (related: item 16).
 
 The WGSL lowering theorems describe the WGSL AST evaluated as written. On Mesa lavapipe
 (25.2.8, LLVM 20.1.2), the generated `from_oklab` differs from the generated Rust on 34 to 40%
