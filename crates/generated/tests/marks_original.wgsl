@@ -1,8 +1,7 @@
 // A hand copy of koukan-art marks.wgsl, for the comparison on the GPU (tests/gpu.rs) and for naga
-// (check.sh); src/marks.wesl replaces it. Four functions of the original, in the form approved
-// for this project: cv_stroke_bend, cv_stroke_split, cv_stroke_paint and cv_stroke_outline, where
-// the edge wobble of the outline is the argument `ragged` (no default value). The function bodies
-// are verbatim.
+// (check.sh); src/marks.wesl replaces it. Four functions of the original: cv_stroke_bend,
+// cv_stroke_split, cv_stroke_paint and cv_stroke_outline. cv_stroke_outline reads the edge wobble
+// from the argument `ragged` (no default value) instead of a constant; the other bodies are verbatim.
 //
 // The original imports cv_stroke_lift (brush.wgsl, tests/brush_original.wgsl) and value_noise
 // (color.wgsl, tests/color_original.wgsl); the tests and check.sh put those two files before this

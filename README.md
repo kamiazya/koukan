@@ -82,7 +82,7 @@ steps in four jobs: `lean` (`lean gen`), `energy`, `cpu` (`naga cpu cpu-neg spee
 "Proof" means a Lean theorem whose axioms `check.sh` prints. "Test" means a comparison run by
 `check.sh` on the stated inputs and environment; a finite test is not a guarantee for other
 inputs, compilers or GPUs. "Assumption" means a claim this repository relies on without proof.
-The exact lists are the seven manifests in `crates/generated`. Below, u = 2^-24.
+The exact lists are the eight manifests in `crates/generated`. Below, u = 2^-24.
 
 Theorems that use `bv_decide` or `native_decide` depend on `Lean.ofReduceBool` (they trust the
 Lean compiler); `check.sh` fails if any theorem in its list does. None of the random-number

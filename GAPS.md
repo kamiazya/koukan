@@ -27,7 +27,8 @@ functions exact; items 20 to 23 from the water surface grid, in the third part; 
 from the painting-medium shaders of koukan-art (the ink absorption of the ink-wash medium), in the
 fourth part; items 29 to 33 from the colour and noise helpers of the same shaders (OKLab, luma,
 hash and value noise), in the fifth part; item 34 from moving the pin to `f6d7372`; items 35 to 37
-from the brush stroke and the colour grading, in the sixth part. "Available at
+from the brush stroke and the colour grading, in the sixth part; items 38 to 41 from the stroke marks, in
+the seventh part. "Available at
 the pin" means that the pinned evidentc has the feature and this project does not use it yet. "Workaround" describes what a
 generator outside evidentc had to do instead; none of the workarounds is proven at the level
 of the evidentc lowerings unless stated. "Status" gives the takakazu issue or pull request

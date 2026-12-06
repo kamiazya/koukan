@@ -48,6 +48,13 @@ that WGSL in Rust, written for the tests.
 removed, comments translated). `crates/generated/tests/common/brush_reading.rs` is a CPU reading
 of it, written for the tests.
 
+Four functions of `koukan-art/shaders/marks.wgsl` (`cv_stroke_bend`, `cv_stroke_split`,
+`cv_stroke_paint` and `cv_stroke_outline`) are copied by hand into
+`crates/generated/tests/marks_original.wgsl` in the same way. `cv_stroke_outline` reads the edge
+wobble from the argument `ragged` instead of a constant; the other bodies are verbatim, and the rest
+of the file is not copied. `crates/generated/tests/common/marks_reading.rs` is a CPU reading of it,
+written for the tests.
+
 ## koukan-art/src/grading.rs (Apache License 2.0)
 
 `koukan-art/src/grading.rs` (the original koukan-art sources, git blob
