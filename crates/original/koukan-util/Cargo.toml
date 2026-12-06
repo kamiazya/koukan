@@ -29,7 +29,6 @@ proptest = "1.11"
 unsafe_code = "forbid"
 
 [lints.clippy]
-# lint を黙らせるのは #[expect(…, reason = "…")] だけ(要らなくなったら警告が出る。.claude/rules/rust-design.md)
 allow_attributes = "deny"
 allow_attributes_without_reason = "deny"
 pedantic = { level = "warn", priority = -1 }

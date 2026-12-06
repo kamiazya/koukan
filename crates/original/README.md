@@ -7,14 +7,16 @@ the original.
 
 Copied verbatim (byte-identical to the commit):
 
-- `koukan-util/Cargo.toml`, `koukan-util/src/lib.rs`, `src/rng.rs`, `src/units.rs`
-- `koukan-nature/Cargo.toml`, `koukan-nature/src/lib.rs`
+- `koukan-util/src/lib.rs`, `src/rng.rs`, `src/units.rs`
+- `koukan-nature/src/lib.rs`
 - `koukan-nature/src/sky/atmosphere.rs` (the Rayleigh coefficients of `Atmosphere`)
 - `koukan-nature/src/water/grid.rs` (`GridWater`), `koukan-nature/src/water/ripple.rs`
 - `koukan-nature/src/wind.rs`, `koukan-nature/src/wind/*.rs` (the feature `water` turns on `wind`)
 
 Trimmed (only lines removed, nothing added or changed):
 
+- `koukan-util/Cargo.toml`, `koukan-nature/Cargo.toml`: the comment line above
+  `allow_attributes` in `[lints.clippy]`, which pointed at a file outside these sources, is removed.
 - `koukan-nature/src/sky.rs`: the `pub mod` lines of the 28 sky submodules other than
   `atmosphere` are removed.
 - `koukan-nature/src/water.rs`: the `pub mod` lines of the water submodules other than `grid` and
