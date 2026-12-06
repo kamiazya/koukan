@@ -72,6 +72,10 @@ that tracks or resolved the item.
 | 35. No `mix` or `smoothstep` with a fixed formula | new; worked around by writing both by their WGSL definitions |
 | 36. Arithmetic on literals alone needs a declaration | new; worked around with a declaration per literal operand |
 | 37. No IEEE 754 `maxNum` / `minNum` (Rust's `f32::max`, `f32::min`) | new; worked around where one operand is a literal |
+| 38. A missing built-in keeps a whole function out of the IR | new (related: items 26, 28, 30); worked around by generating the parts around `pow` and `sin` |
+| 39. `Exp.program` has no value below `-87` | new; worked around with a clamp and a selection |
+| 40. No `≤` comparison, so no `step` that holds on NaN | new (related: item 24); worked around with the literal after `0.5` |
+| 41. `Exp.program` cannot be spliced twice into one program | new (related: item 28); worked around with one program per exponential |
 
 ## 1. The straight-line IR has no wrapping addition or multiplication
 
@@ -898,3 +902,77 @@ four NaN patterns).
 Request: `FExpr.maxNum` and `FExpr.minNum` with Rust's semantics, lowered to `f32::max` and
 `f32::min` in Rust and to comparisons and `select` in WGSL, with the lowering theorems.
 
+# Gaps found while porting the stroke marks (koukan-art)
+
+These come from porting four stroke-mark functions of koukan-art's `marks.wgsl` (`cv_stroke_bend`,
+`cv_stroke_split`, `cv_stroke_paint`, `cv_stroke_outline`) to `Evidentc.Ir.F32Program`s
+(`KoukanEvident.Marks`). Three are generated whole. `cv_stroke_paint` is generated as six parts
+that a caller composes with its own `pow` and `sin`. Earlier items came back: `abs`, `step` and
+`length` are missing (item 24) and were written by their definitions (`abs(x)` as
+`x < 0 ? 0 - x : x`, which differs from `abs` only on `-0`, where the generated `cv_stroke_outline`
+still equals the original bit for bit on the tested inputs); the vectors (item 25) were written as
+pairs of scalars; and literal operands of `smoothstep` needed declarations (item 36). The value
+noise of the colour helpers, spliced three times into one function, had to be rewritten as a
+function of a name prefix (`KoukanEvident.Color.noiseDecls`; the generated colour code is
+unchanged).
+
+## 38. A missing built-in keeps a whole function out of the IR
+
+Status: new (related: items 26 and 30, takakazu #340 and #440, which ask for `sin` and real `pow`
+themselves; item 28).
+
+`cv_stroke_paint` calls `pow(along, mix(1.2, 0.7, speed))` (a non-integer exponent) and `sin` once
+each, beside about sixty operations the IR expresses. No program can contain those two calls, so
+the port generates the parts around them (`cv_stroke_paint_along`, `_exponent`, `_phase`,
+`_start_heap`, `_end_heap`, `_compose`) and every caller composes them with the target's `pow` and
+`sin`, in Rust and in WGSL alike. Tested: the composition with Rust's `powf` and `sin` equals the
+reading of the original with the model's choices bit for bit on 15,764,801 inputs; on lavapipe each
+generated part equals the generated Rust bit for bit. The composition itself is outside every
+proof.
+
+Request: an `FExpr` node for a call of a named target built-in, printed as the built-in in both
+targets and evaluated through a function supplied with the interface, so that the lowering
+theorems hold for every value the built-in might have and the manifest can list it as an
+assumption.
+
+## 39. `Exp.program` has no value below `-87`
+
+Status: new.
+
+`exp(-pow((along - 0.1) / 0.07, 2.0))` takes `exp` of `-s` for a square `s` that reaches about 165
+on `[0, 1]`. `Evidentc.Ir.Exp.program` is claimed on `|x| ≤ 87` only, and outside that its
+conversion or bit cast has no value, so it cannot be spliced in directly. The port clamps the
+argument (`x = 0 - min(s, 87)`) and selects `0` from `s = 87` on, also for a NaN `s`; this changes
+only results below `2^-126`. The reading stays `Option`-valued (`KoukanEvident.Marks.heapExp`),
+because no theorem says that `Exp.value` has a value on `[-87, 0]`.
+
+Request: a variant of `Exp.program` that is total on all `f32` (`+0` or the subnormal below the
+normal range, `+inf` above, NaN for NaN), or the theorem that `Exp.value` is `some` on
+`|x| ≤ 87` under `Binary32.rne`.
+
+## 40. No `≤` comparison, so no `step` that holds on NaN
+
+Status: new (related: item 24, which asks for `step`).
+
+WGSL's `step(edge, x)` is `1` if `edge ≤ x`, so `0` on a NaN. With `selectLt` only,
+`x < edge ? 0 : 1` gives `1` on a NaN, and in `cv_stroke_split` that difference reaches the result
+(a NaN `h3` with a finite `v`). Because `x = 0.5` is a literal, the port compares with the `f32`
+after it: `edge < 0.50000006 ? 1 : 0`, which is `edge ≤ 0.5` on every `f32`, NaN included
+(`KoukanEvident.Marks.step_edge_bits` for the literal; an exhaustive test over all `2^32` patterns).
+For two variables there is no such rewrite.
+
+Request: `FExpr.selectLe` (IEEE 754 compareQuietLessEqual), printed as `<=` in both targets, and
+`FExpr.step` defined from it, as `min`, `max` and `clamp` are from `selectLt`.
+
+## 41. `Exp.program` cannot be spliced twice into one program
+
+Status: new (related: item 28).
+
+`Exp.program`'s declarations are always named `t`, `k`, `r`, `p` and read `x`. `cv_stroke_paint`
+has two exponentials, and a second copy of the declarations would repeat the names, which
+`F32Program.checked` refuses; there is no renaming. The port has one program per exponential
+(`cv_stroke_paint_start_heap`, `cv_stroke_paint_end_heap`) and leaves the sum to
+`cv_stroke_paint_compose`'s caller.
+
+Request: a renaming of declarations with a prefix, with the theorem that the values are unchanged,
+and `Exp.program` as a function of a prefix and an argument expression.

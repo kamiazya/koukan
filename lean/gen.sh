@@ -8,7 +8,8 @@
 # tests/sumi-vectors.txt, and for the colour and noise helpers src/color.rs, src/color.wesl,
 # color-manifest.json and tests/color-vectors.txt, and for the brush stroke width src/brush.rs,
 # src/brush.wesl, brush-manifest.json and tests/brush-vectors.txt, and for the colour grading
-# src/grading.rs, src/grading.wesl, grading-manifest.json and tests/grading-vectors.txt.
+# src/grading.rs, src/grading.wesl, grading-manifest.json and tests/grading-vectors.txt, and for the
+# stroke marks src/marks.rs, src/marks.wesl, marks-manifest.json and tests/marks-vectors.txt.
 set -euo pipefail
 cd "$(dirname "$0")"
 export PATH="$HOME/.elan/bin:$PATH"
@@ -44,3 +45,7 @@ lake exe generate grading-rust > "$dir/src/grading.rs"
 lake exe generate grading-wesl > "$dir/src/grading.wesl"
 lake exe generate grading-manifest > "$dir/grading-manifest.json"
 lake exe generate grading-vectors > "$dir/tests/grading-vectors.txt"
+lake exe generate marks-rust > "$dir/src/marks.rs"
+lake exe generate marks-wesl > "$dir/src/marks.wesl"
+lake exe generate marks-manifest > "$dir/marks-manifest.json"
+lake exe generate marks-vectors > "$dir/tests/marks-vectors.txt"

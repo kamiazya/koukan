@@ -13,8 +13,9 @@
 #            crates/generated, including cost.json (the static cost of the functions on words);
 #            negative control: a copy of cost.json with one count changed must differ.
 #   naga     Validates the WESL modules with naga, and the hand copies of the original sumi line,
-#            colour helpers and brush stroke (crates/generated/tests/sumi_original.wgsl,
-#            color_original.wgsl, brush_original.wgsl).
+#            colour helpers, brush stroke and stroke marks (crates/generated/tests/sumi_original.wgsl,
+#            color_original.wgsl, brush_original.wgsl, marks_original.wgsl after the two it
+#            imports).
 #   cpu      cargo test --release with -D warnings: the generated code against the original
 #            (crates/original) and the vectors of the Lean model; the sky and water tests also in
 #            the debug profile (the original's sky coefficients depend on the optimization level).
@@ -24,7 +25,8 @@
 #            modules, each with one change, must make it fail, with mismatches only in the
 #            expected kernels.
 #   speed    Speed of the generated code against the original: on the CPU (cargo bench) and,
-#            unless --no-gpu, the sumi ink, the colour helpers and the brush stroke on lavapipe. Writes the Markdown table to
+#            unless --no-gpu, the sumi ink, the colour helpers, the brush stroke and the stroke marks
+#            on lavapipe. Writes the Markdown table to
 #            out/speed.md. A measurement, not a check: it fails only if it cannot run.
 #
 # Needs: elan (the Lean of lean/lean-toolchain), Rust 1.97.1, naga-cli 30.0.2, the crates of
@@ -132,7 +134,18 @@ step_lean() {
     KoukanEvident.Grading.wgsl_evalF32 KoukanEvident.Grading.wgsl_noConstArith \
     KoukanEvident.Grading.gradingK_of_unordered KoukanEvident.Grading.gradingIn_of_above \
     KoukanEvident.Grading.gradingIn_of_below KoukanEvident.Grading.gradingIn_of_unordered \
-    KoukanEvident.Grading.gradingIn_unordered; do
+    KoukanEvident.Grading.gradingIn_unordered \
+    KoukanEvident.Marks.bend_checked KoukanEvident.Marks.split_checked KoukanEvident.Marks.outline_checked \
+    KoukanEvident.Marks.along_checked KoukanEvident.Marks.exponent_checked KoukanEvident.Marks.startHeap_checked \
+    KoukanEvident.Marks.endHeap_checked KoukanEvident.Marks.phase_checked KoukanEvident.Marks.compose_checked \
+    KoukanEvident.Marks.programs_checked KoukanEvident.Marks.program_checked \
+    KoukanEvident.Marks.bendProgram_evalWith KoukanEvident.Marks.splitProgram_evalWith \
+    KoukanEvident.Marks.outlineProgram_evalWith KoukanEvident.Marks.alongProgram_evalWith \
+    KoukanEvident.Marks.exponentProgram_evalWith KoukanEvident.Marks.phaseProgram_evalWith \
+    KoukanEvident.Marks.composeProgram_evalWith KoukanEvident.Marks.heap_chain \
+    KoukanEvident.Marks.startHeapProgram_evalWith KoukanEvident.Marks.endHeapProgram_evalWith \
+    KoukanEvident.Marks.rust_evalF32 KoukanEvident.Marks.wgsl_evalF32 KoukanEvident.Marks.wgsl_noConstArith \
+    KoukanEvident.Marks.absR_cases KoukanEvident.Marks.step_edge_bits; do
     grep -qE "'$t' (depends on axioms|does not depend on any axioms)" out/axioms.txt \
       || { echo "$t is not printed by Axioms.lean" >&2; exit 1; }
     if grep -E "'$t' depends on axioms: .*ofReduceBool" out/axioms.txt; then
@@ -161,7 +174,8 @@ step_gen() {
     src/sumi.rs src/sumi.wesl sumi-manifest.json tests/sumi-vectors.txt \
     src/color.rs src/color.wesl color-manifest.json tests/color-vectors.txt \
     src/brush.rs src/brush.wesl brush-manifest.json tests/brush-vectors.txt \
-    src/grading.rs src/grading.wesl grading-manifest.json tests/grading-vectors.txt; do
+    src/grading.rs src/grading.wesl grading-manifest.json tests/grading-vectors.txt \
+    src/marks.rs src/marks.wesl marks-manifest.json tests/marks-vectors.txt; do
     cmp "out/gen/$f" "crates/generated/$f" || { echo "crates/generated/$f differs from the generator output" >&2; exit 1; }
   done
 
@@ -193,13 +207,19 @@ step_naga() {
   # The brush stroke of the original, copied by hand (the GPU comparison uses it).
   naga --input-kind wgsl crates/generated/tests/brush_original.wgsl
   naga --input-kind wgsl crates/generated/src/grading.wesl
+  naga --input-kind wgsl crates/generated/src/marks.wesl
+  # The stroke marks of the original, copied by hand, after the two files it imports (the GPU
+  # comparison composes them the same way).
+  cat crates/generated/tests/brush_original.wgsl crates/generated/tests/color_original.wgsl \
+    crates/generated/tests/marks_original.wgsl > out/marks_original_full.wgsl
+  naga --input-kind wgsl out/marks_original_full.wgsl
 }
 
 step_cpu() {
   echo "== CPU tests"
   rustc --version
   RUSTFLAGS="-D warnings" cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml \
-    --target-dir out/target -- --nocapture 2>&1 | tee out/cpu.txt | grep -E '^test |test result|compared|model vectors|^sky|^water|^sumi|^color|^brush|^grading'
+    --target-dir out/target -- --nocapture 2>&1 | tee out/cpu.txt | grep -E '^test |test result|compared|model vectors|^sky|^water|^sumi|^color|^brush|^grading|^marks'
   echo "== CPU sky test, debug profile"
   RUSTFLAGS="-D warnings" cargo test --locked --offline --manifest-path crates/generated/Cargo.toml \
     --target-dir out/target-debug --test sky -- --nocapture 2>&1 | tee out/cpu-debug.txt | grep -E '^sky|test result'
@@ -345,7 +365,7 @@ step_cpu_neg() {
     echo "negative control $name: detected ($test)"
   done
 
-  echo "== CPU brush and grading negative controls"
+  echo "== CPU brush, grading and marks negative controls"
   # name | file under src/ | sed expression on it | text that must appear after the change | the
   # test file | the failing tests
   bmutants=(
@@ -353,6 +373,9 @@ step_cpu_neg() {
     "brush-lift|brush.rs|/fn cv_stroke_lift/,/^}/s/(0.05)/(0.06)/|(0.06)|brush|model_vectors_equal_generated width_rewrite_matches_reading"
     "grading-wb-coef|grading.rs|/fn white_balance_01/,/^}/s/= 0.6666738;/= 0.6666739;/|= 0.6666739;|grading|matrices_against_original model_vectors_equal_generated"
     "grading-vignette|grading.rs|/fn vignette_radius/,/^}/s/(4.)/(4.01)/|(4.01)|grading|model_vectors_equal_generated vignette_against_original"
+    "marks-split-tip|marks.rs|/fn cv_stroke_split/,/^}/s/((0.7) \\* (speed))/((0.71) * (speed))/|((0.71) * (speed))|marks|marks_match_reading model_vectors_equal_generated"
+    "marks-outline|marks.rs|/fn cv_stroke_outline/,/^}/s/(41.)/(42.)/|(42.)|marks|marks_match_reading model_vectors_equal_generated"
+    "marks-compose|marks.rs|/fn cv_stroke_paint_compose/,/^}/s/(0.14)/(0.15)/|(0.15)|marks|model_vectors_equal_generated paint_matches_reading"
   )
   for m in "${bmutants[@]}"; do
     IFS='|' read -r name file expr mark test want <<< "$m"
@@ -384,7 +407,7 @@ step_gpu() {
   fi
   cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml --target-dir out/target \
     --features gpu-test --test gpu -- --nocapture 2>&1 | tee out/gpu.txt | grep -E '^adapter|^gpu |test result'
-  grep -q 'test result: ok. 7 passed' out/gpu.txt
+  grep -q 'test result: ok. 8 passed' out/gpu.txt
 
   echo "== GPU negative controls"
   # name | sed expression on src/rng.wesl | expected mismatch flags for sequence, free, f32 (1 = some, 0 = none)
@@ -476,13 +499,14 @@ step_gpu() {
       || { cat "out/neg-gpu-$name.txt"; echo "GPU negative control $name: the failure does not name $bad alone" >&2; exit 1; }
     echo "GPU negative control $name: detected ($(grep -E "^gpu color [a-z]+ generated-gpu-vs-cpu $bad:" "out/neg-gpu-$name.txt" | sed -E 's/.*: ([0-9]+ words, [0-9]+ mismatched).*/\1/'))"
   done
-  echo "== GPU brush and grading negative controls"
+  echo "== GPU brush, grading and marks negative controls"
   # name | kernel | sed expression on src/<kernel>.wesl | the function that must report mismatches
   # and be the only one named by the failure | a function that must report none
   bgmutants=(
     "brush-entry|brush|/fn cv_stroke_width/,/^}/s/(0.08)/(0.09)/|cv_stroke_width|cv_stroke_lift"
     "grading-wb-coef|grading|/fn white_balance_01/,/^}/s/= 1.7166634;/= 1.7176634;/|white_balance_01|grading_out_00"
     "grading-vignette|grading|/fn vignette_radius/,/^}/s/(4.)/(4.01)/|vignette_radius|vignette_mid_point"
+    "marks-outline|marks|/fn cv_stroke_outline/,/^}/s/(41.)/(42.)/|cv_stroke_outline|cv_stroke_bend"
   )
   for m in "${bgmutants[@]}"; do
     IFS='|' read -r name kernel expr bad good <<< "$m"
@@ -525,11 +549,14 @@ step_speed() {
     cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml --target-dir out/target \
       --features gpu-test --test gpu brush_speed_on_gpu -- --ignored --exact --nocapture >> out/speed-gpu.txt 2>&1 \
       || { cat out/speed-gpu.txt; echo "the GPU speed comparison failed" >&2; exit 1; }
+    cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml --target-dir out/target \
+      --features gpu-test --test gpu marks_speed_on_gpu -- --ignored --exact --nocapture >> out/speed-gpu.txt 2>&1 \
+      || { cat out/speed-gpu.txt; echo "the GPU speed comparison failed" >&2; exit 1; }
     {
       echo
       echo "### GPU (Mesa lavapipe)"
       echo
-      echo "Median of 31 dispatches (ns per item: for sumi a pixel, the three channels; for the colour helpers and the brush stroke one input of the kernel, all its functions; shader compilation and upload not timed). The other generated WESL kernels have no GPU original to compare with."
+      echo "Median of 31 dispatches (ns per item: for sumi a pixel, the three channels; for the colour helpers, the brush stroke and the stroke marks one input of the kernel, all its functions; shader compilation and upload not timed). The other generated WESL kernels have no GPU original to compare with."
       echo
       echo "| kernel | original | generated ns | original ns | generated / original |"
       echo "|---|---|---:|---:|---:|"

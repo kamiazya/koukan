@@ -3,7 +3,7 @@
 Graphics kernels generated from Lean models, with machine-checked lowering to Rust and WGSL,
 checked against the original Rust they were ported from.
 
-Seven kernels are modelled in Lean 4 and emitted as Rust and WESL (plain WGSL) by `evidentc`, the
+Eight kernels are modelled in Lean 4 and emitted as Rust and WESL (plain WGSL) by `evidentc`, the
 code generator of [takakazu](https://github.com/kamiazya/takakazu) (pinned to commit
 `f6d73727746c92b395f093c97a660da5debaa4f4` in `lean/lakefile.toml`). evidentc proves that the
 emitted Rust and WGSL syntax trees compute what the Lean program computes; this repository proves
@@ -20,6 +20,7 @@ implementation (the original koukan sources, commit `7f08981e`) on the CPU and o
 | Colour and noise helpers: OKLab both ways, Rec. 709 luma, `hash21`, `value_noise` | `src/color.rs`, `src/color.wesl` | the five functions of koukan-art's `color.wgsl` (the original koukan-art sources, same commit) |
 | Brush stroke: where it lifts off and its width factor along the stroke | `src/brush.rs`, `src/brush.wesl` | both functions of koukan-art's `brush.wgsl` |
 | Colour grading: the white-balance matrices (CIECAT16 through linear Rec. 2020) and the vignette parameters | `src/grading.rs`, `src/grading.wesl` | koukan-art's `grading.rs`, derived from Google Filament (Apache License 2.0; see License) |
+| Stroke marks: the bend of a stroke, its split bristle tips, the height of its paint layer (in parts, see below) and its outline | `src/marks.rs`, `src/marks.wesl` | four functions of koukan-art's `marks.wgsl` |
 
 ## Layout
 
@@ -29,10 +30,11 @@ implementation (the original koukan sources, commit `7f08981e`) on the CPU and o
 - `lean/energy/`: a separate Lean package with mathlib: the energy stability of the exact
   real-number water step.
 - `crates/generated/`: the generated crate. `Cargo.toml`, `tests/*.rs`,
-  `tests/common/color_reading.rs` and `tests/common/brush_reading.rs` (CPU readings of the
-  original colour helpers and brush stroke), `tests/common/glam_shim.rs` (a stand-in for the three
+  `tests/common/color_reading.rs`, `tests/common/brush_reading.rs` and
+  `tests/common/marks_reading.rs` (CPU readings of the original colour helpers, brush stroke and
+  stroke marks), `tests/common/glam_shim.rs` (a stand-in for the three
   glam types the original grading uses), `tests/sumi_original.wgsl`, `tests/color_original.wgsl`,
-  `tests/brush_original.wgsl` and `benches/speed.rs` are written by hand; `src/*`, the
+  `tests/brush_original.wgsl`, `tests/marks_original.wgsl` and `benches/speed.rs` are written by hand; `src/*`, the
   `*manifest.json` files (the list of claims and their status), `tests/*vectors.txt` (values of
   the Lean model) and `cost.json` (static operation counts) are generated. The manifests name the
   tests by their paths under `crate/`, which is `crates/generated/` here.
@@ -59,12 +61,12 @@ The steps:
 3. `gen`: regenerates every generated file, including `cost.json`, and fails on any difference.
    Negative control: a `cost.json` with one count changed must differ.
 4. `naga`: validates the WESL modules and the hand copies of the original sumi line, colour
-   helpers and brush stroke.
+   helpers, brush stroke and stroke marks (the last after the two files it imports).
 5. `cpu`: `cargo test --release` with `-D warnings` (the sky and water tests also in the debug
    profile).
-6. `cpu-neg`: copies of the crate, each with one change to a generated file (20 in total), must
+6. `cpu-neg`: copies of the crate, each with one change to a generated file (23 in total), must
    fail a test.
-7. `gpu`: the GPU test on lavapipe, then GPU negative controls (12 changed WESL modules) that must
+7. `gpu`: the GPU test on lavapipe, then GPU negative controls (13 changed WESL modules) that must
    fail with mismatches only in the expected kernels.
 8. `speed`: generated / original speed (below). A measurement; it fails only if it cannot run.
 
@@ -262,6 +264,37 @@ and `LUMINANCE_REC2020` are not ported.
 | GPU (lavapipe) vs generated Rust | test | `grading_out`, `vignette_mid_point`, `vignette_radius` bit for bit (asserted: no mismatch); matrix entries within 1.7e-6, `vignette_aspect` within 2.0e-3 (the measured maxima, rounded up; not a bound) |
 | Other GPUs | unknown | |
 
+### Stroke marks
+
+Four functions of koukan-art's `marks.wgsl`: `cv_stroke_bend` (the cross coordinate of a curving
+stroke), `cv_stroke_split` (how much paint is left where a fast stroke breaks up into its
+bristles), `cv_stroke_paint` (the height of the paint layer across and along the stroke) and
+`cv_stroke_outline` (the softened coverage of a rounded rectangle whose half width wobbles by the
+argument `ragged`). `cv_stroke_lift` and `value_noise`, which the original imports, are those of
+the brush and colour kernels. The model writes `mix`, `smoothstep`, `clamp`, `max` and `min` as for
+the brush stroke, `abs(x)` as `x < 0 ? 0 - x : x` (it differs from `abs` only on `-0`), `step(e, 0.5)`
+as `e < 0.50000006 ? 1 : 0` (exact on every `f32`, GAPS.md 40), `length` of a pair as
+`sqrt(x * x + y * y)`, `pow(w, 2.0)` as `w * w`, and `exp` as evidentc's `exp` program, clamped at
+`87` (GAPS.md 39).
+
+`cv_stroke_paint` is not generated as one function: the IR has no `sin` and no `pow` with a
+non-integer exponent (GAPS.md 38). Six generated parts (`cv_stroke_paint_along`, `_exponent`,
+`_phase`, `_start_heap`, `_end_heap`, `_compose`) are composed by the caller with its own `pow` and
+`sin`; `tests/marks.rs` shows the composition (`paint_generated`).
+
+| Claim | Status | Evidence |
+|---|---|---|
+| The nine IR programs and their Rust and WGSL trees return the model's f32 reading | proof | `bendProgram_evalWith`, ..., `composeProgram_evalWith`, `startHeapProgram_evalWith`, `endHeapProgram_evalWith`, `rust_evalF32`, `wgsl_evalF32`, `wgsl_noConstArith` |
+| `abs` as written is `0 - x` below 0 and `x` otherwise | proof | `absR_cases` |
+| `0.50000006` is the `f32` after `0.5` | proof (`decide +kernel`) | `step_edge_bits` |
+| `e < 0.50000006` is `step(e, 0.5)` on every `f32` `e` | test (exhaustive) | `step_matches_wgsl_step` |
+| `x - (-s)` as `x + s` | assumption (argument, tested) | IEEE 754 defines `a - b` as `a + (-b)` |
+| `cv_stroke_bend`, `cv_stroke_split`, `cv_stroke_outline` vs the CPU reading of the original | test | bit for bit on 10^7 random inputs each (every argument random) and every combination of seven edge values for every argument but `ragged` |
+| The composed `cv_stroke_paint` vs the CPU reading with the model's `pow(w, 2.0)` and `exp` | test | bit for bit on 15,764,801 inputs |
+| The composed `cv_stroke_paint` vs the CPU reading with Rust's `powf` and `exp` | test | never NaN in only one; within 32768 ULP, and within 1.2e-7 on the inputs in the test's ranges (the measured maxima, rounded up; not a bound) |
+| GPU (lavapipe) vs generated Rust | test | `cv_stroke_bend` and the six paint parts bit for bit; `cv_stroke_split` within 571 ULP, `cv_stroke_outline` within 65536 ULP (the measured maxima; not a bound) |
+| Other GPUs | unknown | |
+
 ## Measurements (printed, not asserted)
 
 The tests print these numbers; `check.sh` does not compare them with anything. They come from one
@@ -335,12 +368,25 @@ them would fail on a correct one. The tables above state only what the tests ass
   original's reading; the nine `white_balance` entries 6.7 times as long as the original's
   `Mat3` (each entry recomputes the product, GAPS.md 31); the three vignette parameters 0.86
   times.
+- Stroke marks, CPU: `cv_stroke_paint` composed from the generated parts with Rust's `powf` and
+  `sin` differs from the original's reading (which uses libm `exp`) on 57,769 of 15,764,801
+  inputs, by at most 32768 ULP and, on in-range inputs, at most 1.192e-7. Against a real-number
+  evaluation both have the same largest error, 3.243e-6.
+- Stroke marks on lavapipe (2^20 inputs per kernel): the generated `bend` and paint parts equal
+  the generated Rust bit for bit; `split` differs on 3,142 inputs (at most 571 ULP, 1.07e-6) and
+  `outline` on 3,959 (at most 65536 ULP, 7.73e-5). The original WGSL on lavapipe differs from its
+  own CPU reading on 0 (`bend`), 31,405 (`split`), 14,410 (`outline`) and 356,840 (`paint`)
+  inputs. Paint composed with the GPU's `pow` and `sin` differs from the original on the GPU on
+  222,624 inputs. Fusion or reassociation is not isolated.
+- Stroke marks speed (one run): on the CPU the generated code takes 1.01 (`bend`), 0.87
+  (`split`), 1.43 (`outline`) and 0.87 (`paint`) times as long as the original's reading; on
+  lavapipe 0.94, 1.23, 1.10 and 1.11 times as long as the original WGSL.
 
 ## Speed
 
 `bash check.sh speed` prints a Markdown table: the median over 31 runs of the time per call of
 the generated code and of the original on the same inputs, and the ratio generated / original
-(`crates/generated/benches/speed.rs`). On the GPU the sumi ink, the colour helpers and the brush stroke have an
+(`crates/generated/benches/speed.rs`). On the GPU the sumi ink, the colour helpers, the brush stroke and the stroke marks have an
 original to compare with (the original WGSL); they are timed on lavapipe. The colour grading
 has no GPU original. These are measurements on one machine,
 not claims. The static operation counts of the integer functions are `cost.json`, checked by the
