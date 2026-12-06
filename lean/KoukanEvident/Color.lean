@@ -368,17 +368,24 @@ def mixE (a b t : FExpr) : FExpr := .add (.mul a (.sub lit1 t)) (.mul b t)
 
 def cubicE (f : String) : FExpr := .mul (.mul (v f) (v f)) (.sub (.lit 3 0) (.mul (.lit 2 0) (v f)))
 
-def noiseProgram : F32Program :=
-  ⟨pParams, [],
-   floorDecls "px" "tx" "ix" ++ floorDecls "py" "ty" "iy" ++
-   [("fx", .sub (v "px") (v "ix")), ("fy", .sub (v "py") (v "iy")),
-    ("ux", cubicE "fx"), ("uy", cubicE "fy")] ++
-   hashDecls "a_" (v "ix") (v "iy") ++
-   hashDecls "b_" (.add (v "ix") lit1) (.add (v "iy") lit0) ++
-   hashDecls "c_" (.add (v "ix") lit0) (.add (v "iy") lit1) ++
-   hashDecls "d_" (.add (v "ix") lit1) (.add (v "iy") lit1) ++
-   [("m1", mixE (v "a_h") (v "b_h") (v "ux")), ("m2", mixE (v "c_h") (v "d_h") (v "ux"))],
-   mixE (v "m1") (v "m2") (v "uy")⟩
+/-- The declarations of `value_noise` of the variables `x`, `y`, each name prefixed by `p`, up to
+the two mixes along `x` (`{p}m1`, `{p}m2`); the noise itself is `noiseResult p`. Other modules
+splice them to compute the noise of a declared point. -/
+def noiseDecls (p x y : String) : List (String × FExpr) :=
+  floorDecls x s!"{p}tx" s!"{p}ix" ++ floorDecls y s!"{p}ty" s!"{p}iy" ++
+  [(s!"{p}fx", .sub (v x) (v s!"{p}ix")), (s!"{p}fy", .sub (v y) (v s!"{p}iy")),
+   (s!"{p}ux", cubicE s!"{p}fx"), (s!"{p}uy", cubicE s!"{p}fy")] ++
+  hashDecls s!"{p}a_" (v s!"{p}ix") (v s!"{p}iy") ++
+  hashDecls s!"{p}b_" (.add (v s!"{p}ix") lit1) (.add (v s!"{p}iy") lit0) ++
+  hashDecls s!"{p}c_" (.add (v s!"{p}ix") lit0) (.add (v s!"{p}iy") lit1) ++
+  hashDecls s!"{p}d_" (.add (v s!"{p}ix") lit1) (.add (v s!"{p}iy") lit1) ++
+  [(s!"{p}m1", mixE (v s!"{p}a_h") (v s!"{p}b_h") (v s!"{p}ux")),
+   (s!"{p}m2", mixE (v s!"{p}c_h") (v s!"{p}d_h") (v s!"{p}ux"))]
+
+/-- The noise after `noiseDecls p x y`: the mix along `y`. -/
+def noiseResult (p : String) : FExpr := mixE (v s!"{p}m1") (v s!"{p}m2") (v s!"{p}uy")
+
+def noiseProgram : F32Program := ⟨pParams, [], noiseDecls "" "px" "py", noiseResult ""⟩
 
 /-- Every program, with the name of its function. -/
 def programs : List (String × F32Program) :=

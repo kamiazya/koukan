@@ -31,10 +31,17 @@ The colour module (`KoukanEvident.Color`, the colour and noise helpers of the pa
 shaders) is printed from the Rust and WGSL ASTs of `Evidentc.Ir.F32Program`s, with its own
 manifest and vectors.
 
+The brush module (`KoukanEvident.Brush`, the width shape of one brush stroke), the grading
+module (`KoukanEvident.Grading`, the white balance matrices and the vignette parameters) and the
+marks module (`KoukanEvident.Marks`, four stroke marks) are printed the same way, each with its own
+manifest and vectors.
+
 Usage: `lake exe generate (rust | wesl | manifest | vectors | cost | sky-rust | sky-wesl |
 sky-manifest | sky-vectors | water-rust | water-wesl | water-manifest | water-vectors |
 sumi-rust | sumi-wesl | sumi-manifest | sumi-vectors | color-rust | color-wesl | color-manifest |
-color-vectors)`.
+color-vectors | brush-rust | brush-wesl | brush-manifest | brush-vectors | grading-rust |
+grading-wesl | grading-manifest | grading-vectors | marks-rust | marks-wesl | marks-manifest |
+marks-vectors)`.
 -/
 
 open KoukanEvident Evidentc
@@ -285,7 +292,7 @@ fn xorshift64_hi(state_lo: u32, state_hi: u32) -> u32 {
 "
 
 def rustModule : String :=
-  rustHeader ++ "\n" ++ "pub mod color;\npub mod sky;\npub mod sumi;\npub mod water;\n\n" ++
+  rustHeader ++ "\n" ++ "pub mod brush;\npub mod color;\npub mod grading;\npub mod marks;\npub mod sky;\npub mod sumi;\npub mod water;\n\n" ++
   "\n\n".intercalate (irRustFns ++ f32RustFns) ++ "\n\n" ++ rustGlue
 
 def weslModule : String :=
@@ -1026,6 +1033,340 @@ def colorManifest : String :=
 
 end ColorGen
 
+/-! ## The width shape of one brush stroke -/
+
+section BrushGen
+open KoukanEvident.Brush
+
+def brushRustModule : String :=
+  "//! The width shape of one brush stroke of koukan-art's painting-style shaders (`brush.wgsl`):\n" ++
+  "//! `cv_stroke_lift` and `cv_stroke_width`. Generated from a Lean model by koukan-evident through\n" ++
+  "//! the shared IR of evidentc; do not edit. Claims: brush-manifest.json.\n\n" ++
+  "\n\n".intercalate (programs.map fun (n, p) => "#[must_use]\n" ++ (rust n p).print) ++ "\n"
+
+def brushWeslModule : String :=
+  "// The width shape of one brush stroke of koukan-art's painting-style shaders (brush.wgsl):\n" ++
+  "// cv_stroke_lift and cv_stroke_width. Generated from a Lean model by koukan-evident through the\n" ++
+  "// shared IR of evidentc; do not edit. Claims: brush-manifest.json. WGSL only; no WESL-only\n" ++
+  "// syntax.\n\n" ++
+  "\n\n".intercalate (programs.map fun (n, p) => (wgsl n p).print) ++ "\n"
+
+/-- `brush <function> <arguments> <result>` in hex bits: the model's results under
+`Binary32.rne` (`liftR`, `widthR`) on grids (see `crate/tests/brush.rs`). -/
+def brushVectorLines : List String :=
+  let line (n : String) (args : List (BitVec 32)) (r : BitVec 32) : String :=
+    s!"brush {n} {" ".intercalate (args.map hex32)} {hex32 r}"
+  let speeds := (List.range 33).map fun i => colorArg i 5
+  let ts := (List.range 25).map fun i => if i ≥ 12 then colorArg (i - 12) 3 else colorArg (12 - i) 3 true
+  let sp := (List.range 5).map fun i => colorArg i 2
+  let wides := [colorArg 0 0, colorArg 1 3, colorArg 1 0, colorArg 4 0]
+  let halves := [colorArg 0 0, colorArg 1 10, colorArg 1 0, colorArg 8 0]
+  let edges : List (BitVec 32) := [0x80000000, 0x7F800000, 0xFF800000, 0x7FC00000]
+  (speeds ++ edges).map (fun s => line "cv_stroke_lift" [s] (liftR Binary32.rne s)) ++
+  (ts ++ edges).flatMap fun t => sp.flatMap fun s => wides.flatMap fun w => halves.map fun h =>
+    line "cv_stroke_width" [t, s, w, h] (widthR Binary32.rne t s w h)
+
+example := @programs_checked
+example := @liftProgram_evalWith
+example := @widthProgram_evalWith
+example := @rust_evalF32
+example := @wgsl_evalF32
+example := @wgsl_noConstArith
+example := @clamp01_cases
+example := @lift_ends
+example := @width_at_entry
+
+def brushClaims : List Claim := [
+  ⟨"ir_programs_denote_f32_reading", .proven,
+    "KoukanEvident.Brush.liftProgram_evalWith, widthProgram_evalWith (rfl, every Evidentc.Binary32Ops); programs_checked (decide +kernel)",
+    "the Evidentc.Ir.F32Program programs cv_stroke_lift and cv_stroke_width return the f32 readings liftR and widthR of KoukanEvident.Brush on every input, with one rounding per literal and operation: mix(a, b, t) = a * (1 - t) + b * t, smoothstep(lo, hi, x) = (u * u) * (3 - 2 * u) with u = clamp((x - lo) / (hi - lo), 0, 1), clamp and max by their WGSL definitions with <, t - (-1) as t + 1, (-0.6) - (-1) as 1 - 0.6, and pow(w, 2.0) as w * w"⟩,
+  ⟨"ir_lowering_exact", .proven,
+    "Evidentc.Ir.F32Program.toRust_evalF32, toWgsl_evalF32, toWgsl_noConstArith; instances KoukanEvident.Brush.rust_evalF32, wgsl_evalF32, wgsl_noConstArith",
+    "the Rust and WGSL ASTs of the two functions return what the programs return on every input for every binary32 interface, and no WGSL +, -, * or / of them is a const-expression"⟩,
+  ⟨"clamp_cases", .proven, "KoukanEvident.Brush.clamp01_cases (every Evidentc.Binary32Ops)",
+    "each clamp of cv_stroke_width returns 1, 0, or its argument when that is neither above 1 nor below 0 by the interface's <"⟩,
+  ⟨"lift_ends", .proven, "KoukanEvident.Brush.lift_ends (native_decide: trusts the Lean compiler, Lean.ofReduceBool)",
+    "under Binary32.rne, cv_stroke_lift(0) is the f32 0.5 and cv_stroke_lift(1) the f32 0.05"⟩,
+  ⟨"width_at_entry", .proven, "KoukanEvident.Brush.width_at_entry (native_decide)",
+    "under Binary32.rne, cv_stroke_width(-1, speed, wide, half_len) = 0x3F25E355 (about 0.648, the f32 product 1.08 * 0.6) for speed in {0, 1/8, ..., 1} and wide, half_len in {1/8, ..., 4} (9216 points)"⟩,
+  ⟨"negated_operands_rewritten", .assumed,
+    "argument, not proven: IEEE 754 defines a - b as a + (-b), and Rust and WGSL read the literal -c as the negated f32 of c",
+    "t - (-1.0) equals t + 1.0 and (-0.6) - (-1.0) equals 1.0 - 0.6 under round to nearest even, bit for bit. Tested through cv_stroke_width against the reading of the original (width_rewrite_cpu)"⟩,
+  ⟨"pow_two_as_square", .assumed,
+    "a modelling choice, not a claim about the original: WGSL bounds pow(x, y) only through exp2(y * log2(x)); the IR has no real power (GAPS.md 30)",
+    "the generated code computes pow(w, 2.0) as the correctly rounded w * w; the original's pow is whatever the target's pow gives"⟩,
+  ⟨"width_rewrite_cpu", .tested, "crate/tests/brush.rs width_rewrite_matches_reading (cargo test --release, rustc 1.97.1, x86_64-unknown-linux-gnu): the grid of the test and 10^7 random inputs (xorshift64*) and every f32 bit pattern t with (speed, wide, half_len) = (0.5, 1, 2)",
+    "cv_stroke_lift and cv_stroke_width equal the CPU reading of the original (crate/tests/common/brush_reading.rs) with pow(w, 2.0) read as w * w, bit for bit on every input (NaN: both NaN)"⟩,
+  ⟨"width_measured_cpu", .tested, "crate/tests/brush.rs width_matches_original_reading (same toolchain; the grid of the test and 10^7 random inputs; and every f32 w in [0, 1] for powf(w, 2) against w * w)",
+    "cv_stroke_width equals the CPU reading of the original with pow as Rust's powf bit for bit on these inputs (the test asserts at most MAX_POWF_ULP = 0 ULP), and powf(w, 2) equals w * w on every f32 w in [0, 1] (asserted). Both are properties of this libm's powf, not of the WGSL pow"⟩,
+  ⟨"model_matches_generated", .tested, "crate/tests/brush.rs model_vectors_equal_generated against `lake exe generate brush-vectors` (compiled Lean evaluation under Binary32.rne)",
+    "the model's bits equal the generated Rust's on these inputs (NaN: both NaN), which tests rust_f32_is_rne there"⟩,
+  ⟨"rust_f32_is_rne", .assumed, "Rust reference (f32 arithmetic, sqrt and decimal literals are IEEE 754 binary32, round to nearest even)",
+    "the Rust AST's binary32 semantics with Evidentc.Binary32.rne is what rustc computes"⟩,
+  ⟨"cpu_gpu_measured", .tested,
+    "crate/tests/gpu.rs brush_on_gpu (cargo test --release --features gpu-test, wgpu 30.0.2, Vulkan) on Mesa lavapipe: mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter llvmpipe (LLVM 20.1.2, 256 bits); inputs: t in [-1.5, 1.5] by 1/64 x speed in {0, 1/8, ..., 1} x 5 widths x 5 half lengths (43,425), 2^20 random (t, speed, wide, half_len) in [-1.5, 1.5) x [0, 1) x [0, 4)^2, and every 1024th f32 bit pattern of t with (speed, wide, half_len) = (0.5, 1, 2): 5,286,305 inputs",
+    "the generated WESL equals the generated Rust bit for bit for both functions on every one of these inputs (NaN: both NaN; the test asserts 0 ULP). Printed, not asserted: the hand copy of the original on lavapipe differs from its CPU reading (pow as Rust powf) on 316,991 results of cv_stroke_lift (at most 6 ULP) and 143,107 of cv_stroke_width, 16,382 of them a NaN t, where lavapipe gives 0.648 and the CPU reading NaN"⟩,
+  ⟨"outputs_parse", .tested, "check.sh: cargo build with RUSTFLAGS=-D warnings (rustc 1.97.1); naga-cli 30.0.2 on src/brush.wesl and on crate/tests/brush_original.wgsl",
+    "the emitted Rust compiles without warnings, and the emitted WESL and the copy of the original validate as WGSL modules with this naga"⟩,
+  ⟨"negative_controls", .tested, "check.sh, on copies of the generated files", "CPU: 0.08 -> 0.09 in cv_stroke_width of src/brush.rs fails exactly model_vectors_equal_generated, width_matches_original_reading and width_rewrite_matches_reading; 0.05 -> 0.06 in cv_stroke_lift fails exactly model_vectors_equal_generated and width_rewrite_matches_reading. GPU: 0.08 -> 0.09 in cv_stroke_width of src/brush.wesl fails brush_on_gpu naming cv_stroke_width alone, with no mismatch in cv_stroke_lift"⟩,
+  ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩
+]
+
+def brushManifest : String :=
+  Json.objectLines 0 [
+    ("model", Json.str "the width shape of one brush stroke of koukan-art's painting-style shaders (brush.wgsl): cv_stroke_lift(speed) = mix(0.5, 0.05, speed) and cv_stroke_width(t, speed, wide, half_len), over f32 with one rounding per literal and operation; mix, smoothstep, clamp and max by their WGSL definitions, and pow(w, 2.0) as w * w"),
+    ("original", Json.str "original koukan-art sources, koukan-art/shaders/brush.wgsl (git blob bb3bef853ab110349114935d0cd362b42cf100f5; both functions; a hand copy is crate/tests/brush_original.wgsl)"),
+    ("evidentc", Json.str "git f6d73727746c92b395f093c97a660da5debaa4f4"),
+    ("claims", claimsJson 1 brushClaims)]
+
+end BrushGen
+
+/-! ## Colour grading: white balance and vignette parameters -/
+
+section GradingGen
+open KoukanEvident.Grading
+
+def gradingRustModule : String :=
+  "//! Colour grading of koukan-art (`grading.rs`, derived from Google Filament 1.77, Apache License\n" ++
+  "//! 2.0): the white balance matrices `grading_in`, `grading_out` and `white_balance`, one function\n" ++
+  "//! per entry (`_ij`: row i, column j), and the vignette parameters `vignette_mid_point`,\n" ++
+  "//! `vignette_radius` and `vignette_aspect`. Generated from a Lean model by koukan-evident through\n" ++
+  "//! the shared IR of evidentc; do not edit. Claims: grading-manifest.json.\n//!\n" ++
+  "//! Derived from Filament (filament/src/details/ColorGrading.cpp and ColorSpaceUtils.h, Copyright\n" ++
+  "//! (C) 2020 The Android Open Source Project; PostProcessManager.cpp, Copyright (C) 2016 The\n" ++
+  "//! Android Open Source Project; shaders/src/inline_vignette.fs), licensed under the Apache\n" ++
+  "//! License, Version 2.0\n" ++
+  "//! (crates/original/koukan-art/LICENSE-Apache-2.0). Changed: ported to f32 programs, one\n" ++
+  "//! function per matrix entry and vignette parameter.\n\n" ++
+  "\n\n".intercalate (programs.map fun (n, p) => "#[must_use]\n" ++ (rust n p).print) ++ "\n"
+
+def gradingWeslModule : String :=
+  "// Colour grading of koukan-art (grading.rs, derived from Google Filament 1.77, Apache License\n" ++
+  "// 2.0): the white balance matrices grading_in, grading_out and white_balance, one function per\n" ++
+  "// entry (_ij: row i, column j), and the vignette parameters vignette_mid_point, vignette_radius\n" ++
+  "// and vignette_aspect. Generated from a Lean model by koukan-evident through the shared IR of\n" ++
+  "// evidentc; do not edit. Claims: grading-manifest.json. WGSL only; no WESL-only syntax.\n//\n" ++
+  "// Derived from Filament (filament/src/details/ColorGrading.cpp and ColorSpaceUtils.h, Copyright\n" ++
+  "// (C) 2020 The Android Open Source Project; PostProcessManager.cpp, Copyright (C) 2016 The\n" ++
+  "// Android Open Source Project; shaders/src/inline_vignette.fs), licensed under the Apache\n" ++
+  "// License, Version 2.0\n" ++
+  "// (crates/original/koukan-art/LICENSE-Apache-2.0). Changed: ported to f32 programs, one\n" ++
+  "// function per matrix entry and vignette parameter.\n\n" ++
+  "\n\n".intercalate (programs.map fun (n, p) => (wgsl n p).print) ++ "\n"
+
+/-- `grading <function> <arguments> <result>` in hex bits: the programs evaluated under
+`Binary32.rne` (equal to the readings by the `_evalWith` theorems), on grids (see
+`crate/tests/grading.rs`). The `u32` arguments of `vignette_aspect` are hex words too. -/
+def gradingVectorLines : List String :=
+  let line (n : String) (args : List (BitVec 32)) (r : Option (BitVec 32)) : String :=
+    s!"grading {n} {" ".intercalate (args.map hex32)} {match r with | some b => hex32 b | none => "none"}"
+  let ts := (List.range 49).map (fun i => if i ≥ 24 then colorArg (i - 24) 4 else colorArg (24 - i) 4 true) ++
+    [0x80000000, 0x7F800000, 0xFF800000, 0x7FC00000]
+  let ij := (List.range 3).flatMap fun i => (List.range 3).map fun j => (i, j)
+  let q := (List.range 5).map fun i => colorArg i 2
+  let sizes : List (BitVec 32 × BitVec 32) := [(0, 0), (1, 0), (1920, 1080), (1080, 2400), (4096, 1)]
+  let ev (p : Evidentc.Ir.F32Program) (args : List (BitVec 32 ⊕ BitVec 32)) := p.evalWith Binary32.rne args
+  ts.flatMap (fun t => ij.flatMap fun (i, j) =>
+    [line s!"grading_in_{i}{j}" [t] (ev (gradingInProgram i j) [.inr t]),
+     line s!"white_balance_{i}{j}" [t] (ev (whiteBalanceProgram i j) [.inr t])]) ++
+  ij.map (fun (i, j) => line s!"grading_out_{i}{j}" [] (ev (gradingOutProgram i j) [])) ++
+  q.flatMap (fun m => q.flatMap fun r => q.map fun f =>
+    line "vignette_mid_point" [m, r, f] (ev vMidProgram [.inr m, .inr r, .inr f])) ++
+  q.flatMap (fun r => q.map fun f => line "vignette_radius" [r, f] (ev vRadiusProgram [.inr r, .inr f])) ++
+  q.flatMap (fun r => sizes.map fun (w, h) =>
+    line "vignette_aspect" [r, w, h] (ev vAspectProgram [.inr r, .inl w, .inl h]))
+
+example := @programs_checked
+example := @gradingInProgram_evalWith
+example := @gradingOutProgram_evalWith
+example := @whiteBalanceProgram_evalWith
+example := @vMidProgram_evalWith
+example := @rust_evalF32
+example := @wgsl_evalF32
+example := @wgsl_noConstArith
+example := @gradingK_of_unordered
+example := @gradingIn_unordered
+example := @neg_literals_exact
+
+def gradingClaims : List Claim := [
+  ⟨"ir_programs_denote_f32_reading", .proven,
+    "KoukanEvident.Grading.gradingInProgram_evalWith, gradingOutProgram_evalWith, whiteBalanceProgram_evalWith (rfl per entry), vMidProgram_evalWith, vRadiusProgram_evalWith, vAspectProgram_evalWith (rfl, every Evidentc.Binary32Ops); programs_checked (decide +kernel)",
+    "the 30 Evidentc.Ir.F32Program programs return the entries of the f32 readings gradingIn, gradingOut, whiteBalance, vMid, vRadius and vAspect of KoukanEvident.Grading on every input, with one rounding per literal and operation in glam 0.33's order (Mat3 * Vec3 as (c0 x + c1 y) + c2 z over the columns, Mat3 * Mat3 per column, the literal zeros of from_diagonal multiplied), a negative literal -c as 0 - c, f32::max and f32::min of a value and a literal as one comparison that returns the literal on a NaN, f32::clamp(-1, 1) as FExpr.clamp, and height.max(1) as a u32 select"⟩,
+  ⟨"ir_lowering_exact", .proven,
+    "Evidentc.Ir.F32Program.toRust_evalF32, toWgsl_evalF32, toWgsl_noConstArith; instances KoukanEvident.Grading.rust_evalF32, wgsl_evalF32, wgsl_noConstArith",
+    "the Rust and WGSL ASTs of the 30 functions return what the programs return on every input for every binary32 interface, and no WGSL +, -, * or / of them is a const-expression"⟩,
+  ⟨"neg_literals_exact", .proven, "KoukanEvident.Grading.neg_literals_exact (native_decide: trusts the Lean compiler, Lean.ofReduceBool)",
+    "under Binary32.rne, 0 - c is the sign flip of the f32 of c for every negative literal -c of the six matrices: the value Rust gives -c"⟩,
+  ⟨"unordered_temperature", .proven,
+    "KoukanEvident.Grading.gradingK_of_unordered (every Evidentc.Binary32Ops with 0 < 0 false), gradingIn_of_above, gradingIn_of_below; gradingIn_unordered (Binary32.rne, comparisons by decide)",
+    "grading_in depends on the clamped temperature k only through k.max(0) and k.min(0); every k neither above nor below 0 gives the matrix of +0, so under Binary32.rne grading_in of a NaN (0x7FC00000, 0xFFC00000, 0x7F800001, 0xFF800001) and of -0 is grading_in(+0); above 1 it is grading_in(1), below -1 grading_in(-1)"⟩,
+  ⟨"white_balance_zero", .proven, "KoukanEvident.Grading.white_balance_zero (native_decide)",
+    "under Binary32.rne, white_balance(0) is not the identity: its diagonal is 0x3f800514, 0x3f7ff7d4, 0x3f8011b2 (1 + 1.55e-4, 1 - 5.2e-7, 1 + 5.4e-4) and its largest off-diagonal entry 0x39c78f30 (3.8e-4). The f32 roundings of the original, which the generated code keeps (white_balance_cpu), and the chromaticity x = D65_X through the D-series curve, which does not give the y of D65 exactly, both contribute; how much each does is not measured"⟩,
+  ⟨"glam_order", .assumed,
+    "glam 0.33.0 and 0.33.12 source (src/f32/mat3.rs mul_vec3, Mul for Mat3, from_diagonal; src/f32/vec3.rs Div, Mul<f32>, Add), read by hand; the version of glam the original builds with is not recorded here",
+    "the original computes its matrices in the order described in ir_programs_denote_f32_reading, without fused multiply-add"⟩,
+  ⟨"white_balance_cpu", .tested, "crate/tests/grading.rs matrices_against_original (cargo test --release, rustc 1.97.1, x86_64-unknown-linux-gnu), against the copy of the original compiled on the glam stand-in crate/tests/common/glam_shim.rs: every 16th f32 bit pattern in [-1, 1] (both signs), every 2^16-th bit pattern of all 2^32 and the edges (133,234,698 temperatures)",
+    "the 9 entries of grading_in and of white_balance equal the original bit for bit on every one of these temperatures (NaN: both NaN), and the 9 of grading_out equal the original too; grading_in of each of the 257 NaN temperatures among them equals grading_in(+0) bit for bit (asserted). That the stand-in computes as glam does is glam_order"⟩,
+  ⟨"vignette_cpu", .tested, "crate/tests/grading.rs vignette_against_original (same toolchain and stand-in): (mid_point, roundness, feather) in {-0.5, 0, 0.25, 0.5, 0.75, 1, 1.5, NaN}^3 with 8 sizes including 0 and u32::MAX, and 10^7 random inputs (xorshift64*) in [-0.5, 1.5)^3 with sizes below 2^14 (10,004,096 inputs)", "vignette_mid_point, vignette_radius and vignette_aspect equal x, y and z of the original vignette_parameters bit for bit on these inputs (NaN: both NaN)"⟩,
+  ⟨"model_matches_generated", .tested, "crate/tests/grading.rs model_vectors_equal_generated against `lake exe generate grading-vectors` (compiled Lean evaluation of the programs under Binary32.rne)",
+    "the model's bits equal the generated Rust's on these inputs (NaN: both NaN), which tests rust_f32_is_rne there"⟩,
+  ⟨"rust_f32_is_rne", .assumed, "Rust reference (f32 arithmetic, sqrt, as f32 from u32 and decimal literals are IEEE 754 binary32, round to nearest even)",
+    "the Rust AST's binary32 semantics with Evidentc.Binary32.rne is what rustc computes"⟩,
+  ⟨"cpu_gpu_measured", .tested,
+    "crate/tests/gpu.rs grading_on_gpu (cargo test --release --features gpu-test, wgpu 30.0.2, Vulkan) on Mesa lavapipe: mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter llvmpipe (LLVM 20.1.2, 256 bits); inputs: every 4096th f32 bit pattern in [-1, 1] (both signs), every 2^20-th bit pattern and the edges (524,295 temperatures); 2^20 random (mid_point, roundness, feather) in [-0.5, 1.5)^3 with width and height below 2^14",
+    "grading_out, vignette_mid_point and vignette_radius equal the generated Rust bit for bit; the entries of grading_in and white_balance are within 1.7e-6 absolute and vignette_aspect within 2.0e-3 absolute (the measured maxima rounded up, asserted), with no mismatch in grading_out: a measurement on these inputs, not a bound. Where lavapipe departs from one rounding per operation is not isolated (fused multiply-add or reassociation of a sum of products). Printed, not asserted: the entries of grading_in and white_balance differ on up to 99% of the temperatures, by at most 1.606e-6 absolute (some entries near 0 change sign); vignette_aspect differs on 118,378 of the 2^20 inputs, by at most 1.953e-3 absolute (one ULP of 16384)"⟩,
+  ⟨"outputs_parse", .tested, "check.sh: cargo build with RUSTFLAGS=-D warnings (rustc 1.97.1); naga-cli 30.0.2 on src/grading.wesl",
+    "the emitted Rust compiles without warnings, and the emitted WESL validates as a WGSL module with this naga"⟩,
+  ⟨"negative_controls", .tested, "check.sh, on copies of the generated files", "CPU: 0.6666738 -> 0.6666739 in white_balance_01 of src/grading.rs fails exactly matrices_against_original and model_vectors_equal_generated; 4 -> 4.01 in vignette_radius fails exactly model_vectors_equal_generated and vignette_against_original. GPU (src/grading.wesl): 1.7166634 -> 1.7176634 in white_balance_01 fails grading_on_gpu naming white_balance_01 alone, with no mismatch in grading_out_00; 4 -> 4.01 in vignette_radius fails it naming vignette_radius alone, with no mismatch in vignette_mid_point. A change of a matrix entry below the tolerance 1.7e-6 is not detected on the GPU"⟩,
+  ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩,
+  ⟨"not_ported", .unknown, "not ported",
+    "vignette_at (real powers, GAPS.md 30) and LUMINANCE_REC2020; the original returns Mat3 and Vec4 and takes a Vignette, the generated functions return one entry each and take scalars (GAPS.md 31)"⟩
+]
+
+def gradingManifest : String :=
+  Json.objectLines 0 [
+    ("model", Json.str "colour grading of koukan-art (grading.rs, derived from Google Filament 1.77: ColorGrading.cpp and ColorSpaceUtils.h, Copyright (C) 2020 The Android Open Source Project; PostProcessManager.cpp, Copyright (C) 2016 The Android Open Source Project; inline_vignette.fs; Apache License 2.0): grading_in, grading_out and white_balance (CIECAT16 white balance through linear Rec. 2020) entry by entry, and the vignette parameters mid point, radius and aspect, over f32 with one rounding per literal and operation in glam 0.33's order"),
+    ("original", Json.str "original koukan-art sources, koukan-art/src/grading.rs (git blob 6aeb96daddacfbb636fc8019f988ea77155244e9; a hand copy is crates/original/koukan-art/src/grading.rs)"),
+    ("evidentc", Json.str "git f6d73727746c92b395f093c97a660da5debaa4f4"),
+    ("claims", claimsJson 1 gradingClaims)]
+
+end GradingGen
+
+/-! ## Four stroke marks -/
+
+section MarksGen
+open KoukanEvident.Marks
+
+def marksRustModule : String :=
+  "//! Four stroke marks of koukan-art's painting-style shaders (`marks.wgsl`): `cv_stroke_bend`,\n" ++
+  "//! `cv_stroke_split`, `cv_stroke_outline`, and the parts `cv_stroke_paint_*` of `cv_stroke_paint`\n" ++
+  "//! that the IR can express (the caller supplies `pow` and `sin`; see marks-manifest.json).\n" ++
+  "//! Generated from a Lean model by koukan-evident through the shared IR of evidentc; do not edit.\n" ++
+  "//! Claims: marks-manifest.json.\n\n" ++
+  "\n\n".intercalate (programs.map fun (n, p) => "#[must_use]\n" ++ (rust n p).print) ++ "\n"
+
+def marksWeslModule : String :=
+  "// Four stroke marks of koukan-art's painting-style shaders (marks.wgsl): cv_stroke_bend,\n" ++
+  "// cv_stroke_split, cv_stroke_outline, and the parts cv_stroke_paint_* of cv_stroke_paint that the\n" ++
+  "// IR can express (the caller supplies pow and sin; see marks-manifest.json). Generated from a Lean\n" ++
+  "// model by koukan-evident through the shared IR of evidentc; do not edit. Claims:\n" ++
+  "// marks-manifest.json. WGSL only; no WESL-only syntax.\n\n" ++
+  "\n\n".intercalate (programs.map fun (n, p) => (wgsl n p).print) ++ "\n"
+
+/-- The next state of a 64-bit linear congruential generator (Knuth's MMIX constants), only to
+spread the arguments of the vectors. -/
+def marksNext (s : Nat) : Nat := (s * 6364136223846793005 + 1442695040888963407) % 2 ^ 64
+
+/-- `n` arguments `k / 2^14 - 2` in `[-2, 2)`, `k` the bits 40 to 55 of successive states from
+`s`, with the state after them. -/
+def marksDraw : Nat → Nat → List (BitVec 32) × Nat
+  | 0, s => ([], s)
+  | n + 1, s =>
+    let s' := marksNext s
+    let k := (s' / 2 ^ 40) % 2 ^ 16
+    let a := if k ≥ 2 ^ 15 then colorArg (k - 2 ^ 15) 14 else colorArg (2 ^ 15 - k) 14 true
+    let (rest, s'') := marksDraw n s'
+    (a :: rest, s'')
+
+/-- `rows` random argument lists of `arity` arguments from the seed `seed`. -/
+def marksRows (arity rows seed : Nat) : List (List (BitVec 32)) :=
+  ((List.range rows).foldl (fun (acc, s) _ =>
+    let (a, s') := marksDraw arity s
+    (acc ++ [a], s')) ([], seed)).1
+
+/-- The edge rows of a function of `arity` arguments: every argument `+0`, `-0`, `1`, `-1`,
+`+inf`, `-inf` or NaN, except the argument at `keep` (if any), which stays random (the `ragged` of
+`cv_stroke_outline`). -/
+def marksEdges (arity : Nat) (keep : Option Nat) (seed : Nat) : List (List (BitVec 32)) :=
+  let edges : List (BitVec 32) :=
+    [0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x7F800000, 0xFF800000, 0x7FC00000]
+  (edges.zip (marksRows arity edges.length seed)).map fun (e, r) =>
+    (List.range arity).map fun i => if keep = some i then r.getD i 0 else e
+
+/-- `marks <function> <arguments> <result>` in hex bits: the model's results under
+`Binary32.rne` on random arguments in `[-2, 2)` and on edge rows (see `crate/tests/marks.rs`);
+`none` where the model has no value. -/
+def marksVectorLines : List String :=
+  let r := Binary32.rne
+  let line (n : String) (args : List (BitVec 32)) (res : Option (BitVec 32)) : String :=
+    s!"marks {n} {" ".intercalate (args.map hex32)} {(res.map hex32).getD "none"}"
+  let rows (arity seed : Nat) (keep : Option Nat := none) :=
+    marksRows arity 300 seed ++ marksEdges arity keep (seed + 1)
+  let g (a : List (BitVec 32)) (i : Nat) : BitVec 32 := a.getD i 0
+  (rows 4 11).map (fun a => line "cv_stroke_bend" a (some (bendR r (g a 0) (g a 1) (g a 2) (g a 3)))) ++
+  (rows 6 12).map (fun a => line "cv_stroke_split" a
+    (some (splitR r (g a 0) (g a 1) (g a 2) (g a 3) (g a 4) (g a 5)))) ++
+  (rows 8 13 (some 6)).map (fun a => line "cv_stroke_outline" a
+    (some (outlineR r (g a 0) (g a 1) (g a 2) (g a 3) (g a 4) (g a 5) (g a 6) (g a 7)))) ++
+  (rows 1 14).map (fun a => line "cv_stroke_paint_along" a (some (alongR r (g a 0)))) ++
+  (rows 1 15).map (fun a => line "cv_stroke_paint_exponent" a (some (exponentR r (g a 0)))) ++
+  (rows 1 16).map (fun a => line "cv_stroke_paint_start_heap" a (startHeapR r (g a 0))) ++
+  (rows 2 17).map (fun a => line "cv_stroke_paint_end_heap" a (endHeapR r (g a 0) (g a 1))) ++
+  (rows 3 18).map (fun a => line "cv_stroke_paint_phase" a (some (phaseR r (g a 0) (g a 1) (g a 2)))) ++
+  (rows 10 19).map (fun a => line "cv_stroke_paint_compose" a
+    (some (composeR r (g a 0) (g a 1) (g a 2) (g a 3) (g a 4) (g a 5) (g a 6) (g a 7) (g a 8) (g a 9))))
+
+example := @programs_checked
+example := @bendProgram_evalWith
+example := @splitProgram_evalWith
+example := @outlineProgram_evalWith
+example := @alongProgram_evalWith
+example := @exponentProgram_evalWith
+example := @startHeapProgram_evalWith
+example := @endHeapProgram_evalWith
+example := @phaseProgram_evalWith
+example := @composeProgram_evalWith
+example := @rust_evalF32
+example := @wgsl_evalF32
+example := @wgsl_noConstArith
+example := @absR_cases
+example := @heap_chain
+example := @step_edge_bits
+
+def marksClaims : List Claim := [
+  ⟨"ir_programs_denote_f32_reading", .proven,
+    "KoukanEvident.Marks.bendProgram_evalWith, splitProgram_evalWith, outlineProgram_evalWith, alongProgram_evalWith, exponentProgram_evalWith, phaseProgram_evalWith, composeProgram_evalWith (rfl), startHeapProgram_evalWith, endHeapProgram_evalWith (through heap_chain; every Evidentc.Binary32Ops); programs_checked (from bend_checked, ..., compose_checked, each decide +kernel)",
+    "the nine Evidentc.Ir.F32Program programs return the f32 readings bendR, splitR, outlineR, alongR, exponentR, startHeapR, endHeapR, phaseR and composeR of KoukanEvident.Marks on every input (the two heaps: none where evidentc's exp program has none), with one rounding per literal and operation: mix, smoothstep, clamp, max and min by their WGSL definitions with <, abs(x) as x < 0 ? 0 - x : x, step(e, 0.5) as e < 0.50000006 ? 1 : 0, length of a vec2 as sqrt(x * x + y * y), x - (-s) as x + s, pow(w, 2.0) as w * w, and exp as evidentc's Exp.program at 0 - min(w * w, 87), the heap 0 from w * w = 87 on"⟩,
+  ⟨"ir_lowering_exact", .proven,
+    "Evidentc.Ir.F32Program.toRust_evalF32, toWgsl_evalF32, toWgsl_noConstArith; instances KoukanEvident.Marks.rust_evalF32, wgsl_evalF32, wgsl_noConstArith",
+    "the Rust and WGSL ASTs of the nine functions return what the programs return on every input for every binary32 interface, and no WGSL +, -, * or / of them is a const-expression"⟩,
+  ⟨"abs_cases", .proven, "KoukanEvident.Marks.absR_cases (every Evidentc.Binary32Ops)",
+    "abs as written returns 0 - x where x < 0 holds and x otherwise; under round to nearest even this is abs(x) except on -0 (it returns -0) and in the sign of a NaN"⟩,
+  ⟨"step_edge_bits", .proven, "KoukanEvident.Marks.step_edge_bits (decide +kernel)",
+    "under Binary32.rne the literal 0.50000006 is 0x3F000001, the f32 after 0.5 (0x3F000000), so e < 0.50000006 holds exactly when e <= 0.5 for every f32 e and is false on a NaN: the value of WGSL's step(e, 0.5) on every f32 e (step_exhaustive_cpu tests the same with rustc's comparisons)"⟩,
+  ⟨"negated_operands_rewritten", .assumed,
+    "argument, not proven: IEEE 754 defines a - b as a + (-b), and Rust and WGSL read -s as the negation of s",
+    "x - (-s) equals x + s and 0 - (-s) equals 0 + s under round to nearest even, bit for bit (smoothstep(-soft, 0.0, sd) of cv_stroke_outline). Tested through cv_stroke_outline against the reading of the original (marks_match_reading_cpu)"⟩,
+  ⟨"not_generated", .unknown, "the IR has no real pow and no sin at the pin (GAPS.md 26, 30)",
+    "cv_stroke_paint is not one generated function: pow(along, mix(1.2, 0.7, speed)) and sin(v * groove_f + h2 * 6.0) are computed by the caller, with its own pow and sin, between the generated parts cv_stroke_paint_along, _exponent, _phase, _start_heap, _end_heap and _compose (GAPS.md 38). The two exp calls are generated, as evidentc's Exp.program, not the target's exp"⟩,
+  ⟨"step_exhaustive_cpu", .tested, "crate/tests/marks.rs step_matches_wgsl_step (cargo test --release, rustc 1.97.1, x86_64-unknown-linux-gnu): every f32 bit pattern e",
+    "e < 0.50000006 (as the generated code compares) is e <= 0.5 for every f32 e, NaN included (false)"⟩,
+  ⟨"marks_match_reading_cpu", .tested, "crate/tests/marks.rs marks_match_reading (same toolchain): per function 10^7 random inputs (SplitMix64 of the index), every argument random, half of them in the ranges of the test and half in [-64, 64), and every combination of the edge values +0, -0, 1, -1, +inf, -inf, NaN for every argument but ragged, which is random in [-2, 2) in every row: 10,002,401 inputs of cv_stroke_bend, 10,117,649 of cv_stroke_split, 10,823,543 of cv_stroke_outline",
+    "cv_stroke_bend, cv_stroke_split and cv_stroke_outline equal the CPU reading of the original (crate/tests/common/marks_reading.rs, built-ins by their WGSL definitions as in the model, abs as Rust's f32::abs) bit for bit on every input (NaN: both NaN)"⟩,
+  ⟨"paint_composition_cpu", .tested, "crate/tests/marks.rs paint_matches_reading (same toolchain; 10^7 random inputs as for marks_match_reading and every combination of the seven edge values for all eight arguments: 15,764,801 inputs)",
+    "the generated parts composed with Rust's powf and sin equal, bit for bit (NaN: both NaN), the CPU reading of cv_stroke_paint with pow(w, 2.0) read as w * w and exp read as a transcription of evidentc's Exp.program with the clamp at 87 (the model's choices); against the reading with Rust's powf and exp the test asserts no input where exactly one is NaN, at most MAX_PAINT_ULP = 32768 ULP on every input and at most MAX_PAINT_ABS = 1.2e-7 absolute on the inputs in the ranges of the test (the measured maxima, rounded up: a measurement, not a bound; the two exp differ). Printed, not asserted: how many differ (57,769)"⟩,
+  ⟨"model_matches_generated", .tested, "crate/tests/marks.rs model_vectors_equal_generated against `lake exe generate marks-vectors` (compiled Lean evaluation under Binary32.rne)",
+    "the model's bits equal the generated Rust's on these inputs (NaN: both NaN), which tests rust_f32_is_rne there"⟩,
+  ⟨"rust_f32_is_rne", .assumed, "Rust reference (f32 arithmetic, sqrt, trunc, as u32 of an f32 in range, from_bits and decimal literals are IEEE 754 binary32, round to nearest even)",
+    "the Rust AST's binary32 semantics with Evidentc.Binary32.rne is what rustc computes"⟩,
+  ⟨"cpu_gpu_measured", .tested,
+    "crate/tests/gpu.rs marks_on_gpu (cargo test --release --features gpu-test, wgpu 30.0.2, Vulkan) on Mesa lavapipe: mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter llvmpipe (LLVM 20.1.2, 256 bits); 2^20 random inputs per kernel (bend, split, outline, paint), every argument random, every 8th in [-64, 64) (marks_inputs)",
+    "the generated WESL equals the generated Rust bit for bit for cv_stroke_bend and the six cv_stroke_paint parts, and is within 571 ULP for cv_stroke_split and 65536 ULP for cv_stroke_outline: the measured maxima, asserted (MARKS_GPU_TOLERANCE), a measurement on these inputs, not a bound; where lavapipe departs from one rounding per operation is not isolated. cv_stroke_paint_compose takes rise and wave computed on the CPU, so that the GPU's pow and sin are not part of this comparison. Printed, not asserted: 3,142 of 2^20 cv_stroke_split results differ (at most 1.07e-6 absolute) and 3,959 cv_stroke_outline results (at most 7.73e-5 absolute); the hand copy of the original on lavapipe differs from its CPU reading on 0 (bend), 31,405 (split), 14,410 (outline) and 356,840 (paint) of 2^20 results"⟩,
+  ⟨"outputs_parse", .tested, "check.sh: cargo build with RUSTFLAGS=-D warnings (rustc 1.97.1); naga-cli 30.0.2 on src/marks.wesl and on crate/tests/marks_original.wgsl after the hand copies of brush.wgsl and color.wgsl (which it imports)",
+    "the emitted Rust compiles without warnings, and the emitted WESL and the copy of the original validate as WGSL modules with this naga"⟩,
+  ⟨"negative_controls", .tested, "check.sh, on copies of the generated files", "CPU: 0.7 -> 0.71 in the tip of cv_stroke_split of src/marks.rs fails exactly marks_match_reading and model_vectors_equal_generated; 41 -> 42 in cv_stroke_outline fails exactly marks_match_reading and model_vectors_equal_generated; 0.14 -> 0.15 in cv_stroke_paint_compose fails exactly model_vectors_equal_generated and paint_matches_reading. GPU (src/marks.wesl): 41 -> 42 in cv_stroke_outline fails marks_on_gpu naming cv_stroke_outline alone, with no mismatch in cv_stroke_bend"⟩,
+  ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩
+]
+
+def marksManifest : String :=
+  Json.objectLines 0 [
+    ("model", Json.str "four stroke marks of koukan-art's painting-style shaders (marks.wgsl): cv_stroke_bend, cv_stroke_split and cv_stroke_outline, and cv_stroke_paint as six generated parts that a caller composes with its own pow and sin, over f32 with one rounding per literal and operation; mix, smoothstep, clamp, max, min, abs, step and length by their WGSL definitions, pow(w, 2.0) as w * w and exp as evidentc's Exp.program"),
+    ("original", Json.str "original koukan-art sources, koukan-art marks.wgsl (the four functions cv_stroke_bend, cv_stroke_split, cv_stroke_paint and cv_stroke_outline, with the edge wobble of the outline as the argument ragged; a hand copy is crate/tests/marks_original.wgsl)"),
+    ("evidentc", Json.str "git f6d73727746c92b395f093c97a660da5debaa4f4"),
+    ("claims", claimsJson 1 marksClaims)]
+
+end MarksGen
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | ["rust"] => IO.print rustModule; pure 0
@@ -1049,6 +1390,21 @@ def main (args : List String) : IO UInt32 := do
   | ["color-manifest"] => IO.println colorManifest; pure 0
   | ["color-vectors"] => for l in colorVectorLines do IO.println l
                          pure 0
+  | ["brush-rust"] => IO.print brushRustModule; pure 0
+  | ["brush-wesl"] => IO.print brushWeslModule; pure 0
+  | ["brush-manifest"] => IO.println brushManifest; pure 0
+  | ["brush-vectors"] => for l in brushVectorLines do IO.println l
+                         pure 0
+  | ["grading-rust"] => IO.print gradingRustModule; pure 0
+  | ["grading-wesl"] => IO.print gradingWeslModule; pure 0
+  | ["grading-manifest"] => IO.println gradingManifest; pure 0
+  | ["grading-vectors"] => for l in gradingVectorLines do IO.println l
+                           pure 0
+  | ["marks-rust"] => IO.print marksRustModule; pure 0
+  | ["marks-wesl"] => IO.print marksWeslModule; pure 0
+  | ["marks-manifest"] => IO.println marksManifest; pure 0
+  | ["marks-vectors"] => for l in marksVectorLines do IO.println l
+                         pure 0
   | ["water-rust"] | ["water-wesl"] | ["water-manifest"] | ["water-vectors"] =>
     unless waterLowered do
       IO.eprintln "the checked lowering refused the water program"
@@ -1064,5 +1420,5 @@ def main (args : List String) : IO UInt32 := do
         | _ => IO.eprintln s!"the program gave no value on {name}"; return 1
     pure 0
   | _ =>
-    IO.eprintln "usage: generate (rust | wesl | manifest | vectors | cost | sky-rust | sky-wesl | sky-manifest | sky-vectors | water-rust | water-wesl | water-manifest | water-vectors | sumi-rust | sumi-wesl | sumi-manifest | sumi-vectors | color-rust | color-wesl | color-manifest | color-vectors)"
+    IO.eprintln "usage: generate (rust | wesl | manifest | vectors | cost | sky-rust | sky-wesl | sky-manifest | sky-vectors | water-rust | water-wesl | water-manifest | water-vectors | sumi-rust | sumi-wesl | sumi-manifest | sumi-vectors | color-rust | color-wesl | color-manifest | color-vectors | brush-rust | brush-wesl | brush-manifest | brush-vectors | grading-rust | grading-wesl | grading-manifest | grading-vectors | marks-rust | marks-wesl | marks-manifest | marks-vectors)"
     pure 2

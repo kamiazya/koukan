@@ -848,3 +848,532 @@ fn color_speed_on_gpu() {
         println!("gpu speed: | colour `{name}` ({what}), {n} items | tests/color_original.wgsl | {g:.3} | {o:.3} | {:.3} |", g / o);
     }
 }
+
+/// One comparison of two result arrays laid out `names.len()` words per item, per name: words,
+/// mismatched words (NaN in both counts as equal), the largest ULP distance (`u32::MAX` when a
+/// mismatched pair differs in sign or is not finite) and the largest absolute difference. Prints
+/// one line per name and returns the stats.
+fn report_named(what: &str, names: &[&str], a: &[f32], b: &[f32]) -> Vec<(usize, u32, f64)> {
+    assert_eq!(a.len(), b.len());
+    let k = names.len();
+    names
+        .iter()
+        .enumerate()
+        .map(|(j, name)| {
+            let (mut n, mut bad, mut ulp, mut abs) = (0usize, 0usize, 0u32, 0f64);
+            for (x, y) in a.iter().skip(j).step_by(k).zip(b.iter().skip(j).step_by(k)) {
+                n += 1;
+                if (x.is_nan() && y.is_nan()) || x.to_bits() == y.to_bits() {
+                    continue;
+                }
+                bad += 1;
+                ulp = ulp.max(if x.is_finite() && y.is_finite() && x.is_sign_negative() == y.is_sign_negative() {
+                    x.to_bits().abs_diff(y.to_bits())
+                } else {
+                    u32::MAX
+                });
+                let d = (f64::from(*x) - f64::from(*y)).abs();
+                abs = if d.is_nan() { f64::INFINITY } else { abs.max(d) };
+            }
+            println!("gpu {what} {name}: {n} words, {bad} mismatched, max {ulp} ULP, max abs {abs:.3e}");
+            (bad, ulp, abs)
+        })
+        .collect()
+}
+
+/// The compute entry of the brush stroke: item `i` reads (t, speed, wide, half_len) from words
+/// 4i .. 4i + 3 and writes `cv_stroke_lift(speed)` and `cv_stroke_width(t, speed, wide, half_len)`
+/// to words 2i, 2i + 1. The generated module and the original have the same function names.
+const BRUSH_ENTRY: &str = "
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {
+    let i = gid.y * groups.x * 64u + gid.x;
+    if 4u * i + 3u >= arrayLength(&input) { return; }
+    let t = bitcast<f32>(input[4u * i]);
+    let speed = bitcast<f32>(input[4u * i + 1u]);
+    let wide = bitcast<f32>(input[4u * i + 2u]);
+    let half_len = bitcast<f32>(input[4u * i + 3u]);
+    output[2u * i] = bitcast<u32>(cv_stroke_lift(speed));
+    output[2u * i + 1u] = bitcast<u32>(cv_stroke_width(t, speed, wide, half_len));
+}
+";
+
+#[path = "common/brush_reading.rs"]
+mod brush_orig;
+
+/// The inputs of the brush kernel: the grid t in [-1.5, 1.5] by 1/64, speed by 1/8, five widths
+/// and five half lengths (43,425); 2^20 random (t, speed, wide, half_len) in [-1.5, 1.5) x [0, 1)
+/// x [0, 4)^2; every 1024th f32 bit pattern of t with (speed, wide, half_len) = (0.5, 1, 2).
+fn brush_inputs() -> Vec<f32> {
+    let mut v = Vec::new();
+    for i in 0..=192 {
+        for s in 0..=8 {
+            for w in [0.0, 0.1, 1.0, 2.0, 20.0] {
+                for h in [0.0, 0.01, 1.0, 4.0, 30.0] {
+                    v.extend([(i as f32 - 96.0) / 64.0, s as f32 / 8.0, w, h]);
+                }
+            }
+        }
+    }
+    let r = spread(0xB5_0D_5EED, 1 << 20);
+    for x in r {
+        let u = |k: u32| ((x >> (16 * k)) & 0xFFFF) as f32 / 65536.0;
+        v.extend([3.0 * u(0) - 1.5, u(1), 4.0 * u(2), 4.0 * u(3)]);
+    }
+    for b in (0..u64::from(u32::MAX) + 1).step_by(1024) {
+        v.extend([f32::from_bits(b as u32), 0.5, 1.0, 2.0]);
+    }
+    v
+}
+
+/// The tolerated distance in ULP of the generated brush WESL from the generated Rust on
+/// lavapipe (brush-manifest.json cpu_gpu_measured), per function: the measured maxima (a
+/// measurement on these inputs, not a bound).
+const BRUSH_GPU_TOLERANCE: [u32; 2] = [0, 0];
+
+/// The generated brush stroke (src/brush.wesl) on the GPU against the generated Rust
+/// (src/brush.rs), and the original (tests/brush_original.wgsl) on the GPU against its CPU reading
+/// (pow as Rust's powf) and against the generated code. Asserts that the generated WESL is within
+/// `BRUSH_GPU_TOLERANCE` of the generated Rust; only prints the rest. BRUSH_WESL replaces
+/// src/brush.wesl by another file (the negative control of check.sh).
+#[test]
+fn brush_on_gpu() {
+    let module = match std::env::var("BRUSH_WESL") {
+        Ok(path) => std::fs::read_to_string(&path).expect("cannot read BRUSH_WESL"),
+        Err(_) => include_str!("../src/brush.wesl").to_string(),
+    };
+    let gpu = Gpu::new();
+    let x = brush_inputs();
+    let input: Vec<u32> = x.iter().map(|v| v.to_bits()).collect();
+    let n = x.len() / 4;
+    let f = |w: Vec<u32>| -> Vec<f32> { w.into_iter().map(f32::from_bits).collect() };
+    let gen_gpu = f(gpu.run(&format!("{module}\n{ENTRY_HEADER}\n{BRUSH_ENTRY}"), &input, n, 2 * n));
+    let orig_gpu = f(gpu.run(&format!("{}\n{ENTRY_HEADER}\n{BRUSH_ENTRY}", include_str!("brush_original.wgsl")), &input, n, 2 * n));
+    let gen_cpu: Vec<f32> = x
+        .chunks_exact(4)
+        .flat_map(|c| [koukan_evident_rng::brush::cv_stroke_lift(c[1]), koukan_evident_rng::brush::cv_stroke_width(c[0], c[1], c[2], c[3])])
+        .collect();
+    let orig_cpu: Vec<f32> =
+        x.chunks_exact(4).flat_map(|c| [brush_orig::cv_stroke_lift(c[1]), brush_orig::cv_stroke_width(c[0], c[1], c[2], c[3])]).collect();
+    let names = ["cv_stroke_lift", "cv_stroke_width"];
+    let stats = report_named("brush generated-gpu-vs-cpu", &names, &gen_gpu, &gen_cpu);
+    report_named("brush original-gpu-vs-cpu", &names, &orig_gpu, &orig_cpu);
+    report_named("brush generated-gpu-vs-original-gpu", &names, &gen_gpu, &orig_gpu);
+    let failed: Vec<&str> = stats.iter().zip(BRUSH_GPU_TOLERANCE).zip(names).filter(|((s, t), _)| s.1 > *t).map(|(_, j)| j).collect();
+    assert!(failed.is_empty(), "GPU brush beyond the tolerance from the generated Rust: {failed:?}");
+}
+
+/// Speed of the generated brush stroke against the original on the GPU, on the inputs of
+/// `brush_on_gpu`, as for `sumi_speed_on_gpu`. Prints a Markdown table row.
+#[test]
+#[ignore = "a speed measurement; run by check.sh speed"]
+fn brush_speed_on_gpu() {
+    let gpu = Gpu::new();
+    let input: Vec<u32> = brush_inputs().iter().map(|v| v.to_bits()).collect();
+    let n = input.len() / 4;
+    let generated = gpu.prepare(&format!("{}\n{ENTRY_HEADER}\n{BRUSH_ENTRY}", include_str!("../src/brush.wesl")), &input, n, 2 * n);
+    let original = gpu.prepare(&format!("{}\n{ENTRY_HEADER}\n{BRUSH_ENTRY}", include_str!("brush_original.wgsl")), &input, n, 2 * n);
+    gpu.dispatch(&generated, false);
+    gpu.dispatch(&original, false);
+    let (mut g, mut o) = (Vec::new(), Vec::new());
+    for _ in 0..31 {
+        let t = std::time::Instant::now();
+        gpu.dispatch(&generated, false);
+        g.push(t.elapsed());
+        let t = std::time::Instant::now();
+        gpu.dispatch(&original, false);
+        o.push(t.elapsed());
+    }
+    g.sort();
+    o.sort();
+    let per = |d: std::time::Duration| d.as_secs_f64() * 1e9 / n as f64;
+    let (g, o) = (per(g[g.len() / 2]), per(o[o.len() / 2]));
+    println!("gpu speed: | brush stroke (cv_stroke_lift, cv_stroke_width), {n} items | tests/brush_original.wgsl | {g:.3} | {o:.3} | {:.3} |", g / o);
+}
+
+/// The compute entries of the colour grading: `t` -> the 9 entries of grading_in, white_balance
+/// and grading_out (27 words, row by row); and (mid_point, roundness, feather, width, height) -> the
+/// three vignette parameters.
+fn grading_entry() -> String {
+    let mut body = String::new();
+    for (k, f) in ["grading_in", "white_balance", "grading_out"].iter().enumerate() {
+        for i in 0..3 {
+            for j in 0..3 {
+                let arg = if *f == "grading_out" { "" } else { "t" };
+                body += &format!("    output[27u * i + {}u] = bitcast<u32>({f}_{i}{j}({arg}));\n", 9 * k + 3 * i + j);
+            }
+        }
+    }
+    format!(
+        "
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {{
+    let i = gid.y * groups.x * 64u + gid.x;
+    if i >= arrayLength(&input) {{ return; }}
+    let t = bitcast<f32>(input[i]);
+{body}}}
+"
+    )
+}
+
+const VIGNETTE_ENTRY: &str = "
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {
+    let i = gid.y * groups.x * 64u + gid.x;
+    if 5u * i + 4u >= arrayLength(&input) { return; }
+    let m = bitcast<f32>(input[5u * i]);
+    let r = bitcast<f32>(input[5u * i + 1u]);
+    let f = bitcast<f32>(input[5u * i + 2u]);
+    output[3u * i] = bitcast<u32>(vignette_mid_point(m, r, f));
+    output[3u * i + 1u] = bitcast<u32>(vignette_radius(r, f));
+    output[3u * i + 2u] = bitcast<u32>(vignette_aspect(r, input[5u * i + 3u], input[5u * i + 4u]));
+}
+";
+
+/// The temperatures of `grading_on_gpu`: every 4096th f32 bit pattern in [-1, 1] (both signs), every
+/// 2^20-th bit pattern of all 2^32, and the edges.
+fn grading_temperatures() -> Vec<f32> {
+    let mut v = Vec::new();
+    for b in (0..=0x3F80_0000u32).step_by(4096) {
+        v.extend([f32::from_bits(b), f32::from_bits(b | 0x8000_0000)]);
+    }
+    v.extend((0..4096u32).map(|i| f32::from_bits(i << 20 | 0x5678)));
+    v.extend([1.0, -1.0, f32::INFINITY, f32::NEG_INFINITY, f32::NAN]);
+    v
+}
+
+/// 2^20 random vignette inputs: mid_point, roundness, feather in [-0.5, 1.5), width and height in
+/// [0, 16384).
+fn vignette_inputs() -> Vec<u32> {
+    spread(0x7161_E77E, 1 << 20)
+        .into_iter()
+        .flat_map(|x| {
+            let u = |k: u32| (((x >> (16 * k)) & 0xFFFF) as f32 / 65536.0 * 2.0 - 0.5).to_bits();
+            [u(0), u(1), u(2), ((x >> 48) & 0x3FFF) as u32, ((x >> 34) & 0x3FFF) as u32]
+        })
+        .collect()
+}
+
+/// The tolerated distance of the generated grading WESL from the generated Rust on lavapipe
+/// (grading-manifest.json cpu_gpu_measured), the measured maxima rounded up: the absolute
+/// difference of a matrix entry (1.606e-6 measured), the absolute difference of
+/// `vignette_aspect` (1.953e-3 measured, one ULP of 16384) and the ULP distance of
+/// `vignette_mid_point` and `vignette_radius` (0 measured: no mismatch, since a mismatch of
+/// two finite values of one sign is at least 1 ULP and any other mismatch counts as `u32::MAX`).
+/// The entries of `grading_out` must also have no mismatch. A measurement on these inputs, not a
+/// bound. Where lavapipe departs from one rounding per operation is not isolated (fused
+/// multiply-add or reassociation of the sums of products, GAPS.md).
+const GRADING_GPU_TOLERANCE: (f64, f64, u32) = (1.7e-6, 2.0e-3, 0);
+
+/// The generated colour grading (src/grading.wesl) on the GPU against the generated Rust
+/// (src/grading.rs), which tests/grading.rs finds equal to the original on the CPU. There is no
+/// GPU original. Asserts the tolerance `GRADING_GPU_TOLERANCE`, and that `grading_out` equals the
+/// generated Rust bit for bit. GRADING_WESL replaces
+/// src/grading.wesl by another file (the negative control of check.sh).
+#[test]
+fn grading_on_gpu() {
+    use koukan_evident_rng::grading as g;
+    let module = match std::env::var("GRADING_WESL") {
+        Ok(path) => std::fs::read_to_string(&path).expect("cannot read GRADING_WESL"),
+        Err(_) => include_str!("../src/grading.wesl").to_string(),
+    };
+    let gpu = Gpu::new();
+    let f = |w: Vec<u32>| -> Vec<f32> { w.into_iter().map(f32::from_bits).collect() };
+    let ts = grading_temperatures();
+    let input: Vec<u32> = ts.iter().map(|v| v.to_bits()).collect();
+    let gpu_m = f(gpu.run(&format!("{module}\n{ENTRY_HEADER}\n{}", grading_entry()), &input, ts.len(), 27 * ts.len()));
+    let gi: [[fn(f32) -> f32; 3]; 3] = [
+        [g::grading_in_00, g::grading_in_01, g::grading_in_02],
+        [g::grading_in_10, g::grading_in_11, g::grading_in_12],
+        [g::grading_in_20, g::grading_in_21, g::grading_in_22],
+    ];
+    let wb: [[fn(f32) -> f32; 3]; 3] = [
+        [g::white_balance_00, g::white_balance_01, g::white_balance_02],
+        [g::white_balance_10, g::white_balance_11, g::white_balance_12],
+        [g::white_balance_20, g::white_balance_21, g::white_balance_22],
+    ];
+    let go: [[fn() -> f32; 3]; 3] = [
+        [g::grading_out_00, g::grading_out_01, g::grading_out_02],
+        [g::grading_out_10, g::grading_out_11, g::grading_out_12],
+        [g::grading_out_20, g::grading_out_21, g::grading_out_22],
+    ];
+    let cpu_m: Vec<f32> = ts
+        .iter()
+        .flat_map(|&t| {
+            let mut o = Vec::with_capacity(27);
+            for i in 0..3 {
+                for j in 0..3 {
+                    o.push(gi[i][j](t));
+                }
+            }
+            for i in 0..3 {
+                for j in 0..3 {
+                    o.push(wb[i][j](t));
+                }
+            }
+            for row in &go {
+                for h in row {
+                    o.push(h());
+                }
+            }
+            o
+        })
+        .collect();
+    let names: Vec<String> = ["grading_in", "white_balance", "grading_out"]
+        .iter()
+        .flat_map(|f| (0..9).map(move |k| format!("{f}_{}{}", k / 3, k % 3)))
+        .collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let stats = report_named("grading generated-gpu-vs-cpu", &names, &gpu_m, &cpu_m);
+    let vin = vignette_inputs();
+    let n = vin.len() / 5;
+    let gpu_v = f(gpu.run(&format!("{module}\n{ENTRY_HEADER}\n{VIGNETTE_ENTRY}"), &vin, n, 3 * n));
+    let cpu_v: Vec<f32> = vin
+        .chunks_exact(5)
+        .flat_map(|c| {
+            let (m, r, fe) = (f32::from_bits(c[0]), f32::from_bits(c[1]), f32::from_bits(c[2]));
+            [g::vignette_mid_point(m, r, fe), g::vignette_radius(r, fe), g::vignette_aspect(r, c[3], c[4])]
+        })
+        .collect();
+    let vstats = report_named("grading generated-gpu-vs-cpu", &["vignette_mid_point", "vignette_radius", "vignette_aspect"], &gpu_v, &cpu_v);
+    let bad: usize = stats.iter().chain(&vstats).map(|s| s.0).sum();
+    println!("gpu grading: {} words, {bad} mismatched", gpu_m.len() + gpu_v.len());
+    let mut failed: Vec<&str> = stats
+        .iter()
+        .zip(&names)
+        .filter(|(s, n)| s.2 > GRADING_GPU_TOLERANCE.0 || (n.starts_with("grading_out_") && s.0 > 0))
+        .map(|(_, n)| *n)
+        .collect();
+    if vstats[0].1 > GRADING_GPU_TOLERANCE.2 {
+        failed.push("vignette_mid_point");
+    }
+    if vstats[1].1 > GRADING_GPU_TOLERANCE.2 {
+        failed.push("vignette_radius");
+    }
+    if vstats[2].2 > GRADING_GPU_TOLERANCE.1 {
+        failed.push("vignette_aspect");
+    }
+    assert!(failed.is_empty(), "GPU grading beyond the tolerance from the generated Rust: {failed:?}");
+}
+
+/// The compute entry of a stroke-mark kernel: item `i` reads `inw` arguments `a0, a1, ...` from
+/// words `inw i ..` and writes `outw` words from word `outw i` (`o`); `body` calls the functions.
+fn marks_entry(inw: u32, outw: u32, body: &str) -> String {
+    let args: String = (0..inw).map(|j| format!("    let a{j} = bitcast<f32>(input[{inw}u * i + {j}u]);\n")).collect();
+    format!(
+        "
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {{
+    let i = gid.y * groups.x * 64u + gid.x;
+    if {inw}u * i + {}u >= arrayLength(&input) {{ return; }}
+{args}    let o = {outw}u * i;
+{body}
+}}
+",
+        inw - 1
+    )
+}
+
+/// `cv_stroke_paint` of the generated parts in WGSL, with the GPU's `pow` and `sin`.
+const MARKS_PAINT_WGSL: &str = "cv_stroke_paint_compose(a0, cv_stroke_paint_along(a1), a2, a4, a5, a7, pow(cv_stroke_paint_along(a1), cv_stroke_paint_exponent(a2)), sin(cv_stroke_paint_phase(a3, a5, a6)), cv_stroke_paint_start_heap(cv_stroke_paint_along(a1)), cv_stroke_paint_end_heap(cv_stroke_paint_along(a1), a2))";
+
+/// The stroke-mark kernels: name, words in, generated body and names of its outputs, original
+/// body and names of its outputs. The paint kernel reads (a, t, speed, v, u, wide, h2, h3) and,
+/// as a8 and a9, `rise` and `wave` computed on the CPU from the generated Rust, so that its
+/// `cv_stroke_paint_compose` is compared without the GPU's `pow` and `sin`; `paint_gpu_builtins`
+/// is the whole composition with the GPU's `pow` and `sin`.
+const MARKS_KERNELS: [(&str, u32, &str, &[&str], &str); 4] = [
+    ("bend", 4, "    output[o] = bitcast<u32>(cv_stroke_bend(a0, a1, a2, a3));", &["cv_stroke_bend"], "    output[o] = bitcast<u32>(cv_stroke_bend(a0, a1, a2, a3));"),
+    ("split", 6, "    output[o] = bitcast<u32>(cv_stroke_split(a0, a1, a2, a3, a4, a5));", &["cv_stroke_split"], "    output[o] = bitcast<u32>(cv_stroke_split(a0, a1, a2, a3, a4, a5));"),
+    (
+        "outline",
+        8,
+        "    output[o] = bitcast<u32>(cv_stroke_outline(a0, a1, a2, a3, a4, a5, a6, a7));",
+        &["cv_stroke_outline"],
+        "    output[o] = bitcast<u32>(cv_stroke_outline(a0, a1, a2, a3, a4, a5, a6, a7));",
+    ),
+    (
+        "paint",
+        10,
+        "    let along = cv_stroke_paint_along(a1);
+    output[o] = bitcast<u32>(along);
+    output[o + 1u] = bitcast<u32>(cv_stroke_paint_exponent(a2));
+    output[o + 2u] = bitcast<u32>(cv_stroke_paint_start_heap(along));
+    output[o + 3u] = bitcast<u32>(cv_stroke_paint_end_heap(along, a2));
+    output[o + 4u] = bitcast<u32>(cv_stroke_paint_phase(a3, a5, a6));
+    output[o + 5u] = bitcast<u32>(cv_stroke_paint_compose(a0, along, a2, a4, a5, a7, a8, a9, cv_stroke_paint_start_heap(along), cv_stroke_paint_end_heap(along, a2)));
+    output[o + 6u] = bitcast<u32>(PAINT);",
+        &[
+            "cv_stroke_paint_along",
+            "cv_stroke_paint_exponent",
+            "cv_stroke_paint_start_heap",
+            "cv_stroke_paint_end_heap",
+            "cv_stroke_paint_phase",
+            "cv_stroke_paint_compose",
+            "paint_gpu_builtins",
+        ],
+        "    output[o] = bitcast<u32>(cv_stroke_paint(a0, a1, a2, a3, a4, a5, a6, a7));",
+    ),
+];
+
+/// The hand copy of the original with what it imports: tests/brush_original.wgsl
+/// (`cv_stroke_lift`) and tests/color_original.wgsl (`value_noise`).
+fn marks_original() -> String {
+    format!("{}\n{}\n{}", include_str!("brush_original.wgsl"), include_str!("color_original.wgsl"), include_str!("marks_original.wgsl"))
+}
+
+#[path = "common/marks_reading.rs"]
+mod marks_orig;
+use orig as color_orig;
+
+/// 2^20 random inputs of kernel `k`, every argument random: the ranges of tests/marks.rs (or
+/// `[-64, 64)` for every 8th input), and for the paint kernel `rise` and `wave` from the generated
+/// Rust.
+fn marks_inputs(k: usize) -> Vec<f32> {
+    const R: [&[(f32, f32)]; 4] = [
+        &[(-4.0, 4.0), (-1.5, 1.5), (-4.0, 4.0), (0.0, 8.0)],
+        &[(-1.5, 1.5), (-8.0, 8.0), (0.0, 8.0), (0.0, 1.0), (0.0, 1.0), (0.0, 1.0)],
+        &[(-8.0, 8.0), (-8.0, 8.0), (0.0, 4.0), (-1.0, 8.0), (0.0, 1.0), (0.0, 2.0), (-2.0, 2.0), (0.0, 1.0)],
+        &[(-0.5, 1.5), (-1.5, 1.5), (-0.5, 1.5), (-8.0, 8.0), (-8.0, 8.0), (0.0, 8.0), (0.0, 1.0), (0.0, 1.0)],
+    ];
+    let ranges = R[k];
+    let words = spread(0x3A2C_5EED ^ k as u64, (1 << 20) * ranges.len());
+    let mut v = Vec::new();
+    for (i, w) in words.chunks_exact(ranges.len()).enumerate() {
+        let a: Vec<f32> = w
+            .iter()
+            .zip(ranges)
+            .map(|(&x, &(lo, hi))| {
+                let (lo, hi) = if i % 8 == 7 { (-64.0, 64.0) } else { (lo, hi) };
+                lo + (hi - lo) * ((x >> 40) as f32 / (1u64 << 24) as f32)
+            })
+            .collect();
+        v.extend(&a);
+        if k == 3 {
+            use koukan_evident_rng::marks::*;
+            let along = cv_stroke_paint_along(a[1]);
+            v.extend([along.powf(cv_stroke_paint_exponent(a[2])), cv_stroke_paint_phase(a[3], a[5], a[6]).sin()]);
+        }
+    }
+    v
+}
+
+/// The generated stroke marks on the CPU, in the output layout of the generated kernel `k`.
+fn marks_cpu(k: usize, x: &[f32], inw: usize) -> Vec<f32> {
+    use koukan_evident_rng::marks::*;
+    x.chunks_exact(inw)
+        .flat_map(|a| match k {
+            0 => vec![cv_stroke_bend(a[0], a[1], a[2], a[3])],
+            1 => vec![cv_stroke_split(a[0], a[1], a[2], a[3], a[4], a[5])],
+            2 => vec![cv_stroke_outline(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7])],
+            _ => {
+                let along = cv_stroke_paint_along(a[1]);
+                let (s, e) = (cv_stroke_paint_start_heap(along), cv_stroke_paint_end_heap(along, a[2]));
+                let c = cv_stroke_paint_compose(a[0], along, a[2], a[4], a[5], a[7], a[8], a[9], s, e);
+                vec![along, cv_stroke_paint_exponent(a[2]), s, e, cv_stroke_paint_phase(a[3], a[5], a[6]), c, c]
+            }
+        })
+        .collect()
+}
+
+/// The CPU reading of the original (tests/common/marks_reading.rs, Rust's libm), one word per item.
+fn marks_original_cpu(k: usize, x: &[f32], inw: usize) -> Vec<f32> {
+    x.chunks_exact(inw)
+        .map(|a| match k {
+            0 => marks_orig::cv_stroke_bend(a[0], a[1], a[2], a[3]),
+            1 => marks_orig::cv_stroke_split(a[0], a[1], a[2], a[3], a[4], a[5]),
+            2 => marks_orig::cv_stroke_outline(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]),
+            _ => marks_orig::cv_stroke_paint(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]),
+        })
+        .collect()
+}
+
+/// The tolerated distance in ULP of the generated marks WESL from the generated Rust on lavapipe
+/// (marks-manifest.json cpu_gpu_measured), per generated function in the order of the kernels
+/// (`paint_gpu_builtins` is not asserted): the measured maxima (a measurement on these inputs, not
+/// a bound).
+const MARKS_GPU_TOLERANCE: [(&str, u32); 9] = [
+    ("cv_stroke_bend", 0),
+    ("cv_stroke_split", 571),
+    ("cv_stroke_outline", 65536),
+    ("cv_stroke_paint_along", 0),
+    ("cv_stroke_paint_exponent", 0),
+    ("cv_stroke_paint_start_heap", 0),
+    ("cv_stroke_paint_end_heap", 0),
+    ("cv_stroke_paint_phase", 0),
+    ("cv_stroke_paint_compose", 0),
+];
+
+/// The generated stroke marks (src/marks.wesl) on the GPU against the generated Rust
+/// (src/marks.rs), and the original (tests/marks_original.wgsl) on the GPU against its CPU
+/// reading and against the generated code. Asserts that every generated function is within
+/// `MARKS_GPU_TOLERANCE` of the generated Rust; only prints the rest. MARKS_WESL replaces
+/// src/marks.wesl by another file (the negative control of check.sh).
+#[test]
+fn marks_on_gpu() {
+    let module = match std::env::var("MARKS_WESL") {
+        Ok(path) => std::fs::read_to_string(&path).expect("cannot read MARKS_WESL"),
+        Err(_) => include_str!("../src/marks.wesl").to_string(),
+    };
+    let original = marks_original();
+    let gpu = Gpu::new();
+    let f = |w: Vec<u32>| -> Vec<f32> { w.into_iter().map(f32::from_bits).collect() };
+    let mut failed = Vec::new();
+    for (k, (_, inw, body, names, body_orig)) in MARKS_KERNELS.iter().enumerate() {
+        let x = marks_inputs(k);
+        let input: Vec<u32> = x.iter().map(|v| v.to_bits()).collect();
+        let n = x.len() / *inw as usize;
+        let outw = names.len() as u32;
+        let body = body.replace("PAINT", MARKS_PAINT_WGSL);
+        let gen_gpu = f(gpu.run(&format!("{module}\n{ENTRY_HEADER}\n{}", marks_entry(*inw, outw, &body)), &input, n, n * outw as usize));
+        let orig_gpu = f(gpu.run(&format!("{original}\n{ENTRY_HEADER}\n{}", marks_entry(*inw, 1, body_orig)), &input, n, n));
+        let gen_cpu = marks_cpu(k, &x, *inw as usize);
+        let orig_cpu = marks_original_cpu(k, &x, *inw as usize);
+        let stats = report_named("marks generated-gpu-vs-cpu", names, &gen_gpu, &gen_cpu);
+        report_named("marks original-gpu-vs-cpu", &[if k == 3 { "cv_stroke_paint" } else { names[0] }], &orig_gpu, &orig_cpu);
+        let last = |v: &[f32]| -> Vec<f32> { v.iter().skip(outw as usize - 1).step_by(outw as usize).copied().collect() };
+        report_named("marks generated-gpu-vs-original-gpu", &[names[names.len() - 1]], &last(&gen_gpu), &orig_gpu);
+        report_named("marks generated-cpu-vs-original-cpu", &[names[names.len() - 1]], &last(&gen_cpu), &orig_cpu);
+        for (s, fname) in stats.iter().zip(names.iter()) {
+            if let Some((_, tol)) = MARKS_GPU_TOLERANCE.iter().find(|(n, _)| n == fname) {
+                if s.1 > *tol {
+                    failed.push(*fname);
+                }
+            }
+        }
+    }
+    assert!(failed.is_empty(), "GPU marks beyond the tolerance from the generated Rust: {failed:?}");
+}
+
+/// Speed of the generated stroke marks against the original on the GPU, per kernel of
+/// `marks_on_gpu` (its inputs; the generated paint as the whole composition with the GPU's `pow`
+/// and `sin`), as for `sumi_speed_on_gpu`. Prints Markdown table rows.
+#[test]
+#[ignore = "a speed measurement; run by check.sh speed"]
+fn marks_speed_on_gpu() {
+    let gpu = Gpu::new();
+    let original = marks_original();
+    for (k, (name, inw, body, _, body_orig)) in MARKS_KERNELS.iter().enumerate() {
+        let input: Vec<u32> = marks_inputs(k).iter().map(|v| v.to_bits()).collect();
+        let n = input.len() / *inw as usize;
+        let body = if k == 3 { format!("    output[o] = bitcast<u32>({MARKS_PAINT_WGSL});") } else { body.to_string() };
+        let generated = gpu.prepare(&format!("{}\n{ENTRY_HEADER}\n{}", include_str!("../src/marks.wesl"), marks_entry(*inw, 1, &body)), &input, n, n);
+        let original = gpu.prepare(&format!("{original}\n{ENTRY_HEADER}\n{}", marks_entry(*inw, 1, body_orig)), &input, n, n);
+        gpu.dispatch(&generated, false);
+        gpu.dispatch(&original, false);
+        let (mut g, mut o) = (Vec::new(), Vec::new());
+        for _ in 0..31 {
+            let t = std::time::Instant::now();
+            gpu.dispatch(&generated, false);
+            g.push(t.elapsed());
+            let t = std::time::Instant::now();
+            gpu.dispatch(&original, false);
+            o.push(t.elapsed());
+        }
+        g.sort();
+        o.sort();
+        let per = |d: std::time::Duration| d.as_secs_f64() * 1e9 / n as f64;
+        let (g, o) = (per(g[g.len() / 2]), per(o[o.len() / 2]));
+        println!("gpu speed: | stroke mark `{name}`, {n} items | tests/marks_original.wgsl | {g:.3} | {o:.3} | {:.3} |", g / o);
+    }
+}

@@ -1,0 +1,1138 @@
+grading grading_in_00 bfc00000 3f1cf74c
+grading white_balance_00 bfc00000 3f79262f
+grading grading_in_01 bfc00000 3e953907
+grading white_balance_01 bfc00000 bd967c20
+grading grading_in_02 bfc00000 3d1b0d1c
+grading white_balance_02 bfc00000 bc514970
+grading grading_in_10 bfc00000 3d9667f3
+grading white_balance_10 bfc00000 3bda1670
+grading grading_in_11 bfc00000 3f6f2e67
+grading white_balance_11 bfc00000 3f82b85e
+grading grading_in_12 bfc00000 bb605133
+grading white_balance_12 bfc00000 bc8f4aae
+grading grading_in_20 bfc00000 3cb05215
+grading white_balance_20 bfc00000 3bb63920
+grading grading_in_21 bfc00000 3debda0f
+grading white_balance_21 bfc00000 3cf228a0
+grading grading_in_22 bfc00000 3f887156
+grading white_balance_22 bfc00000 3f989cd2
+grading grading_in_00 bfb80000 3f1cf74c
+grading white_balance_00 bfb80000 3f79262f
+grading grading_in_01 bfb80000 3e953907
+grading white_balance_01 bfb80000 bd967c20
+grading grading_in_02 bfb80000 3d1b0d1c
+grading white_balance_02 bfb80000 bc514970
+grading grading_in_10 bfb80000 3d9667f3
+grading white_balance_10 bfb80000 3bda1670
+grading grading_in_11 bfb80000 3f6f2e67
+grading white_balance_11 bfb80000 3f82b85e
+grading grading_in_12 bfb80000 bb605133
+grading white_balance_12 bfb80000 bc8f4aae
+grading grading_in_20 bfb80000 3cb05215
+grading white_balance_20 bfb80000 3bb63920
+grading grading_in_21 bfb80000 3debda0f
+grading white_balance_21 bfb80000 3cf228a0
+grading grading_in_22 bfb80000 3f887156
+grading white_balance_22 bfb80000 3f989cd2
+grading grading_in_00 bfb00000 3f1cf74c
+grading white_balance_00 bfb00000 3f79262f
+grading grading_in_01 bfb00000 3e953907
+grading white_balance_01 bfb00000 bd967c20
+grading grading_in_02 bfb00000 3d1b0d1c
+grading white_balance_02 bfb00000 bc514970
+grading grading_in_10 bfb00000 3d9667f3
+grading white_balance_10 bfb00000 3bda1670
+grading grading_in_11 bfb00000 3f6f2e67
+grading white_balance_11 bfb00000 3f82b85e
+grading grading_in_12 bfb00000 bb605133
+grading white_balance_12 bfb00000 bc8f4aae
+grading grading_in_20 bfb00000 3cb05215
+grading white_balance_20 bfb00000 3bb63920
+grading grading_in_21 bfb00000 3debda0f
+grading white_balance_21 bfb00000 3cf228a0
+grading grading_in_22 bfb00000 3f887156
+grading white_balance_22 bfb00000 3f989cd2
+grading grading_in_00 bfa80000 3f1cf74c
+grading white_balance_00 bfa80000 3f79262f
+grading grading_in_01 bfa80000 3e953907
+grading white_balance_01 bfa80000 bd967c20
+grading grading_in_02 bfa80000 3d1b0d1c
+grading white_balance_02 bfa80000 bc514970
+grading grading_in_10 bfa80000 3d9667f3
+grading white_balance_10 bfa80000 3bda1670
+grading grading_in_11 bfa80000 3f6f2e67
+grading white_balance_11 bfa80000 3f82b85e
+grading grading_in_12 bfa80000 bb605133
+grading white_balance_12 bfa80000 bc8f4aae
+grading grading_in_20 bfa80000 3cb05215
+grading white_balance_20 bfa80000 3bb63920
+grading grading_in_21 bfa80000 3debda0f
+grading white_balance_21 bfa80000 3cf228a0
+grading grading_in_22 bfa80000 3f887156
+grading white_balance_22 bfa80000 3f989cd2
+grading grading_in_00 bfa00000 3f1cf74c
+grading white_balance_00 bfa00000 3f79262f
+grading grading_in_01 bfa00000 3e953907
+grading white_balance_01 bfa00000 bd967c20
+grading grading_in_02 bfa00000 3d1b0d1c
+grading white_balance_02 bfa00000 bc514970
+grading grading_in_10 bfa00000 3d9667f3
+grading white_balance_10 bfa00000 3bda1670
+grading grading_in_11 bfa00000 3f6f2e67
+grading white_balance_11 bfa00000 3f82b85e
+grading grading_in_12 bfa00000 bb605133
+grading white_balance_12 bfa00000 bc8f4aae
+grading grading_in_20 bfa00000 3cb05215
+grading white_balance_20 bfa00000 3bb63920
+grading grading_in_21 bfa00000 3debda0f
+grading white_balance_21 bfa00000 3cf228a0
+grading grading_in_22 bfa00000 3f887156
+grading white_balance_22 bfa00000 3f989cd2
+grading grading_in_00 bf980000 3f1cf74c
+grading white_balance_00 bf980000 3f79262f
+grading grading_in_01 bf980000 3e953907
+grading white_balance_01 bf980000 bd967c20
+grading grading_in_02 bf980000 3d1b0d1c
+grading white_balance_02 bf980000 bc514970
+grading grading_in_10 bf980000 3d9667f3
+grading white_balance_10 bf980000 3bda1670
+grading grading_in_11 bf980000 3f6f2e67
+grading white_balance_11 bf980000 3f82b85e
+grading grading_in_12 bf980000 bb605133
+grading white_balance_12 bf980000 bc8f4aae
+grading grading_in_20 bf980000 3cb05215
+grading white_balance_20 bf980000 3bb63920
+grading grading_in_21 bf980000 3debda0f
+grading white_balance_21 bf980000 3cf228a0
+grading grading_in_22 bf980000 3f887156
+grading white_balance_22 bf980000 3f989cd2
+grading grading_in_00 bf900000 3f1cf74c
+grading white_balance_00 bf900000 3f79262f
+grading grading_in_01 bf900000 3e953907
+grading white_balance_01 bf900000 bd967c20
+grading grading_in_02 bf900000 3d1b0d1c
+grading white_balance_02 bf900000 bc514970
+grading grading_in_10 bf900000 3d9667f3
+grading white_balance_10 bf900000 3bda1670
+grading grading_in_11 bf900000 3f6f2e67
+grading white_balance_11 bf900000 3f82b85e
+grading grading_in_12 bf900000 bb605133
+grading white_balance_12 bf900000 bc8f4aae
+grading grading_in_20 bf900000 3cb05215
+grading white_balance_20 bf900000 3bb63920
+grading grading_in_21 bf900000 3debda0f
+grading white_balance_21 bf900000 3cf228a0
+grading grading_in_22 bf900000 3f887156
+grading white_balance_22 bf900000 3f989cd2
+grading grading_in_00 bf880000 3f1cf74c
+grading white_balance_00 bf880000 3f79262f
+grading grading_in_01 bf880000 3e953907
+grading white_balance_01 bf880000 bd967c20
+grading grading_in_02 bf880000 3d1b0d1c
+grading white_balance_02 bf880000 bc514970
+grading grading_in_10 bf880000 3d9667f3
+grading white_balance_10 bf880000 3bda1670
+grading grading_in_11 bf880000 3f6f2e67
+grading white_balance_11 bf880000 3f82b85e
+grading grading_in_12 bf880000 bb605133
+grading white_balance_12 bf880000 bc8f4aae
+grading grading_in_20 bf880000 3cb05215
+grading white_balance_20 bf880000 3bb63920
+grading grading_in_21 bf880000 3debda0f
+grading white_balance_21 bf880000 3cf228a0
+grading grading_in_22 bf880000 3f887156
+grading white_balance_22 bf880000 3f989cd2
+grading grading_in_00 bf800000 3f1cf74c
+grading white_balance_00 bf800000 3f79262f
+grading grading_in_01 bf800000 3e953907
+grading white_balance_01 bf800000 bd967c20
+grading grading_in_02 bf800000 3d1b0d1c
+grading white_balance_02 bf800000 bc514970
+grading grading_in_10 bf800000 3d9667f3
+grading white_balance_10 bf800000 3bda1670
+grading grading_in_11 bf800000 3f6f2e67
+grading white_balance_11 bf800000 3f82b85e
+grading grading_in_12 bf800000 bb605133
+grading white_balance_12 bf800000 bc8f4aae
+grading grading_in_20 bf800000 3cb05215
+grading white_balance_20 bf800000 3bb63920
+grading grading_in_21 bf800000 3debda0f
+grading white_balance_21 bf800000 3cf228a0
+grading grading_in_22 bf800000 3f887156
+grading white_balance_22 bf800000 3f989cd2
+grading grading_in_00 bf700000 3f1d33a2
+grading white_balance_00 bf700000 3f799694
+grading grading_in_01 bf700000 3e967620
+grading white_balance_01 bf700000 bd8cdd82
+grading grading_in_02 bf700000 3d1c7db4
+grading white_balance_02 bf700000 bc43b7c8
+grading grading_in_10 bf700000 3d95d7a5
+grading white_balance_10 bf700000 3bcc3485
+grading grading_in_11 bf700000 3f6ef128
+grading white_balance_11 bf700000 3f828c4b
+grading grading_in_12 bf700000 bb1f9117
+grading white_balance_12 bf700000 bc85b4aa
+grading grading_in_20 bf700000 3cad86a4
+grading white_balance_20 bf700000 3baa135c
+grading grading_in_21 bf700000 3de82763
+grading white_balance_21 bf700000 3ce20500
+grading grading_in_22 bf700000 3f86fe16
+grading white_balance_22 bf700000 3f96f9fc
+grading grading_in_00 bf600000 3f1d6fc8
+grading white_balance_00 bf600000 3f7a06a3
+grading grading_in_01 bf600000 3e97b25d
+grading white_balance_01 bf600000 bd834575
+grading grading_in_02 bf600000 3d1decc8
+grading white_balance_02 bf600000 bc363700
+grading grading_in_10 bf600000 3d954790
+grading white_balance_10 bf600000 3bbe5972
+grading grading_in_11 bf600000 3f6eb3f8
+grading white_balance_11 bf600000 3f826046
+grading grading_in_12 bf600000 babedf72
+grading white_balance_12 bf600000 bc786cf3
+grading grading_in_20 bf600000 3caac18c
+grading white_balance_20 bf600000 3b9e0a14
+grading grading_in_21 bf600000 3de47d1b
+grading white_balance_21 bf600000 3cd20704
+grading grading_in_22 bf600000 3f858e12
+grading white_balance_22 bf600000 3f955ace
+grading grading_in_00 bf500000 3f1dabc4
+grading white_balance_00 bf500000 3f7a7662
+grading grading_in_01 bf500000 3e98edce
+grading white_balance_01 bf500000 bd736750
+grading grading_in_02 bf500000 3d1f5a6c
+grading white_balance_02 bf500000 bc28c6d0
+grading grading_in_10 bf500000 3d94b7be
+grading white_balance_10 bf500000 3bb085aa
+grading grading_in_11 bf500000 3f6e76d9
+grading white_balance_11 bf500000 3f823450
+grading grading_in_12 bf500000 b9ff5fc8
+grading white_balance_12 bf500000 bc659ff5
+grading grading_in_20 bf500000 3ca802ca
+grading white_balance_20 bf500000 3b921d1c
+grading grading_in_21 bf500000 3de0db33
+grading white_balance_21 bf500000 3cc22e8c
+grading grading_in_22 bf500000 3f84214a
+grading white_balance_22 bf500000 3f93bf46
+grading grading_in_00 bf400000 3f1de799
+grading white_balance_00 bf400000 3f7ae5da
+grading grading_in_01 bf400000 3e9a2880
+grading white_balance_01 bf400000 bd604efa
+grading grading_in_02 bf400000 3d20c6b8
+grading white_balance_02 bf400000 bc1b6648
+grading grading_in_10 bf400000 3d94281d
+grading white_balance_10 bf400000 3ba2b75c
+grading grading_in_11 bf400000 3f6e39c1
+grading white_balance_11 bf400000 3f820862
+grading grading_in_12 bf400000 39f7e158
+grading white_balance_12 bf400000 bc5301c5
+grading grading_in_20 bf400000 3ca54a46
+grading white_balance_20 bf400000 3b864c24
+grading grading_in_21 bf400000 3ddd418a
+grading white_balance_21 bf400000 3cb27b14
+grading grading_in_22 bf400000 3f82b7b0
+grading white_balance_22 bf400000 3f922754
+grading grading_in_00 bf300000 3f1e2345
+grading white_balance_00 bf300000 3f7b5504
+grading grading_in_01 bf300000 3e9b6264
+grading white_balance_01 bf300000 bd4d4322
+grading grading_in_02 bf300000 3d223194
+grading white_balance_02 bf300000 bc0e1610
+grading grading_in_10 bf300000 3d9398bb
+grading white_balance_10 bf300000 3b94effa
+grading grading_in_11 bf300000 3f6dfcb7
+grading white_balance_11 bf300000 3f81dc83
+grading grading_in_12 bf300000 3aba9718
+grading white_balance_12 bf300000 bc40917a
+grading grading_in_20 bf300000 3ca297e6
+grading white_balance_20 bf300000 3b752d38
+grading grading_in_21 bf300000 3dd9affe
+grading white_balance_21 bf300000 3ca2ebfc
+grading grading_in_22 bf300000 3f815137
+grading white_balance_22 bf300000 3f9092eb
+grading grading_in_00 bf200000 3f1e5ec8
+grading white_balance_00 bf200000 3f7bc3e7
+grading grading_in_01 bf200000 3e9c9b8f
+grading white_balance_01 bf200000 bd3a422f
+grading grading_in_02 bf200000 3d239b28
+grading white_balance_02 bf200000 bc00d4c8
+grading grading_in_10 bf200000 3d93097b
+grading white_balance_10 bf200000 3b872d64
+grading grading_in_11 bf200000 3f6dbfb3
+grading white_balance_11 bf200000 3f81b0ab
+grading grading_in_12 bf200000 3b1b00f0
+grading white_balance_12 bf200000 bc2e4f7f
+grading grading_in_20 bf200000 3c9feba3
+grading white_balance_20 bf200000 3b5df938
+grading grading_in_21 bf200000 3dd62689
+grading white_balance_21 bf200000 3c938138
+grading grading_in_22 bf200000 3f7fdbb9
+grading white_balance_22 bf200000 3f8f0208
+grading grading_in_00 bf100000 3f1e9a29
+grading white_balance_00 bf100000 3f7c3287
+grading grading_in_01 bf100000 3e9dd408
+grading white_balance_01 bf100000 bd274c37
+grading grading_in_02 bf100000 3d250364
+grading white_balance_02 bf100000 bbe74670
+grading grading_in_10 bf100000 3d927a76
+grading white_balance_10 bf100000 3b72e1b3
+grading grading_in_11 bf100000 3f6d82bd
+grading white_balance_11 bf100000 3f8184e0
+grading grading_in_12 bf100000 3b58205a
+grading white_balance_12 bf100000 bc1c3aa0
+grading grading_in_20 bf100000 3c9d456e
+grading white_balance_20 bf100000 3b46fb48
+grading grading_in_21 bf100000 3dd2a514
+grading white_balance_21 bf100000 3c843a50
+grading grading_in_22 bf100000 3f7d1b33
+grading white_balance_22 bf100000 3f8d74a1
+grading grading_in_00 bf000000 3f1ed55e
+grading white_balance_00 bf000000 3f7ca0d8
+grading grading_in_01 bf000000 3e9f0bc1
+grading white_balance_01 bf000000 bd146183
+grading grading_in_02 bf000000 3d266a50
+grading white_balance_02 bf000000 bbcd0130
+grading grading_in_10 bf000000 3d91eba1
+grading white_balance_10 bf000000 3b577479
+grading grading_in_11 bf000000 3f6d45cc
+grading white_balance_11 bf000000 3f81591d
+grading grading_in_12 bf000000 3b8a5582
+grading white_balance_12 bf000000 bc0a5274
+grading grading_in_20 bf000000 3c9aa527
+grading white_balance_20 bf000000 3b303298
+grading grading_in_21 bf000000 3dcf2b73
+grading white_balance_21 bf000000 3c6a2d20
+grading grading_in_22 bf000000 3f7a60b3
+grading white_balance_22 bf000000 3f8beaa1
+grading grading_in_00 bee00000 3f1f106e
+grading white_balance_00 bee00000 3f7d0ee6
+grading grading_in_01 bee00000 3ea042c3
+grading white_balance_01 bee00000 bd0181c3
+grading grading_in_02 bee00000 3d27cfec
+grading white_balance_02 bee00000 bbb2da50
+grading grading_in_10 bee00000 3d915cfb
+grading white_balance_10 bee00000 3b3c121a
+grading grading_in_11 bee00000 3f6d08e3
+grading white_balance_11 bee00000 3f812d63
+grading grading_in_12 bee00000 3ba850c8
+grading white_balance_12 bee00000 bbf12d9d
+grading grading_in_20 bee00000 3c980ace
+grading white_balance_20 bee00000 3b199f18
+grading grading_in_21 bee00000 3dcbb9aa
+grading white_balance_21 bee00000 3c4c2c18
+grading grading_in_22 bee00000 3f77ac40
+grading white_balance_22 bee00000 3f8a640b
+grading grading_in_00 bec00000 3f1f4b58
+grading white_balance_00 bec00000 3f7d7cae
+grading grading_in_01 bec00000 3ea17916
+grading white_balance_01 bec00000 bcdd58a4
+grading grading_in_02 bec00000 3d293450
+grading white_balance_02 bec00000 bb98cff0
+grading grading_in_10 bec00000 3d90ce70
+grading white_balance_10 bec00000 3b20b7f7
+grading grading_in_11 bec00000 3f6ccbfe
+grading white_balance_11 bec00000 3f8101ae
+grading grading_in_12 bec00000 3bc60322
+grading white_balance_12 bec00000 bbce0e10
+grading grading_in_20 bec00000 3c957645
+grading white_balance_20 bec00000 3b033ff0
+grading grading_in_21 bec00000 3dc84f90
+grading white_balance_21 bec00000 3c2e7010
+grading grading_in_22 bec00000 3f74fdba
+grading white_balance_22 bec00000 3f88e0cd
+grading grading_in_00 bea00000 3f1f8620
+grading white_balance_00 bea00000 3f7dea37
+grading grading_in_01 bea00000 3ea2aed2
+grading white_balance_01 bea00000 bcb7bffa
+grading grading_in_02 bea00000 3d2a9774
+grading white_balance_02 bea00000 bb7dc500
+grading grading_in_10 bea00000 3d904016
+grading white_balance_10 bea00000 3b056892
+grading grading_in_11 bea00000 3f6c8f1d
+grading white_balance_11 bea00000 3f80d600
+grading grading_in_12 bea00000 3be36d74
+grading white_balance_12 bea00000 bbab4523
+grading grading_in_20 bea00000 3c92e780
+grading white_balance_20 bea00000 3ada28d0
+grading grading_in_21 bea00000 3dc4ed14
+grading white_balance_21 bea00000 3c10f888
+grading grading_in_22 bea00000 3f725510
+grading white_balance_22 bea00000 3f8760dd
+grading grading_in_00 be800000 3f1fc0c5
+grading white_balance_00 be800000 3f7e577e
+grading grading_in_01 be800000 3ea3e3dc
+grading white_balance_01 be800000 bc923ca2
+grading grading_in_02 be800000 3d2bf970
+grading white_balance_02 be800000 bb4a21c0
+grading grading_in_10 be800000 3d8fb1ec
+grading white_balance_10 be800000 3ad447d7
+grading grading_in_11 be800000 3f6c5244
+grading white_balance_11 be800000 3f80aa5c
+grading grading_in_12 be800000 3c004842
+grading white_balance_12 be800000 bb88d204
+grading grading_in_20 be800000 3c905e71
+grading white_balance_20 be800000 3aae3810
+grading grading_in_21 be800000 3dc19224
+grading white_balance_21 be800000 3be78970
+grading grading_in_22 be800000 3f6fb23a
+grading white_balance_22 be800000 3f85e438
+grading grading_in_00 be400000 3f1ffb44
+grading white_balance_00 be400000 3f7ec482
+grading grading_in_01 be400000 3ea51844
+grading white_balance_01 be400000 bc599834
+grading grading_in_02 be400000 3d2d5a20
+grading white_balance_02 be400000 bb16b8e0
+grading grading_in_10 be400000 3d8f23df
+grading white_balance_10 be400000 3a9dcf87
+grading grading_in_11 be400000 3f6c156a
+grading white_balance_11 be400000 3f807ebc
+grading grading_in_12 be400000 3c0eb621
+grading white_balance_12 be400000 bb4d6928
+grading grading_in_20 be400000 3c8ddb10
+grading white_balance_20 be400000 3a82ada0
+grading grading_in_21 be400000 3dbe3eb6
+grading white_balance_21 be400000 3bada900
+grading grading_in_22 be400000 3f6d152a
+grading white_balance_22 be400000 3f846ad4
+grading grading_in_00 be000000 3f2035a4
+grading white_balance_00 be000000 3f7f314d
+grading grading_in_01 be000000 3ea64c20
+grading white_balance_01 be000000 bc0ed868
+grading grading_in_02 be000000 3d2eb9c4
+grading white_balance_02 be000000 bac70580
+grading grading_in_10 be000000 3d8e95ee
+grading white_balance_10 be000000 3a4ecc74
+grading grading_in_11 be000000 3f6bd88f
+grading white_balance_11 be000000 3f80531d
+grading grading_in_12 be000000 3c1d011c
+grading white_balance_12 be000000 bb09d656
+grading grading_in_20 be000000 3c8b5d39
+grading white_balance_20 be000000 3a2f0d80
+grading grading_in_21 be000000 3dbaf298
+grading white_balance_21 be000000 3b689840
+grading grading_in_22 be000000 3f6a7dbd
+grading white_balance_22 be000000 3f82f4a0
+grading grading_in_00 bd800000 3f206fdf
+grading white_balance_00 bd800000 3f7f9dd2
+grading grading_in_01 bd800000 3ea77f52
+grading white_balance_01 bd800000 bb888133
+grading grading_in_02 bd800000 3d30183c
+grading white_balance_02 bd800000 ba420e80
+grading grading_in_10 bd800000 3d8e082b
+grading white_balance_10 bd800000 39c449c1
+grading grading_in_11 bd800000 3f6b9bb9
+grading white_balance_11 bd800000 3f802785
+grading grading_in_12 bd800000 3c2b29b3
+grading white_balance_12 bd800000 ba8dd210
+grading grading_in_20 bd800000 3c88e4e4
+grading white_balance_20 bd800000 39b30ac0
+grading grading_in_21 bd800000 3db7adc4
+grading white_balance_21 bd800000 3aedc940
+grading grading_in_22 bd800000 3f67ebeb
+grading white_balance_22 bd800000 3f818195
+grading grading_in_00 00000000 3f20a9fd
+grading white_balance_00 00000000 3f800514
+grading grading_in_01 00000000 3ea8b211
+grading white_balance_01 00000000 39c78f30
+grading grading_in_02 00000000 3d317590
+grading white_balance_02 00000000 3811b800
+grading grading_in_10 00000000 3d8d7a6c
+grading white_balance_10 00000000 b82742ac
+grading grading_in_11 00000000 3f6b5ed6
+grading white_balance_11 00000000 3f7ff7d4
+grading grading_in_12 00000000 3c392f7a
+grading white_balance_12 00000000 b8946580
+grading grading_in_20 00000000 3c86720f
+grading white_balance_20 00000000 37988000
+grading grading_in_21 00000000 3db47032
+grading white_balance_21 00000000 38c6e400
+grading grading_in_22 00000000 3f655fb1
+grading white_balance_22 00000000 3f8011b2
+grading grading_in_00 3d800000 3f215c70
+grading white_balance_00 3d800000 3f80ab65
+grading grading_in_01 3d800000 3eac6095
+grading white_balance_01 3d800000 3c6b2422
+grading grading_in_02 3d800000 3d35a434
+grading white_balance_02 3d800000 3b1dab40
+grading grading_in_10 3d800000 3d8bc607
+grading white_balance_10 3d800000 baac4a5c
+grading grading_in_11 3d800000 3f6aa309
+grading white_balance_11 3d800000 3f7eeafc
+grading grading_in_12 3d800000 3c639b46
+grading white_balance_12 3d800000 3b43c73c
+grading grading_in_20 3d800000 3c7e0d1b
+grading white_balance_20 3d800000 ba7be520
+grading grading_in_21 3d800000 3daa9e48
+grading white_balance_21 3d800000 bba78390
+grading grading_in_22 3d800000 3f5da66d
+grading white_balance_22 3d800000 3f776ce1
+grading grading_in_00 3e000000 3f220dc1
+grading white_balance_00 3e000000 3f8150b2
+grading grading_in_01 3e000000 3eb00a72
+grading white_balance_01 3e000000 3ce77c64
+grading grading_in_02 3e000000 3d39c918
+grading white_balance_02 3e000000 3b9ba008
+grading grading_in_10 3e000000 3d8a124b
+grading white_balance_10 3e000000 bb2974a3
+grading grading_in_11 3e000000 3f69e6f6
+grading white_balance_11 3e000000 3f7dde0f
+grading grading_in_12 3e000000 3c8666d2
+grading white_balance_12 3e000000 3bc32662
+grading grading_in_20 3e000000 3c6f997c
+grading white_balance_20 3e000000 bafac740
+grading grading_in_21 3e000000 3da10e09
+grading white_balance_21 3e000000 bc26c118
+grading grading_in_22 3e000000 3f561fa7
+grading white_balance_22 3e000000 3f6eef5d
+grading grading_in_00 3e400000 3f22be11
+grading white_balance_00 3e400000 3f81f517
+grading grading_in_01 3e400000 3eb3b050
+grading white_balance_01 3e400000 3d2c799d
+grading grading_in_02 3e400000 3d3de518
+grading white_balance_02 3e400000 3be792d8
+grading grading_in_10 3e400000 3d885ed7
+grading white_balance_10 3e400000 bb7c9d0d
+grading grading_in_11 3e400000 3f692a63
+grading white_balance_11 3e400000 3f7cd0be
+grading grading_in_12 3e400000 3c9a6818
+grading white_balance_12 3e400000 3c10c6c0
+grading grading_in_20 3e400000 3c6185ec
+grading white_balance_20 3e400000 bb3a1c54
+grading grading_in_21 3e400000 3d97bd42
+grading white_balance_21 3e400000 bc7782c8
+grading grading_in_22 3e400000 3f4ec9a0
+grading white_balance_22 3e400000 3f66a8de
+grading grading_in_00 3e800000 3f236d71
+grading white_balance_00 3e800000 3f8298a8
+grading grading_in_01 3e800000 3eb752cd
+grading white_balance_01 3e800000 3d6504b4
+grading grading_in_02 3e800000 3d41f8f0
+grading white_balance_02 3e800000 3c195e4c
+grading grading_in_10 3e800000 3d86ab81
+grading white_balance_10 3e800000 bba7d349
+grading grading_in_11 3e800000 3f686d3d
+grading white_balance_11 3e800000 3f7bc2eb
+grading grading_in_12 3e800000 3cadd5e3
+grading white_balance_12 3e800000 3c3e9702
+grading grading_in_20 3e800000 3c53cf62
+grading white_balance_20 3e800000 bb7530bc
+grading grading_in_21 3e800000 3d8ea9ef
+grading white_balance_21 3e800000 bca30c64
+grading grading_in_22 3e800000 3f47a2be
+grading white_balance_22 3e800000 3f5e9799
+grading grading_in_00 3ea00000 3f241bf9
+grading white_balance_00 3ea00000 3f833b7c
+grading grading_in_01 3ea00000 3ebaf289
+grading white_balance_01 3ea00000 3d8eb548
+grading grading_in_02 3ea00000 3d460530
+grading white_balance_02 3ea00000 3c3e94e8
+grading grading_in_10 3ea00000 3d84f7b6
+grading white_balance_10 3ea00000 bbd1544d
+grading grading_in_11 3ea00000 3f67af3d
+grading white_balance_11 3ea00000 3f7ab440
+grading grading_in_12 3ea00000 3cc0b410
+grading white_balance_12 3ea00000 3c6b0d42
+grading grading_in_20 3ea00000 3c4672f0
+grading white_balance_20 3ea00000 bb975644
+grading grading_in_21 3ea00000 3d85d222
+grading white_balance_21 3ea00000 bcc94974
+grading grading_in_22 3ea00000 3f40a979
+grading white_balance_22 3ea00000 3f56b9d2
+grading grading_in_00 3ec00000 3f24c9c8
+grading white_balance_00 3ec00000 3f83ddb0
+grading grading_in_01 3ec00000 3ebe9034
+grading white_balance_01 3ec00000 3daadb05
+grading grading_in_02 3ec00000 3d4a0acc
+grading white_balance_02 3ec00000 3c6375b8
+grading grading_in_10 3ec00000 3d834349
+grading white_balance_10 3ec00000 bbfad6d6
+grading grading_in_11 3ec00000 3f66f03a
+grading white_balance_11 3ec00000 3f79a47f
+grading grading_in_12 3ec00000 3cd306e3
+grading white_balance_12 3ec00000 3c8b19c1
+grading grading_in_20 3ec00000 3c396daa
+grading white_balance_20 3ec00000 bbb34e6a
+grading grading_in_21 3ec00000 3d7a67d1
+grading white_balance_21 3ec00000 bcee80fc
+grading grading_in_22 3ec00000 3f39dc45
+grading white_balance_22 3ec00000 3f4f0dca
+grading grading_in_00 3ee00000 3f2576f6
+grading white_balance_00 3ee00000 3f847f5c
+grading grading_in_01 3ee00000 3ec22c9a
+grading white_balance_01 3ee00000 3dc6fa18
+grading grading_in_02 3ee00000 3d4e0a7c
+grading white_balance_02 3ee00000 3c84040c
+grading grading_in_10 3ee00000 3d818dbb
+grading white_balance_10 3ee00000 bc123294
+grading grading_in_11 3ee00000 3f662ffb
+grading white_balance_11 3ee00000 3f78935f
+grading grading_in_12 3ee00000 3ce4d1d0
+grading white_balance_12 3ee00000 3ca00900
+grading grading_in_20 3ee00000 3c2cbcec
+grading white_balance_20 3ee00000 bbce8622
+grading grading_in_21 3ee00000 3d699b08
+grading white_balance_21 3ee00000 bd095d26
+grading grading_in_22 3ee00000 3f3339ba
+grading white_balance_22 3ee00000 3f4791ed
+grading grading_in_00 3f000000 3f26239a
+grading white_balance_00 3f000000 3f852099
+grading grading_in_01 3f000000 3ec5c85a
+grading white_balance_01 3f000000 3de317cc
+grading grading_in_02 3f000000 3d520514
+grading white_balance_02 3f000000 3c9629f2
+grading grading_in_10 3f000000 3d7fad5b
+grading white_balance_10 3f000000 bc2703b4
+grading grading_in_11 3f000000 3f656e46
+grading white_balance_11 3f000000 3f778092
+grading grading_in_12 3f000000 3cf6188a
+grading white_balance_12 3f000000 3cb458b8
+grading grading_in_20 3f000000 3c205e09
+grading white_balance_20 3f000000 bbe90304
+grading grading_in_21 3f000000 3d593a63
+grading white_balance_21 3f000000 bd1afe60
+grading grading_in_22 3f000000 3f2cc069
+grading white_balance_22 3f000000 3f40449b
+grading grading_in_00 3f100000 3f26cfda
+grading white_balance_00 3f100000 3f85c189
+grading grading_in_01 3f100000 3ec96471
+grading white_balance_01 3f100000 3dff3c05
+grading grading_in_02 3f100000 3d55fb90
+grading white_balance_02 3f100000 3ca83104
+grading grading_in_10 3f100000 3d7c3b42
+grading white_balance_10 3f100000 bc3be475
+grading grading_in_11 3f100000 3f64aad6
+grading white_balance_11 3f100000 3f766bbd
+grading grading_in_12 3f100000 3d036f00
+grading white_balance_12 3f100000 3cc80c56
+grading grading_in_20 3f100000 3c144e9a
+grading white_balance_20 3f100000 bc0164fe
+grading grading_in_21 3f100000 3d4942ad
+grading white_balance_21 3f100000 bd2c2776
+grading grading_in_22 3f100000 3f266f0b
+grading white_balance_22 3f100000 3f392465
+grading grading_in_00 3f200000 3f277bd0
+grading white_balance_00 3f200000 3f866248
+grading grading_in_01 3f200000 3ecd0199
+grading white_balance_01 3f200000 3e0db681
+grading grading_in_02 3f200000 3d59eeb8
+grading white_balance_02 3f200000 3cba1d16
+grading grading_in_10 3f200000 3d78c42c
+grading white_balance_10 3f200000 bc50da2b
+grading grading_in_11 3f200000 3f63e569
+grading white_balance_11 3f200000 3f755486
+grading grading_in_12 3f200000 3d0b92b2
+grading white_balance_12 3f200000 3cdb27a4
+grading grading_in_20 3f200000 3c088c2c
+grading white_balance_20 3f200000 bc0deffc
+grading grading_in_21 3f200000 3d39b0ad
+grading white_balance_21 3f200000 bd3cdbb4
+grading grading_in_22 3f200000 3f20444f
+grading white_balance_22 3f200000 3f322fcf
+grading grading_in_00 3f300000 3f2827a0
+grading white_balance_00 3f300000 3f8702fa
+grading grading_in_01 3f300000 3ed0a0e0
+grading white_balance_01 3f300000 3e1bd993
+grading grading_in_02 3f300000 3d5ddf94
+grading white_balance_02 3f300000 3ccbf2d0
+grading grading_in_10 3f300000 3d754703
+grading white_balance_10 3f300000 bc65ead2
+grading grading_in_11 3f300000 3f631db5
+grading white_balance_11 3f300000 3f743a8e
+grading grading_in_12 3f300000 3d1378b0
+grading white_balance_12 3f300000 3cedadb3
+grading grading_in_20 3f300000 3bfa292a
+grading white_balance_20 3f300000 bc1a249e
+grading grading_in_21 3f300000 3d2a817c
+grading white_balance_21 3f300000 bd4d1e09
+grading grading_in_22 3f300000 3f1a3f00
+grading white_balance_22 3f300000 3f2b657b
+grading grading_in_00 3f400000 3f28d374
+grading white_balance_00 3f400000 3f87a3c5
+grading grading_in_01 3f400000 3ed4433f
+grading white_balance_01 3f400000 3e2a0b57
+grading grading_in_02 3f400000 3d61cf38
+grading white_balance_02 3f400000 3cddb716
+grading grading_in_10 3f400000 3d71c2c7
+grading white_balance_10 3f400000 bc7b1c53
+grading grading_in_11 3f400000 3f625364
+grading white_balance_11 3f400000 3f731d62
+grading grading_in_12 3f400000 3d1b224f
+grading white_balance_12 3f400000 3cffa198
+grading grading_in_20 3f400000 3be3cb20
+grading white_balance_20 3f400000 bc26053d
+grading grading_in_21 3f400000 3d1bb21d
+grading white_balance_21 3f400000 bd5cf167
+grading grading_in_22 3f400000 3f145de4
+grading white_balance_22 3f400000 3f24c40b
+grading grading_in_00 3f500000 3f297f6b
+grading white_balance_00 3f500000 3f8844cb
+grading grading_in_01 3f500000 3ed7e9c2
+grading white_balance_01 3f500000 3e385018
+grading grading_in_02 3f500000 3d65be8c
+grading white_balance_02 3f500000 3cef6e36
+grading grading_in_10 3f500000 3d6e3608
+grading white_balance_10 3f500000 bc883b01
+grading grading_in_11 3f500000 3f61861e
+grading white_balance_11 3f500000 3f71fc8c
+grading grading_in_12 3f500000 3d2290a7
+grading white_balance_12 3f500000 3d0882f1
+grading grading_in_20 3f500000 3bcdfa3f
+grading white_balance_20 3f500000 bc3193a0
+grading grading_in_21 3f500000 3d0d3fe6
+grading white_balance_21 3f500000 bd6c5863
+grading grading_in_22 3f500000 3f0e9fdf
+grading white_balance_22 3f500000 3f1e4a3b
+grading grading_in_00 3f600000 3f2a2bba
+grading white_balance_00 3f600000 3f88e63f
+grading grading_in_01 3f600000 3edb95b7
+grading white_balance_01 3f600000 3e46ad23
+grading grading_in_02 3f600000 3d69af0c
+grading white_balance_02 3f600000 3d008f42
+grading grading_in_10 3f600000 3d6a9f76
+grading white_balance_10 3f600000 bc92ffcb
+grading grading_in_11 3f600000 3f60b580
+grading white_balance_11 3f600000 3f70d78b
+grading grading_in_12 3f600000 3d29c4b0
+grading white_balance_12 3f600000 3d10ee56
+grading grading_in_20 3f600000 3bb8b2aa
+grading white_balance_20 3f600000 bc3cd1a5
+grading grading_in_21 3f600000 3cfe5096
+grading white_balance_21 3f600000 bd7b5569
+grading grading_in_22 3f600000 3f0903da
+grading white_balance_22 3f600000 3f17f6d4
+grading grading_in_00 3f700000 3f2ad888
+grading white_balance_00 3f700000 3f898847
+grading grading_in_01 3f700000 3edf4850
+grading white_balance_01 3f700000 3e552787
+grading grading_in_02 3f700000 3d6da1e0
+grading white_balance_02 3f700000 3d096698
+grading grading_in_10 3f700000 3d66fd76
+grading white_balance_10 3f700000 bc9de0b8
+grading grading_in_11 3f700000 3f5fe118
+grading white_balance_11 3f700000 3f6fadc8
+grading grading_in_12 3f700000 3d30bf4f
+grading white_balance_12 3f700000 3d1913fe
+grading grading_in_20 3f700000 3ba3f0b6
+grading white_balance_20 3f700000 bc47c0e5
+grading grading_in_21 3f700000 3ce2d1c8
+grading white_balance_21 3f700000 bd84f54e
+grading grading_in_22 3f700000 3f0388ca
+grading white_balance_22 3f700000 3f11c8a8
+grading grading_in_00 3f800000 3f2b8611
+grading white_balance_00 3f800000 3f8a2b1f
+grading grading_in_01 3f800000 3ee30314
+grading white_balance_01 3f800000 3e63c563
+grading grading_in_02 3f800000 3d71986c
+grading white_balance_02 3f800000 3d124032
+grading grading_in_10 3f800000 3d634e79
+grading white_balance_10 3f800000 bca8e242
+grading grading_in_11 3f800000 3f5f087a
+grading white_balance_11 3f800000 3f6e7eb3
+grading grading_in_12 3f800000 3d378151
+grading white_balance_12 3f800000 3d20f4c9
+grading grading_in_20 3f800000 3b8fb0cc
+grading white_balance_20 3f800000 bc526304
+grading grading_in_21 3f800000 3cc7fe78
+grading white_balance_21 3f800000 bd8c0d23
+grading grading_in_22 3f800000 3efc5b45
+grading white_balance_22 3f800000 3f0bbe89
+grading grading_in_00 3f880000 3f2b8611
+grading white_balance_00 3f880000 3f8a2b1f
+grading grading_in_01 3f880000 3ee30314
+grading white_balance_01 3f880000 3e63c563
+grading grading_in_02 3f880000 3d71986c
+grading white_balance_02 3f880000 3d124032
+grading grading_in_10 3f880000 3d634e79
+grading white_balance_10 3f880000 bca8e242
+grading grading_in_11 3f880000 3f5f087a
+grading white_balance_11 3f880000 3f6e7eb3
+grading grading_in_12 3f880000 3d378151
+grading white_balance_12 3f880000 3d20f4c9
+grading grading_in_20 3f880000 3b8fb0cc
+grading white_balance_20 3f880000 bc526304
+grading grading_in_21 3f880000 3cc7fe78
+grading white_balance_21 3f880000 bd8c0d23
+grading grading_in_22 3f880000 3efc5b45
+grading white_balance_22 3f880000 3f0bbe89
+grading grading_in_00 3f900000 3f2b8611
+grading white_balance_00 3f900000 3f8a2b1f
+grading grading_in_01 3f900000 3ee30314
+grading white_balance_01 3f900000 3e63c563
+grading grading_in_02 3f900000 3d71986c
+grading white_balance_02 3f900000 3d124032
+grading grading_in_10 3f900000 3d634e79
+grading white_balance_10 3f900000 bca8e242
+grading grading_in_11 3f900000 3f5f087a
+grading white_balance_11 3f900000 3f6e7eb3
+grading grading_in_12 3f900000 3d378151
+grading white_balance_12 3f900000 3d20f4c9
+grading grading_in_20 3f900000 3b8fb0cc
+grading white_balance_20 3f900000 bc526304
+grading grading_in_21 3f900000 3cc7fe78
+grading white_balance_21 3f900000 bd8c0d23
+grading grading_in_22 3f900000 3efc5b45
+grading white_balance_22 3f900000 3f0bbe89
+grading grading_in_00 3f980000 3f2b8611
+grading white_balance_00 3f980000 3f8a2b1f
+grading grading_in_01 3f980000 3ee30314
+grading white_balance_01 3f980000 3e63c563
+grading grading_in_02 3f980000 3d71986c
+grading white_balance_02 3f980000 3d124032
+grading grading_in_10 3f980000 3d634e79
+grading white_balance_10 3f980000 bca8e242
+grading grading_in_11 3f980000 3f5f087a
+grading white_balance_11 3f980000 3f6e7eb3
+grading grading_in_12 3f980000 3d378151
+grading white_balance_12 3f980000 3d20f4c9
+grading grading_in_20 3f980000 3b8fb0cc
+grading white_balance_20 3f980000 bc526304
+grading grading_in_21 3f980000 3cc7fe78
+grading white_balance_21 3f980000 bd8c0d23
+grading grading_in_22 3f980000 3efc5b45
+grading white_balance_22 3f980000 3f0bbe89
+grading grading_in_00 3fa00000 3f2b8611
+grading white_balance_00 3fa00000 3f8a2b1f
+grading grading_in_01 3fa00000 3ee30314
+grading white_balance_01 3fa00000 3e63c563
+grading grading_in_02 3fa00000 3d71986c
+grading white_balance_02 3fa00000 3d124032
+grading grading_in_10 3fa00000 3d634e79
+grading white_balance_10 3fa00000 bca8e242
+grading grading_in_11 3fa00000 3f5f087a
+grading white_balance_11 3fa00000 3f6e7eb3
+grading grading_in_12 3fa00000 3d378151
+grading white_balance_12 3fa00000 3d20f4c9
+grading grading_in_20 3fa00000 3b8fb0cc
+grading white_balance_20 3fa00000 bc526304
+grading grading_in_21 3fa00000 3cc7fe78
+grading white_balance_21 3fa00000 bd8c0d23
+grading grading_in_22 3fa00000 3efc5b45
+grading white_balance_22 3fa00000 3f0bbe89
+grading grading_in_00 3fa80000 3f2b8611
+grading white_balance_00 3fa80000 3f8a2b1f
+grading grading_in_01 3fa80000 3ee30314
+grading white_balance_01 3fa80000 3e63c563
+grading grading_in_02 3fa80000 3d71986c
+grading white_balance_02 3fa80000 3d124032
+grading grading_in_10 3fa80000 3d634e79
+grading white_balance_10 3fa80000 bca8e242
+grading grading_in_11 3fa80000 3f5f087a
+grading white_balance_11 3fa80000 3f6e7eb3
+grading grading_in_12 3fa80000 3d378151
+grading white_balance_12 3fa80000 3d20f4c9
+grading grading_in_20 3fa80000 3b8fb0cc
+grading white_balance_20 3fa80000 bc526304
+grading grading_in_21 3fa80000 3cc7fe78
+grading white_balance_21 3fa80000 bd8c0d23
+grading grading_in_22 3fa80000 3efc5b45
+grading white_balance_22 3fa80000 3f0bbe89
+grading grading_in_00 3fb00000 3f2b8611
+grading white_balance_00 3fb00000 3f8a2b1f
+grading grading_in_01 3fb00000 3ee30314
+grading white_balance_01 3fb00000 3e63c563
+grading grading_in_02 3fb00000 3d71986c
+grading white_balance_02 3fb00000 3d124032
+grading grading_in_10 3fb00000 3d634e79
+grading white_balance_10 3fb00000 bca8e242
+grading grading_in_11 3fb00000 3f5f087a
+grading white_balance_11 3fb00000 3f6e7eb3
+grading grading_in_12 3fb00000 3d378151
+grading white_balance_12 3fb00000 3d20f4c9
+grading grading_in_20 3fb00000 3b8fb0cc
+grading white_balance_20 3fb00000 bc526304
+grading grading_in_21 3fb00000 3cc7fe78
+grading white_balance_21 3fb00000 bd8c0d23
+grading grading_in_22 3fb00000 3efc5b45
+grading white_balance_22 3fb00000 3f0bbe89
+grading grading_in_00 3fb80000 3f2b8611
+grading white_balance_00 3fb80000 3f8a2b1f
+grading grading_in_01 3fb80000 3ee30314
+grading white_balance_01 3fb80000 3e63c563
+grading grading_in_02 3fb80000 3d71986c
+grading white_balance_02 3fb80000 3d124032
+grading grading_in_10 3fb80000 3d634e79
+grading white_balance_10 3fb80000 bca8e242
+grading grading_in_11 3fb80000 3f5f087a
+grading white_balance_11 3fb80000 3f6e7eb3
+grading grading_in_12 3fb80000 3d378151
+grading white_balance_12 3fb80000 3d20f4c9
+grading grading_in_20 3fb80000 3b8fb0cc
+grading white_balance_20 3fb80000 bc526304
+grading grading_in_21 3fb80000 3cc7fe78
+grading white_balance_21 3fb80000 bd8c0d23
+grading grading_in_22 3fb80000 3efc5b45
+grading white_balance_22 3fb80000 3f0bbe89
+grading grading_in_00 3fc00000 3f2b8611
+grading white_balance_00 3fc00000 3f8a2b1f
+grading grading_in_01 3fc00000 3ee30314
+grading white_balance_01 3fc00000 3e63c563
+grading grading_in_02 3fc00000 3d71986c
+grading white_balance_02 3fc00000 3d124032
+grading grading_in_10 3fc00000 3d634e79
+grading white_balance_10 3fc00000 bca8e242
+grading grading_in_11 3fc00000 3f5f087a
+grading white_balance_11 3fc00000 3f6e7eb3
+grading grading_in_12 3fc00000 3d378151
+grading white_balance_12 3fc00000 3d20f4c9
+grading grading_in_20 3fc00000 3b8fb0cc
+grading white_balance_20 3fc00000 bc526304
+grading grading_in_21 3fc00000 3cc7fe78
+grading white_balance_21 3fc00000 bd8c0d23
+grading grading_in_22 3fc00000 3efc5b45
+grading white_balance_22 3fc00000 3f0bbe89
+grading grading_in_00 80000000 3f20a9fd
+grading white_balance_00 80000000 3f800514
+grading grading_in_01 80000000 3ea8b211
+grading white_balance_01 80000000 39c78f30
+grading grading_in_02 80000000 3d317590
+grading white_balance_02 80000000 3811b800
+grading grading_in_10 80000000 3d8d7a6c
+grading white_balance_10 80000000 b82742ac
+grading grading_in_11 80000000 3f6b5ed6
+grading white_balance_11 80000000 3f7ff7d4
+grading grading_in_12 80000000 3c392f7a
+grading white_balance_12 80000000 b8946580
+grading grading_in_20 80000000 3c86720f
+grading white_balance_20 80000000 37988000
+grading grading_in_21 80000000 3db47032
+grading white_balance_21 80000000 38c6e400
+grading grading_in_22 80000000 3f655fb1
+grading white_balance_22 80000000 3f8011b2
+grading grading_in_00 7f800000 3f2b8611
+grading white_balance_00 7f800000 3f8a2b1f
+grading grading_in_01 7f800000 3ee30314
+grading white_balance_01 7f800000 3e63c563
+grading grading_in_02 7f800000 3d71986c
+grading white_balance_02 7f800000 3d124032
+grading grading_in_10 7f800000 3d634e79
+grading white_balance_10 7f800000 bca8e242
+grading grading_in_11 7f800000 3f5f087a
+grading white_balance_11 7f800000 3f6e7eb3
+grading grading_in_12 7f800000 3d378151
+grading white_balance_12 7f800000 3d20f4c9
+grading grading_in_20 7f800000 3b8fb0cc
+grading white_balance_20 7f800000 bc526304
+grading grading_in_21 7f800000 3cc7fe78
+grading white_balance_21 7f800000 bd8c0d23
+grading grading_in_22 7f800000 3efc5b45
+grading white_balance_22 7f800000 3f0bbe89
+grading grading_in_00 ff800000 3f1cf74c
+grading white_balance_00 ff800000 3f79262f
+grading grading_in_01 ff800000 3e953907
+grading white_balance_01 ff800000 bd967c20
+grading grading_in_02 ff800000 3d1b0d1c
+grading white_balance_02 ff800000 bc514970
+grading grading_in_10 ff800000 3d9667f3
+grading white_balance_10 ff800000 3bda1670
+grading grading_in_11 ff800000 3f6f2e67
+grading white_balance_11 ff800000 3f82b85e
+grading grading_in_12 ff800000 bb605133
+grading white_balance_12 ff800000 bc8f4aae
+grading grading_in_20 ff800000 3cb05215
+grading white_balance_20 ff800000 3bb63920
+grading grading_in_21 ff800000 3debda0f
+grading white_balance_21 ff800000 3cf228a0
+grading grading_in_22 ff800000 3f887156
+grading white_balance_22 ff800000 3f989cd2
+grading grading_in_00 7fc00000 3f20a9fd
+grading white_balance_00 7fc00000 3f800514
+grading grading_in_01 7fc00000 3ea8b211
+grading white_balance_01 7fc00000 39c78f30
+grading grading_in_02 7fc00000 3d317590
+grading white_balance_02 7fc00000 3811b800
+grading grading_in_10 7fc00000 3d8d7a6c
+grading white_balance_10 7fc00000 b82742ac
+grading grading_in_11 7fc00000 3f6b5ed6
+grading white_balance_11 7fc00000 3f7ff7d4
+grading grading_in_12 7fc00000 3c392f7a
+grading white_balance_12 7fc00000 b8946580
+grading grading_in_20 7fc00000 3c86720f
+grading white_balance_20 7fc00000 37988000
+grading grading_in_21 7fc00000 3db47032
+grading white_balance_21 7fc00000 38c6e400
+grading grading_in_22 7fc00000 3f655fb1
+grading white_balance_22 7fc00000 3f8011b2
+grading grading_out_00  3fd481e0
+grading grading_out_01  bf166a9d
+grading grading_out_02  bd9526a0
+grading grading_out_10  bdff1524
+grading grading_out_11  3f910461
+grading grading_out_12  bc08c770
+grading grading_out_20  bc94b9d8
+grading grading_out_21  bdce09e3
+grading grading_out_22  3f8f35e2
+grading vignette_mid_point 00000000 00000000 00000000 400ccccd
+grading vignette_mid_point 00000000 00000000 3e800000 400947ae
+grading vignette_mid_point 00000000 00000000 3f000000 4005c28f
+grading vignette_mid_point 00000000 00000000 3f400000 40023d71
+grading vignette_mid_point 00000000 00000000 3f800000 3ffd70a4
+grading vignette_mid_point 00000000 3e800000 00000000 40266666
+grading vignette_mid_point 00000000 3e800000 3e800000 40223d71
+grading vignette_mid_point 00000000 3e800000 3f000000 401e147a
+grading vignette_mid_point 00000000 3e800000 3f400000 4019eb85
+grading vignette_mid_point 00000000 3e800000 3f800000 4015c28f
+grading vignette_mid_point 00000000 3f000000 00000000 40400000
+grading vignette_mid_point 00000000 3f000000 3e800000 403b3334
+grading vignette_mid_point 00000000 3f000000 3f000000 40366666
+grading vignette_mid_point 00000000 3f000000 3f400000 4031999a
+grading vignette_mid_point 00000000 3f000000 3f800000 402ccccc
+grading vignette_mid_point 00000000 3f400000 00000000 40400000
+grading vignette_mid_point 00000000 3f400000 3e800000 403b3334
+grading vignette_mid_point 00000000 3f400000 3f000000 40366666
+grading vignette_mid_point 00000000 3f400000 3f400000 4031999a
+grading vignette_mid_point 00000000 3f400000 3f800000 402ccccc
+grading vignette_mid_point 00000000 3f800000 00000000 40400000
+grading vignette_mid_point 00000000 3f800000 3e800000 403b3334
+grading vignette_mid_point 00000000 3f800000 3f000000 40366666
+grading vignette_mid_point 00000000 3f800000 3f400000 4031999a
+grading vignette_mid_point 00000000 3f800000 3f800000 402ccccc
+grading vignette_mid_point 3e800000 00000000 00000000 3fd33334
+grading vignette_mid_point 3e800000 00000000 3e800000 3fcdeb86
+grading vignette_mid_point 3e800000 00000000 3f000000 3fc8a3d8
+grading vignette_mid_point 3e800000 00000000 3f400000 3fc35c2a
+grading vignette_mid_point 3e800000 00000000 3f800000 3fbe147b
+grading vignette_mid_point 3e800000 3e800000 00000000 3ff99999
+grading vignette_mid_point 3e800000 3e800000 3e800000 3ff35c29
+grading vignette_mid_point 3e800000 3e800000 3f000000 3fed1eb8
+grading vignette_mid_point 3e800000 3e800000 3f400000 3fe6e147
+grading vignette_mid_point 3e800000 3e800000 3f800000 3fe0a3d6
+grading vignette_mid_point 3e800000 3f000000 00000000 40100000
+grading vignette_mid_point 3e800000 3f000000 3e800000 400c6667
+grading vignette_mid_point 3e800000 3f000000 3f000000 4008cccd
+grading vignette_mid_point 3e800000 3f000000 3f400000 40053333
+grading vignette_mid_point 3e800000 3f000000 3f800000 40019999
+grading vignette_mid_point 3e800000 3f400000 00000000 40100000
+grading vignette_mid_point 3e800000 3f400000 3e800000 400c6667
+grading vignette_mid_point 3e800000 3f400000 3f000000 4008cccd
+grading vignette_mid_point 3e800000 3f400000 3f400000 40053333
+grading vignette_mid_point 3e800000 3f400000 3f800000 40019999
+grading vignette_mid_point 3e800000 3f800000 00000000 40100000
+grading vignette_mid_point 3e800000 3f800000 3e800000 400c6667
+grading vignette_mid_point 3e800000 3f800000 3f000000 4008cccd
+grading vignette_mid_point 3e800000 3f800000 3f400000 40053333
+grading vignette_mid_point 3e800000 3f800000 3f800000 40019999
+grading vignette_mid_point 3f000000 00000000 00000000 3f8ccccd
+grading vignette_mid_point 3f000000 00000000 3e800000 3f8947ae
+grading vignette_mid_point 3f000000 00000000 3f000000 3f85c28f
+grading vignette_mid_point 3f000000 00000000 3f400000 3f823d71
+grading vignette_mid_point 3f000000 00000000 3f800000 3f7d70a4
+grading vignette_mid_point 3f000000 3e800000 00000000 3fa66666
+grading vignette_mid_point 3f000000 3e800000 3e800000 3fa23d71
+grading vignette_mid_point 3f000000 3e800000 3f000000 3f9e147a
+grading vignette_mid_point 3f000000 3e800000 3f400000 3f99eb85
+grading vignette_mid_point 3f000000 3e800000 3f800000 3f95c28f
+grading vignette_mid_point 3f000000 3f000000 00000000 3fc00000
+grading vignette_mid_point 3f000000 3f000000 3e800000 3fbb3334
+grading vignette_mid_point 3f000000 3f000000 3f000000 3fb66666
+grading vignette_mid_point 3f000000 3f000000 3f400000 3fb1999a
+grading vignette_mid_point 3f000000 3f000000 3f800000 3faccccc
+grading vignette_mid_point 3f000000 3f400000 00000000 3fc00000
+grading vignette_mid_point 3f000000 3f400000 3e800000 3fbb3334
+grading vignette_mid_point 3f000000 3f400000 3f000000 3fb66666
+grading vignette_mid_point 3f000000 3f400000 3f400000 3fb1999a
+grading vignette_mid_point 3f000000 3f400000 3f800000 3faccccc
+grading vignette_mid_point 3f000000 3f800000 00000000 3fc00000
+grading vignette_mid_point 3f000000 3f800000 3e800000 3fbb3334
+grading vignette_mid_point 3f000000 3f800000 3f000000 3fb66666
+grading vignette_mid_point 3f000000 3f800000 3f400000 3fb1999a
+grading vignette_mid_point 3f000000 3f800000 3f800000 3faccccc
+grading vignette_mid_point 3f400000 00000000 00000000 3f0ccccd
+grading vignette_mid_point 3f400000 00000000 3e800000 3f0947ae
+grading vignette_mid_point 3f400000 00000000 3f000000 3f05c28f
+grading vignette_mid_point 3f400000 00000000 3f400000 3f023d71
+grading vignette_mid_point 3f400000 00000000 3f800000 3efd70a4
+grading vignette_mid_point 3f400000 3e800000 00000000 3f266666
+grading vignette_mid_point 3f400000 3e800000 3e800000 3f223d71
+grading vignette_mid_point 3f400000 3e800000 3f000000 3f1e147a
+grading vignette_mid_point 3f400000 3e800000 3f400000 3f19eb85
+grading vignette_mid_point 3f400000 3e800000 3f800000 3f15c28f
+grading vignette_mid_point 3f400000 3f000000 00000000 3f400000
+grading vignette_mid_point 3f400000 3f000000 3e800000 3f3b3334
+grading vignette_mid_point 3f400000 3f000000 3f000000 3f366666
+grading vignette_mid_point 3f400000 3f000000 3f400000 3f31999a
+grading vignette_mid_point 3f400000 3f000000 3f800000 3f2ccccc
+grading vignette_mid_point 3f400000 3f400000 00000000 3f400000
+grading vignette_mid_point 3f400000 3f400000 3e800000 3f3b3334
+grading vignette_mid_point 3f400000 3f400000 3f000000 3f366666
+grading vignette_mid_point 3f400000 3f400000 3f400000 3f31999a
+grading vignette_mid_point 3f400000 3f400000 3f800000 3f2ccccc
+grading vignette_mid_point 3f400000 3f800000 00000000 3f400000
+grading vignette_mid_point 3f400000 3f800000 3e800000 3f3b3334
+grading vignette_mid_point 3f400000 3f800000 3f000000 3f366666
+grading vignette_mid_point 3f400000 3f800000 3f400000 3f31999a
+grading vignette_mid_point 3f400000 3f800000 3f800000 3f2ccccc
+grading vignette_mid_point 3f800000 00000000 00000000 00000000
+grading vignette_mid_point 3f800000 00000000 3e800000 00000000
+grading vignette_mid_point 3f800000 00000000 3f000000 00000000
+grading vignette_mid_point 3f800000 00000000 3f400000 00000000
+grading vignette_mid_point 3f800000 00000000 3f800000 00000000
+grading vignette_mid_point 3f800000 3e800000 00000000 00000000
+grading vignette_mid_point 3f800000 3e800000 3e800000 00000000
+grading vignette_mid_point 3f800000 3e800000 3f000000 00000000
+grading vignette_mid_point 3f800000 3e800000 3f400000 00000000
+grading vignette_mid_point 3f800000 3e800000 3f800000 00000000
+grading vignette_mid_point 3f800000 3f000000 00000000 00000000
+grading vignette_mid_point 3f800000 3f000000 3e800000 00000000
+grading vignette_mid_point 3f800000 3f000000 3f000000 00000000
+grading vignette_mid_point 3f800000 3f000000 3f400000 00000000
+grading vignette_mid_point 3f800000 3f000000 3f800000 00000000
+grading vignette_mid_point 3f800000 3f400000 00000000 00000000
+grading vignette_mid_point 3f800000 3f400000 3e800000 00000000
+grading vignette_mid_point 3f800000 3f400000 3f000000 00000000
+grading vignette_mid_point 3f800000 3f400000 3f400000 00000000
+grading vignette_mid_point 3f800000 3f400000 3f800000 00000000
+grading vignette_mid_point 3f800000 3f800000 00000000 00000000
+grading vignette_mid_point 3f800000 3f800000 3e800000 00000000
+grading vignette_mid_point 3f800000 3f800000 3f000000 00000000
+grading vignette_mid_point 3f800000 3f800000 3f400000 00000000
+grading vignette_mid_point 3f800000 3f800000 3f800000 00000000
+grading vignette_radius 00000000 00000000 41f00000
+grading vignette_radius 00000000 3e800000 41c00000
+grading vignette_radius 00000000 3f000000 41900000
+grading vignette_radius 00000000 3f400000 41400000
+grading vignette_radius 00000000 3f800000 40c00000
+grading vignette_radius 3e800000 00000000 40f33757
+grading vignette_radius 3e800000 3e800000 40d26982
+grading vignette_radius 3e800000 3f000000 40b19bab
+grading vignette_radius 3e800000 3f400000 4090cdd5
+grading vignette_radius 3e800000 3f800000 40600000
+grading vignette_radius 3f000000 00000000 3f800000
+grading vignette_radius 3f000000 3e800000 3f800000
+grading vignette_radius 3f000000 3f000000 3f800000
+grading vignette_radius 3f000000 3f400000 3f800000
+grading vignette_radius 3f000000 3f800000 3f800000
+grading vignette_radius 3f400000 00000000 3f800000
+grading vignette_radius 3f400000 3e800000 3f800000
+grading vignette_radius 3f400000 3f000000 3f800000
+grading vignette_radius 3f400000 3f400000 3f800000
+grading vignette_radius 3f400000 3f800000 3f800000
+grading vignette_radius 3f800000 00000000 3f800000
+grading vignette_radius 3f800000 3e800000 3f800000
+grading vignette_radius 3f800000 3f000000 3f800000
+grading vignette_radius 3f800000 3f400000 3f800000
+grading vignette_radius 3f800000 3f800000 3f800000
+grading vignette_aspect 00000000 00000000 00000000 3f800000
+grading vignette_aspect 00000000 00000001 00000000 3f800000
+grading vignette_aspect 00000000 00000780 00000438 3f800000
+grading vignette_aspect 00000000 00000438 00000960 3f800000
+grading vignette_aspect 00000000 00001000 00000001 3f800000
+grading vignette_aspect 3e800000 00000000 00000000 3f800000
+grading vignette_aspect 3e800000 00000001 00000000 3f800000
+grading vignette_aspect 3e800000 00000780 00000438 3f800000
+grading vignette_aspect 3e800000 00000438 00000960 3f800000
+grading vignette_aspect 3e800000 00001000 00000001 3f800000
+grading vignette_aspect 3f000000 00000000 00000000 3f800000
+grading vignette_aspect 3f000000 00000001 00000000 3f800000
+grading vignette_aspect 3f000000 00000780 00000438 3f800000
+grading vignette_aspect 3f000000 00000438 00000960 3f800000
+grading vignette_aspect 3f000000 00001000 00000001 3f800000
+grading vignette_aspect 3f400000 00000000 00000000 3f000000
+grading vignette_aspect 3f400000 00000001 00000000 3f800000
+grading vignette_aspect 3f400000 00000780 00000438 3fb1c71c
+grading vignette_aspect 3f400000 00000438 00000960 3f39999a
+grading vignette_aspect 3f400000 00001000 00000001 45000800
+grading vignette_aspect 3f800000 00000000 00000000 00000000
+grading vignette_aspect 3f800000 00000001 00000000 3f800000
+grading vignette_aspect 3f800000 00000780 00000438 3fe38e39
+grading vignette_aspect 3f800000 00000438 00000960 3ee66666
+grading vignette_aspect 3f800000 00001000 00000001 45800000

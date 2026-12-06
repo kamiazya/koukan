@@ -8,3 +8,6 @@ import KoukanEvident.Water
 import KoukanEvident.Array
 import KoukanEvident.Sumi
 import KoukanEvident.Color
+import KoukanEvident.Brush
+import KoukanEvident.Grading
+import KoukanEvident.Marks
