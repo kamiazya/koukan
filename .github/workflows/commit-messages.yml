@@ -1,0 +1,37 @@
+name: commit-messages
+
+# Fails a pull request if any of its commits, or the pull request body, links to
+# an AI assistant session. Those links point to private conversations.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  no-session-links:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check commit messages and the pull request body
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          pattern='claude\.ai/code/session|^Claude-Session:'
+          found=0
+          if git log --format='%H%n%B' "$BASE..$HEAD" | grep -inE "$pattern"; then
+            echo "::error::A commit message links to an AI assistant session. Remove the link and rewrite the commit."
+            found=1
+          fi
+          if printf '%s\n' "$BODY" | grep -inE "$pattern"; then
+            echo "::error::The pull request body links to an AI assistant session. Remove the link."
+            found=1
+          fi
+          exit $found

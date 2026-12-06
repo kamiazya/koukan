@@ -121,3 +121,22 @@ jobs:
           if [ -f out/speed.md ]; then
             { echo "## Speed, generated / original (gpu job)"; echo; cat out/speed.md; } >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  ci:
+    name: ci
+    if: always()
+    needs: [lean, energy, cpu, gpu]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do
+            if [ "$r" != "success" ]; then
+              echo "::error::A required job did not succeed ($r)."
+              exit 1
+            fi
+          done
