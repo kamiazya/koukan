@@ -219,7 +219,7 @@ accurate than the original there (measurements below).
 `cv_stroke_lift(speed) = mix(0.5, 0.05, speed)` and `cv_stroke_width(t, speed, wide, half_len)`,
 the product of a swelling at the entry, a thinning towards the exit and a rounded corner at the
 entry. The model writes `mix` and `smoothstep` by their WGSL definitions with one rounding per
-operation (GAPS.md 34), `t - (-1)` as `t + 1` (GAPS.md 32), and `pow(w, 2.0)` as `w * w`, the
+operation (GAPS.md 35), `t - (-1)` as `t + 1` (GAPS.md 32), and `pow(w, 2.0)` as `w * w`, the
 one place where the arithmetic of the original is not kept (GAPS.md 30). The CPU reading of the
 original (`tests/common/brush_reading.rs`) makes the same choices for `mix` and `smoothstep` and
 uses Rust's `powf` for `pow`.
@@ -245,7 +245,7 @@ vignette parameters `vignette_mid_point`, `vignette_radius`, `vignette_aspect` (
 feather itself). The model keeps glam 0.33's order of the matrix products (read from glam's
 source; an assumption about the glam the original builds with), writes each negative literal
 `-c` as `0 - c` (proven exact for every literal used, GAPS.md 32) and `f32::max` / `f32::min`
-with a literal as one comparison that returns the literal on a NaN (GAPS.md 36). The tests
+with a literal as one comparison that returns the literal on a NaN (GAPS.md 37). The tests
 compile the copy of the original (`crates/original/koukan-art/src/grading.rs`) on a stand-in for
 glam (`tests/common/glam_shim.rs`), which computes in glam's order. `vignette_at` (real powers)
 and `LUMINANCE_REC2020` are not ported.
@@ -253,13 +253,13 @@ and `LUMINANCE_REC2020` are not ported.
 | Claim | Status | Evidence |
 |---|---|---|
 | The 30 IR programs and their Rust and WGSL trees return the model's f32 reading | proof | `gradingInProgram_evalWith`, `gradingOutProgram_evalWith`, `whiteBalanceProgram_evalWith`, `vMidProgram_evalWith`, `vRadiusProgram_evalWith`, `vAspectProgram_evalWith`, `rust_evalF32`, `wgsl_evalF32`, `wgsl_noConstArith` |
-| A NaN or `-0` temperature gives `grading_in(+0)`; above 1 `grading_in(1)`, below -1 `grading_in(-1)` | proof (the NaN cases on four bit patterns by `decide`) | `gradingK_of_unordered`, `gradingIn_of_above`, `gradingIn_of_below`, `gradingIn_unordered` |
+| A NaN or `-0` temperature gives `grading_in(+0)`; above 1 `grading_in(1)`, below -1 `grading_in(-1)` | proof (the NaN cases on four bit patterns by `decide`); test on the 257 NaN temperatures of `tests/grading.rs` | `gradingK_of_unordered`, `gradingIn_of_above`, `gradingIn_of_below`, `gradingIn_unordered`; `matrices_against_original` |
 | `0 - c` is the negated f32 of `c` for every negative literal | proof (`native_decide`) | `neg_literals_exact` |
 | `white_balance(0)` is not the identity (diagonal 1 + 1.55e-4, 1 - 5.2e-7, 1 + 5.4e-4) | proof (`native_decide`) | `white_balance_zero` |
 | The original computes in glam 0.33's order, without fused multiply-add | assumption | glam's source, read by hand |
 | `grading_in`, `white_balance`, `grading_out` vs the original | test | bit for bit on 133,234,698 temperatures (every 16th f32 in [-1, 1], every 2^16-th bit pattern, the edges) |
 | Vignette parameters vs the original | test | bit for bit on 10,004,096 inputs, including NaN, sizes 0 and `u32::MAX` |
-| GPU (lavapipe) vs generated Rust | test | `grading_out`, `vignette_mid_point`, `vignette_radius` bit for bit; matrix entries within 1.7e-6, `vignette_aspect` within 2.0e-3 (the measured maxima, rounded up; not a bound) |
+| GPU (lavapipe) vs generated Rust | test | `grading_out`, `vignette_mid_point`, `vignette_radius` bit for bit (asserted: no mismatch); matrix entries within 1.7e-6, `vignette_aspect` within 2.0e-3 (the measured maxima, rounded up; not a bound) |
 | Other GPUs | unknown | |
 
 ## Measurements (printed, not asserted)
@@ -354,8 +354,9 @@ for the parts derived from Google Filament:
 - `crates/original/koukan-art/src/grading.rs` and the colour grading generated from it
   (`lean/KoukanEvident/Grading.lean`, `crates/generated/src/grading.rs`,
   `crates/generated/src/grading.wesl`) are derived from Filament's
-  `filament/src/details/ColorGrading.cpp`, `ColorSpaceUtils.h`, `PostProcessManager.cpp` and
-  `shaders/src/inline_vignette.fs`, Copyright The Android Open Source Project, licensed under the
-  Apache License, Version 2.0 (`crates/original/koukan-art/LICENSE-Apache-2.0`). The changes
+  `filament/src/details/ColorGrading.cpp` and `filament/src/ColorSpaceUtils.h` (Copyright (C) 2020
+  The Android Open Source Project), `filament/src/PostProcessManager.cpp` (Copyright (C) 2016 The
+  Android Open Source Project) and `shaders/src/inline_vignette.fs` (no copyright line), of
+  Filament 1.77, licensed under the Apache License, Version 2.0 (`crates/original/koukan-art/LICENSE-Apache-2.0`). The changes
   are stated in the header of each file. The project as a whole is distributed under AGPL-3.0-only,
   which the Apache License 2.0 permits.

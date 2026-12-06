@@ -58,9 +58,10 @@ into English, and a header is added. It is not a crate: `crates/generated/tests/
 Vec3, Vec4}` with `crates/generated/tests/common/glam_shim.rs`, a stand-in written for the tests
 that computes in glam 0.33's order (read from glam's source; glam is not a dependency).
 
-That file is derived from Google Filament 1.77 (`filament/src/details/ColorGrading.cpp`,
-`ColorSpaceUtils.h`, `PostProcessManager.cpp`, `shaders/src/inline_vignette.fs`), Copyright The
-Android Open Source Project, licensed under the Apache License, Version 2.0, whose text is
+That file is derived from Google Filament 1.77 (`filament/src/details/ColorGrading.cpp` and
+`filament/src/ColorSpaceUtils.h`, Copyright (C) 2020 The Android Open Source Project;
+`filament/src/PostProcessManager.cpp`, Copyright (C) 2016 The Android Open Source Project;
+`shaders/src/inline_vignette.fs`), licensed under the Apache License, Version 2.0, whose text is
 `koukan-art/LICENSE-Apache-2.0` (Filament's `LICENSE`; Filament has no `NOTICE` file). It is
 the one file in this directory that is not under AGPL-3.0-only alone: it keeps the Apache License
 2.0, and is distributed as part of this AGPL-3.0-only project, which the Apache License 2.0

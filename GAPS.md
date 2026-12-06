@@ -64,10 +64,10 @@ that tracks or resolved the item.
 | 27. Shader inputs other than scalar parameters | new |
 | 28. A library program cannot be called, only spliced | new (related: takakazu #86) |
 | 29. No `floor` or `fract` | open: takakazu #340; worked around with `trunc` and `selectLt` |
-| 30. No cube root, real `pow` or bit cast from `f32` to `u32` | new (takakazu #340 asks for `log`, `sin`, `cos`, `floor`, `fract`, not these; the bit cast is the open half of item 8); worked around with exact scaling and Newton steps |
-| 31. An `f32` program returns one value | new (related: item 25) |
-| 32. No negation or negative `f32` literals | new |
-| 33. WGSL compilers may reassociate | new (related: item 16, takakazu #73) |
+| 30. No cube root, real `pow` or bit cast from `f32` to `u32` | open: takakazu #440 (#340 asks for `log`, `sin`, `cos`, `floor`, `fract`, not these; the bit cast is the open half of item 8); worked around with exact scaling and Newton steps |
+| 31. An `f32` program returns one value | open: takakazu #441 (related: item 25) |
+| 32. No negation or negative `f32` literals | open: takakazu #442 |
+| 33. WGSL compilers may reassociate | open: takakazu #443 (related: item 16, takakazu #73) |
 | 34. `u32` subtraction has no interval in an index | open: takakazu #445 (related: item 20) |
 | 35. No `mix` or `smoothstep` with a fixed formula | new; worked around by writing both by their WGSL definitions |
 | 36. Arithmetic on literals alone needs a declaration | new; worked around with a declaration per literal operand |
@@ -700,8 +700,8 @@ that `Binary32.rne`'s reading is the IEEE 754 roundToIntegralTowardNegative.
 
 ## 30. No cube root, real `pow` or bit cast from `f32` to `u32`
 
-Status: new (takakazu #340 asks for `log`, `sin`, `cos`, `floor` and `fract`, not for these; the bit
-cast is the open half of item 8).
+Status: open, takakazu #440 (#340 asks for `log`, `sin`, `cos`, `floor` and `fract`, not for these;
+the bit cast is the open half of item 8).
 
 `oklab` computes `pow(max(lms, 0), 1.0 / 3.0)`. The IR has neither `pow` with a non-integer
 exponent nor `cbrt`, and no `log` to build them. The usual cube root starts from the exponent
@@ -740,7 +740,8 @@ instead of 15 stages); and `pow` with a stated accuracy as an assumed target ope
 
 ## 31. An `f32` program returns one value
 
-Status: new (related: item 25; `ArrayProgram`, takakazu #100, returns several `u32` words).
+Status: open, takakazu #441 (related: item 25; `ArrayProgram`, takakazu #100, returns several `u32`
+words).
 
 `oklab` returns three components that share three cube roots; `from_oklab` three that share
 three cubes. With one `f32` result per program, the port has one function per component, and
@@ -755,7 +756,7 @@ or a struct in Rust and to `vec3<f32>` or `array<f32, N>` in WGSL, with the lowe
 
 ## 32. No negation or negative `f32` literals
 
-Status: new.
+Status: open, takakazu #442.
 
 `FExpr.lit` takes a natural number, and there is no negation. Seven coefficients of the original
 are negative (`dot(r, vec3(0.2104542553, 0.7936177850, -0.0040720468))` and the rows of
@@ -773,7 +774,7 @@ their lowering theorems.
 
 ## 33. WGSL compilers may reassociate
 
-Status: new (related: item 16, takakazu #73).
+Status: open, takakazu #443 (related: item 16, takakazu #73).
 
 The WGSL lowering theorems describe the WGSL AST evaluated as written. On Mesa lavapipe
 (25.2.8, LLVM 20.1.2), the generated `from_oklab` differs from the generated Rust on 34 to 40%
@@ -846,7 +847,7 @@ takakazu issue:
 ## 35. No `mix` or `smoothstep` with a fixed formula
 
 Status: new (item 24 asked for `smoothstep`; takakazu #339, closed, and #346 added comparison and
-`selectLt`, not `mix` or `smoothstep`). Draft issue written.
+`selectLt`, not `mix` or `smoothstep`).
 
 `cv_stroke_width` calls `mix` four times and `smoothstep` twice. The port writes both by their
 WGSL definitions, `mix(a, b, t) = a (1 - t) + b t` and `smoothstep(lo, hi, x) = u u (3 - 2 u)`
@@ -864,7 +865,7 @@ built-in; with a note that a port that wants the target's built-in gets a differ
 
 ## 36. Arithmetic on literals alone needs a declaration
 
-Status: new. Draft issue written.
+Status: new.
 
 `F32Program.checked` rejects `+`, `-`, `*` and `/` whose operands are all literals, because in
 WGSL such an expression is a const-expression that the compiler may evaluate with another
@@ -881,7 +882,7 @@ one-rounding value; or document the declaration as the intended idiom.
 
 ## 37. No IEEE 754 `maxNum` / `minNum` (Rust's `f32::max`, `f32::min`)
 
-Status: new. Draft issue written.
+Status: new.
 
 `grading.rs` calls `k.max(0.0)`, `k.min(0.0)`, `y.max(1e-5)`, `roundness.min(0.5)` and
 `roundness.max(0.5)`. Rust's `f32::max` and `f32::min` return the other operand when one is NaN
@@ -890,8 +891,9 @@ NaN. Where one operand is a literal, writing the comparison with the variable on
 loses on a NaN gives Rust's value (`(0 < k) ? k : 0`), which is what the port does; for two
 variables there is no such order. WGSL's `max` and `min` leave NaN unspecified, so no single
 operation is right for both targets. Tested: the vignette parameters equal the original on NaN
-inputs, and `grading_in` of every NaN tested equals `grading_in(+0)`
-(`KoukanEvident.Grading.gradingIn_unordered` proves it for four NaN patterns).
+inputs, and `grading_in` of each of the 257 NaN temperatures of `crate/tests/grading.rs` equals
+`grading_in(+0)` bit for bit (asserted; `KoukanEvident.Grading.gradingIn_unordered` proves it for
+four NaN patterns).
 
 Request: `FExpr.maxNum` and `FExpr.minNum` with Rust's semantics, lowered to `f32::max` and
 `f32::min` in Rust and to comparisons and `select` in WGSL, with the lowering theorems.

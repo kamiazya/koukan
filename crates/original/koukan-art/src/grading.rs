@@ -3,10 +3,10 @@
 // the `reason` string of the one `#[expect]` attribute are translated from Japanese into English
 // (a change, in the sense of the Apache License 2.0, section 4(b)), and this header is added.
 //
-// This file is derived from Google Filament 1.77 (filament/src/details/ColorGrading.cpp,
-// filament/src/ColorSpaceUtils.h, filament/src/PostProcessManager.cpp,
-// shaders/src/inline_vignette.fs), Copyright The Android Open Source Project, licensed under the
-// Apache License, Version 2.0 (LICENSE-Apache-2.0 in this directory). It is distributed here as
+// This file is derived from Google Filament 1.77 (filament/src/details/ColorGrading.cpp and
+// filament/src/ColorSpaceUtils.h, Copyright (C) 2020 The Android Open Source Project;
+// filament/src/PostProcessManager.cpp, Copyright (C) 2016 The Android Open Source Project;
+// shaders/src/inline_vignette.fs), licensed under the Apache License, Version 2.0 (LICENSE-Apache-2.0 in this directory). It is distributed here as
 // part of a project licensed under AGPL-3.0-only; see ../README.md.
 //! Colour adjustment of the whole picture (taken from `ColorGrading` and `VignetteOptions` of Filament 1.77).
 //! Brightness (exposure), colour temperature (white balance), darkening at the edges of the picture (vignette). Tone mapping is Linear (unchanged).

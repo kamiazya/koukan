@@ -1095,14 +1095,14 @@ def brushClaims : List Claim := [
     "the generated code computes pow(w, 2.0) as the correctly rounded w * w; the original's pow is whatever the target's pow gives"⟩,
   ⟨"width_rewrite_cpu", .tested, "crate/tests/brush.rs width_rewrite_matches_reading (cargo test --release, rustc 1.97.1, x86_64-unknown-linux-gnu): the grid of the test and 10^7 random inputs (xorshift64*) and every f32 bit pattern t with (speed, wide, half_len) = (0.5, 1, 2)",
     "cv_stroke_lift and cv_stroke_width equal the CPU reading of the original (crate/tests/common/brush_reading.rs) with pow(w, 2.0) read as w * w, bit for bit on every input (NaN: both NaN)"⟩,
-  ⟨"width_measured_cpu", .tested, "crate/tests/brush.rs width_matches_original_reading (same toolchain; the grid of the test and 10^7 random inputs; it also compares powf(w, 2) with w * w on every f32 w in [0, 1])",
-    "cv_stroke_width is within 0 ULP: bit for bit on these inputs (the test asserts MAX_POWF_ULP = 0), since powf(w, 2) equals w * w on every f32 w in [0, 1] with this libm of the CPU reading of the original with pow as Rust's powf. How many results differ is printed, not asserted (README): it is a property of the libm"⟩,
+  ⟨"width_measured_cpu", .tested, "crate/tests/brush.rs width_matches_original_reading (same toolchain; the grid of the test and 10^7 random inputs; and every f32 w in [0, 1] for powf(w, 2) against w * w)",
+    "cv_stroke_width equals the CPU reading of the original with pow as Rust's powf bit for bit on these inputs (the test asserts at most MAX_POWF_ULP = 0 ULP), and powf(w, 2) equals w * w on every f32 w in [0, 1] (asserted). Both are properties of this libm's powf, not of the WGSL pow"⟩,
   ⟨"model_matches_generated", .tested, "crate/tests/brush.rs model_vectors_equal_generated against `lake exe generate brush-vectors` (compiled Lean evaluation under Binary32.rne)",
     "the model's bits equal the generated Rust's on these inputs (NaN: both NaN), which tests rust_f32_is_rne there"⟩,
   ⟨"rust_f32_is_rne", .assumed, "Rust reference (f32 arithmetic, sqrt and decimal literals are IEEE 754 binary32, round to nearest even)",
     "the Rust AST's binary32 semantics with Evidentc.Binary32.rne is what rustc computes"⟩,
   ⟨"cpu_gpu_measured", .tested,
-    "crate/tests/gpu.rs brush_on_gpu (cargo test --release --features gpu-test, wgpu 30.0.2, Vulkan) on Mesa lavapipe: mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter llvmpipe (LLVM 20.1.2, 256 bits); inputs: t in [-1.5, 1.5] by 1/64 x speed in {0, 1/8, ..., 1} x 5 widths x 5 half lengths (101,025), 2^20 random (t, speed, wide, half_len) in [-1.5, 1.5) x [0, 1) x [0, 4)^2, and every 1024th f32 bit pattern of t with (speed, wide, half_len) = (0.5, 1, 2): 5,286,305 inputs",
+    "crate/tests/gpu.rs brush_on_gpu (cargo test --release --features gpu-test, wgpu 30.0.2, Vulkan) on Mesa lavapipe: mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter llvmpipe (LLVM 20.1.2, 256 bits); inputs: t in [-1.5, 1.5] by 1/64 x speed in {0, 1/8, ..., 1} x 5 widths x 5 half lengths (43,425), 2^20 random (t, speed, wide, half_len) in [-1.5, 1.5) x [0, 1) x [0, 4)^2, and every 1024th f32 bit pattern of t with (speed, wide, half_len) = (0.5, 1, 2): 5,286,305 inputs",
     "the generated WESL equals the generated Rust bit for bit for both functions on every one of these inputs (NaN: both NaN; the test asserts 0 ULP). Printed, not asserted: the hand copy of the original on lavapipe differs from its CPU reading (pow as Rust powf) on 316,991 results of cv_stroke_lift (at most 6 ULP) and 143,107 of cv_stroke_width, 16,382 of them a NaN t, where lavapipe gives 0.648 and the CPU reading NaN"⟩,
   ⟨"outputs_parse", .tested, "check.sh: cargo build with RUSTFLAGS=-D warnings (rustc 1.97.1); naga-cli 30.0.2 on src/brush.wesl and on crate/tests/brush_original.wgsl",
     "the emitted Rust compiles without warnings, and the emitted WESL and the copy of the original validate as WGSL modules with this naga"⟩,
@@ -1130,9 +1130,10 @@ def gradingRustModule : String :=
   "//! per entry (`_ij`: row i, column j), and the vignette parameters `vignette_mid_point`,\n" ++
   "//! `vignette_radius` and `vignette_aspect`. Generated from a Lean model by koukan-evident through\n" ++
   "//! the shared IR of evidentc; do not edit. Claims: grading-manifest.json.\n//!\n" ++
-  "//! Derived from Filament (filament/src/details/ColorGrading.cpp, ColorSpaceUtils.h,\n" ++
-  "//! PostProcessManager.cpp, shaders/src/inline_vignette.fs), Copyright The Android Open Source\n" ++
-  "//! Project, licensed under the Apache License, Version 2.0\n" ++
+  "//! Derived from Filament (filament/src/details/ColorGrading.cpp and ColorSpaceUtils.h, Copyright\n" ++
+  "//! (C) 2020 The Android Open Source Project; PostProcessManager.cpp, Copyright (C) 2016 The\n" ++
+  "//! Android Open Source Project; shaders/src/inline_vignette.fs), licensed under the Apache\n" ++
+  "//! License, Version 2.0\n" ++
   "//! (crates/original/koukan-art/LICENSE-Apache-2.0). Changed: ported to f32 programs, one\n" ++
   "//! function per matrix entry and vignette parameter.\n\n" ++
   "\n\n".intercalate (programs.map fun (n, p) => "#[must_use]\n" ++ (rust n p).print) ++ "\n"
@@ -1143,9 +1144,10 @@ def gradingWeslModule : String :=
   "// entry (_ij: row i, column j), and the vignette parameters vignette_mid_point, vignette_radius\n" ++
   "// and vignette_aspect. Generated from a Lean model by koukan-evident through the shared IR of\n" ++
   "// evidentc; do not edit. Claims: grading-manifest.json. WGSL only; no WESL-only syntax.\n//\n" ++
-  "// Derived from Filament (filament/src/details/ColorGrading.cpp, ColorSpaceUtils.h,\n" ++
-  "// PostProcessManager.cpp, shaders/src/inline_vignette.fs), Copyright The Android Open Source\n" ++
-  "// Project, licensed under the Apache License, Version 2.0\n" ++
+  "// Derived from Filament (filament/src/details/ColorGrading.cpp and ColorSpaceUtils.h, Copyright\n" ++
+  "// (C) 2020 The Android Open Source Project; PostProcessManager.cpp, Copyright (C) 2016 The\n" ++
+  "// Android Open Source Project; shaders/src/inline_vignette.fs), licensed under the Apache\n" ++
+  "// License, Version 2.0\n" ++
   "// (crates/original/koukan-art/LICENSE-Apache-2.0). Changed: ported to f32 programs, one\n" ++
   "// function per matrix entry and vignette parameter.\n\n" ++
   "\n\n".intercalate (programs.map fun (n, p) => (wgsl n p).print) ++ "\n"
@@ -1202,7 +1204,7 @@ def gradingClaims : List Claim := [
     "glam 0.33.0 and 0.33.12 source (src/f32/mat3.rs mul_vec3, Mul for Mat3, from_diagonal; src/f32/vec3.rs Div, Mul<f32>, Add), read by hand; the version of glam the original builds with is not recorded here",
     "the original computes its matrices in the order described in ir_programs_denote_f32_reading, without fused multiply-add"⟩,
   ⟨"white_balance_cpu", .tested, "crate/tests/grading.rs matrices_against_original (cargo test --release, rustc 1.97.1, x86_64-unknown-linux-gnu), against the copy of the original compiled on the glam stand-in crate/tests/common/glam_shim.rs: every 16th f32 bit pattern in [-1, 1] (both signs), every 2^16-th bit pattern of all 2^32 and the edges (133,234,698 temperatures)",
-    "the 9 entries of grading_in and of white_balance equal the original bit for bit on every one of these temperatures (NaN: both NaN), and the 9 of grading_out equal the original too. That the stand-in computes as glam does is glam_order"⟩,
+    "the 9 entries of grading_in and of white_balance equal the original bit for bit on every one of these temperatures (NaN: both NaN), and the 9 of grading_out equal the original too; grading_in of each of the 257 NaN temperatures among them equals grading_in(+0) bit for bit (asserted). That the stand-in computes as glam does is glam_order"⟩,
   ⟨"vignette_cpu", .tested, "crate/tests/grading.rs vignette_against_original (same toolchain and stand-in): (mid_point, roundness, feather) in {-0.5, 0, 0.25, 0.5, 0.75, 1, 1.5, NaN}^3 with 8 sizes including 0 and u32::MAX, and 10^7 random inputs (xorshift64*) in [-0.5, 1.5)^3 with sizes below 2^14 (10,004,096 inputs)", "vignette_mid_point, vignette_radius and vignette_aspect equal x, y and z of the original vignette_parameters bit for bit on these inputs (NaN: both NaN)"⟩,
   ⟨"model_matches_generated", .tested, "crate/tests/grading.rs model_vectors_equal_generated against `lake exe generate grading-vectors` (compiled Lean evaluation of the programs under Binary32.rne)",
     "the model's bits equal the generated Rust's on these inputs (NaN: both NaN), which tests rust_f32_is_rne there"⟩,
@@ -1210,7 +1212,7 @@ def gradingClaims : List Claim := [
     "the Rust AST's binary32 semantics with Evidentc.Binary32.rne is what rustc computes"⟩,
   ⟨"cpu_gpu_measured", .tested,
     "crate/tests/gpu.rs grading_on_gpu (cargo test --release --features gpu-test, wgpu 30.0.2, Vulkan) on Mesa lavapipe: mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter llvmpipe (LLVM 20.1.2, 256 bits); inputs: every 4096th f32 bit pattern in [-1, 1] (both signs), every 2^20-th bit pattern and the edges (524,295 temperatures); 2^20 random (mid_point, roundness, feather) in [-0.5, 1.5)^3 with width and height below 2^14",
-    "grading_out, vignette_mid_point and vignette_radius equal the generated Rust bit for bit; the entries of grading_in and white_balance differ on up to 99% of the temperatures, by at most 1.606e-6 absolute (some entries near 0 change sign); vignette_aspect differs on 118,378 of the 2^20 inputs, by at most 1.953e-3 absolute (one ULP of 16384). The test asserts the measured maxima rounded up (1.7e-6, 2.0e-3, 0 ULP): a measurement on these inputs, not a bound. Where lavapipe departs from one rounding per operation is not isolated (fused multiply-add or reassociation of a sum of products)"⟩,
+    "grading_out, vignette_mid_point and vignette_radius equal the generated Rust bit for bit; the entries of grading_in and white_balance differ on up to 99% of the temperatures, by at most 1.606e-6 absolute (some entries near 0 change sign); vignette_aspect differs on 118,378 of the 2^20 inputs, by at most 1.953e-3 absolute (one ULP of 16384). The test asserts the measured maxima rounded up (1.7e-6, 2.0e-3, 0 ULP) and no mismatch in grading_out: a measurement on these inputs, not a bound. Where lavapipe departs from one rounding per operation is not isolated (fused multiply-add or reassociation of a sum of products)"⟩,
   ⟨"outputs_parse", .tested, "check.sh: cargo build with RUSTFLAGS=-D warnings (rustc 1.97.1); naga-cli 30.0.2 on src/grading.wesl",
     "the emitted Rust compiles without warnings, and the emitted WESL validates as a WGSL module with this naga"⟩,
   ⟨"negative_controls", .tested, "check.sh, on copies of the generated files", "CPU: 0.6666738 -> 0.6666739 in white_balance_01 of src/grading.rs fails exactly matrices_against_original and model_vectors_equal_generated; 4 -> 4.01 in vignette_radius fails exactly model_vectors_equal_generated and vignette_against_original. GPU (src/grading.wesl): 1.7166634 -> 1.7176634 in white_balance_01 fails grading_on_gpu naming white_balance_01 alone, with no mismatch in grading_out_00; 4 -> 4.01 in vignette_radius fails it naming vignette_radius alone, with no mismatch in vignette_mid_point. A change of a matrix entry below the tolerance 1.7e-6 is not detected on the GPU"⟩,
@@ -1221,7 +1223,7 @@ def gradingClaims : List Claim := [
 
 def gradingManifest : String :=
   Json.objectLines 0 [
-    ("model", Json.str "colour grading of koukan-art (grading.rs, derived from Google Filament 1.77: ColorGrading.cpp, ColorSpaceUtils.h, PostProcessManager.cpp, inline_vignette.fs; Copyright The Android Open Source Project, Apache License 2.0): grading_in, grading_out and white_balance (CIECAT16 white balance through linear Rec. 2020) entry by entry, and the vignette parameters mid point, radius and aspect, over f32 with one rounding per literal and operation in glam 0.33's order"),
+    ("model", Json.str "colour grading of koukan-art (grading.rs, derived from Google Filament 1.77: ColorGrading.cpp and ColorSpaceUtils.h, Copyright (C) 2020 The Android Open Source Project; PostProcessManager.cpp, Copyright (C) 2016 The Android Open Source Project; inline_vignette.fs; Apache License 2.0): grading_in, grading_out and white_balance (CIECAT16 white balance through linear Rec. 2020) entry by entry, and the vignette parameters mid point, radius and aspect, over f32 with one rounding per literal and operation in glam 0.33's order"),
     ("original", Json.str "original koukan-art sources, koukan-art/src/grading.rs (git blob 6aeb96daddacfbb636fc8019f988ea77155244e9; a hand copy is crates/original/koukan-art/src/grading.rs)"),
     ("evidentc", Json.str "git f6d73727746c92b395f093c97a660da5debaa4f4"),
     ("claims", claimsJson 1 gradingClaims)]

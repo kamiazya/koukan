@@ -902,7 +902,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) 
 mod brush_orig;
 
 /// The inputs of the brush kernel: the grid t in [-1.5, 1.5] by 1/64, speed by 1/8, five widths
-/// and five half lengths (101,025); 2^20 random (t, speed, wide, half_len) in [-1.5, 1.5) x [0, 1)
+/// and five half lengths (43,425); 2^20 random (t, speed, wide, half_len) in [-1.5, 1.5) x [0, 1)
 /// x [0, 4)^2; every 1024th f32 bit pattern of t with (speed, wide, half_len) = (0.5, 1, 2).
 fn brush_inputs() -> Vec<f32> {
     let mut v = Vec::new();
@@ -1058,14 +1058,17 @@ fn vignette_inputs() -> Vec<u32> {
 /// (grading-manifest.json cpu_gpu_measured), the measured maxima rounded up: the absolute
 /// difference of a matrix entry (1.606e-6 measured), the absolute difference of
 /// `vignette_aspect` (1.953e-3 measured, one ULP of 16384) and the ULP distance of
-/// `vignette_mid_point` and `vignette_radius` (0 measured). A measurement on these inputs, not a
+/// `vignette_mid_point` and `vignette_radius` (0 measured: no mismatch, since a mismatch of
+/// two finite values of one sign is at least 1 ULP and any other mismatch counts as `u32::MAX`).
+/// The entries of `grading_out` must also have no mismatch. A measurement on these inputs, not a
 /// bound. Where lavapipe departs from one rounding per operation is not isolated (fused
 /// multiply-add or reassociation of the sums of products, GAPS.md).
 const GRADING_GPU_TOLERANCE: (f64, f64, u32) = (1.7e-6, 2.0e-3, 0);
 
 /// The generated colour grading (src/grading.wesl) on the GPU against the generated Rust
 /// (src/grading.rs), which tests/grading.rs finds equal to the original on the CPU. There is no
-/// GPU original. Asserts the tolerance `GRADING_GPU_TOLERANCE`. GRADING_WESL replaces
+/// GPU original. Asserts the tolerance `GRADING_GPU_TOLERANCE`, and that `grading_out` equals the
+/// generated Rust bit for bit. GRADING_WESL replaces
 /// src/grading.wesl by another file (the negative control of check.sh).
 #[test]
 fn grading_on_gpu() {
@@ -1135,7 +1138,12 @@ fn grading_on_gpu() {
     let vstats = report_named("grading generated-gpu-vs-cpu", &["vignette_mid_point", "vignette_radius", "vignette_aspect"], &gpu_v, &cpu_v);
     let bad: usize = stats.iter().chain(&vstats).map(|s| s.0).sum();
     println!("gpu grading: {} words, {bad} mismatched", gpu_m.len() + gpu_v.len());
-    let mut failed: Vec<&str> = stats.iter().zip(&names).filter(|(s, _)| s.2 > GRADING_GPU_TOLERANCE.0).map(|(_, n)| *n).collect();
+    let mut failed: Vec<&str> = stats
+        .iter()
+        .zip(&names)
+        .filter(|(s, n)| s.2 > GRADING_GPU_TOLERANCE.0 || (n.starts_with("grading_out_") && s.0 > 0))
+        .map(|(_, n)| *n)
+        .collect();
     if vstats[0].1 > GRADING_GPU_TOLERANCE.2 {
         failed.push("vignette_mid_point");
     }

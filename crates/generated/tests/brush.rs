@@ -49,7 +49,7 @@ impl Spread {
 }
 
 /// The grid: t in [-1.5, 1.5] by 1/256, speed in [0, 1] by 1/16, and eight widths and seven half
-/// lengths from 0 up (731,612 inputs).
+/// lengths from 0 up (732,088 inputs).
 fn grid() -> Vec<[f32; 4]> {
     let wides = [0.0, 0.01, 0.1, 0.5, 1.0, 2.0, 5.0, 20.0];
     let halves = [0.0, 1e-4, 0.01, 0.5, 1.0, 4.0, 30.0];
@@ -120,7 +120,8 @@ fn width_rewrite_matches_reading() {
 }
 
 /// The generated width against the original's reading with `pow` as Rust's `powf`, and both against
-/// the real-number formula; `powf(w, 2)` against `w * w` on every f32 `w` in [0, 1].
+/// the real-number formula; `powf(w, 2)` against `w * w` on every f32 `w` in [0, 1], asserted equal
+/// (a property of this libm).
 #[test]
 fn width_matches_original_reading() {
     let inputs: Vec<[f32; 4]> = grid().into_iter().chain(random(0x2545_F491_4F6C_DD1D, 10_000_000)).collect();
@@ -149,6 +150,7 @@ fn width_matches_original_reading() {
         (d, m)
     });
     let (pd, pm) = pw.iter().fold((0, 0), |(d, m), &(a, b)| (d + a, m.max(b)));
+    assert_eq!(pd, 0, "powf(w, 2) differs from w * w on {pd} f32 w in [0, 1], by up to {pm} ULP");
     println!(
         "brush width: {} inputs, generated != original reading (powf) on {differ}, max {max_ulp} ULP; relative error against the real formula (in u = 2^-24): generated {:.4}, original reading {:.4}; powf(w, 2) != w * w on {pd} of the f32 w in [0, 1], max {pm} ULP",
         inputs.len(),

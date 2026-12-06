@@ -4,9 +4,10 @@
 // and vignette_aspect. Generated from a Lean model by koukan-evident through the shared IR of
 // evidentc; do not edit. Claims: grading-manifest.json. WGSL only; no WESL-only syntax.
 //
-// Derived from Filament (filament/src/details/ColorGrading.cpp, ColorSpaceUtils.h,
-// PostProcessManager.cpp, shaders/src/inline_vignette.fs), Copyright The Android Open Source
-// Project, licensed under the Apache License, Version 2.0
+// Derived from Filament (filament/src/details/ColorGrading.cpp and ColorSpaceUtils.h, Copyright
+// (C) 2020 The Android Open Source Project; PostProcessManager.cpp, Copyright (C) 2016 The
+// Android Open Source Project; shaders/src/inline_vignette.fs), licensed under the Apache
+// License, Version 2.0
 // (crates/original/koukan-art/LICENSE-Apache-2.0). Changed: ported to f32 programs, one
 // function per matrix entry and vignette parameter.
 

@@ -5,9 +5,9 @@ import Evidentc.Ir.WgslLower
 # Colour grading: white balance and vignette parameters (koukan-art `grading.rs`)
 
 The original (a hand copy is `crates/original/koukan-art/src/grading.rs`) is Rust on glam and
-derives from Google Filament 1.77 (`ColorGrading.cpp`, `ColorSpaceUtils.h`,
-`PostProcessManager.cpp`, `inline_vignette.fs`; Copyright The Android Open Source Project,
-Apache License 2.0). Ported:
+derives from Google Filament 1.77 (`ColorGrading.cpp` and `ColorSpaceUtils.h`, Copyright (C) 2020
+The Android Open Source Project; `PostProcessManager.cpp`, Copyright (C) 2016 The Android Open
+Source Project; `inline_vignette.fs`; Apache License 2.0). Ported:
 
 * `grading_in(temperature)`: the 3×3 matrix from linear sRGB into the working space (linear
   Rec. 2020) with a white balance by CIECAT16 (von Kries): the D-series chromaticity of the white
@@ -2419,7 +2419,7 @@ theorem gradingIn_unordered :
 
 /-- Claim `neg_literals_exact`: under `Binary32.rne`, `0 - c` for every negative literal `-c` of
 the six matrices is the sign flip of the `f32` of `c`, which is how Rust reads `-c` (the
-negation of the literal) (`decide`). -/
+negation of the literal) (`native_decide`). -/
 theorem neg_literals_exact :
     ([sM, gM, eM, fM, cM, bM].flatten.filter (·.neg)).all (fun c =>
       Binary32.rne.sub 0 (Binary32.rne.ofDecimal c.m c.e) ==

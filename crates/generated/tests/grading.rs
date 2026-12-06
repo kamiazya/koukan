@@ -153,7 +153,8 @@ fn temperatures() -> Vec<f32> {
 }
 
 /// grading_in, white_balance and grading_out against the original, bit for bit (NaN: both NaN),
-/// and both against the real numbers.
+/// and both against the real numbers; grading_in of every NaN temperature among them equals
+/// grading_in(+0) bit for bit.
 #[test]
 fn matrices_against_original() {
     for (i, row) in GRADING_OUT.iter().enumerate() {
@@ -189,6 +190,14 @@ fn matrices_against_original() {
         "grading matrices: {n} temperatures x 18 entries: {bad} differ from the original; max |entry - real|: grading_in {real_in:.3e}, white_balance {real_wb:.3e}; white_balance(0) is {id:.3e} from the identity"
     );
     assert_eq!(bad, 0);
+    let nans: Vec<f32> = ts.iter().copied().filter(|t| t.is_nan()).collect();
+    let nan_bad = nans
+        .iter()
+        .filter(|&&t| (0..9).any(|k| GRADING_IN[k / 3][k % 3](t).to_bits() != GRADING_IN[k / 3][k % 3](0.0).to_bits()))
+        .count();
+    println!("grading_in: {} NaN temperatures, {nan_bad} differ from grading_in(+0) in some entry", nans.len());
+    assert_eq!(nans.len(), 257);
+    assert_eq!(nan_bad, 0);
 }
 
 /// The vignette parameters against the original's `vignette_parameters`, bit for bit (NaN: both
