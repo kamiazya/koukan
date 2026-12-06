@@ -67,7 +67,7 @@ that tracks or resolved the item.
 | 31. An `f32` program returns one value | new (related: item 25) |
 | 32. No negation or negative `f32` literals | new |
 | 33. WGSL compilers may reassociate | new (related: item 16, takakazu #73) |
-| 34. `u32` subtraction has no interval in an index | new (related: item 20) |
+| 34. `u32` subtraction has no interval in an index | open: takakazu #445 (related: item 20) |
 
 ## 1. The straight-line IR has no wrapping addition or multiplication
 
@@ -795,7 +795,7 @@ barrier the WGSL compilers respect), with the conditions under which it does.
 
 ## 34. `u32` subtraction has no interval in an index
 
-Status: new (related: item 20).
+Status: filed as takakazu #445 (2026-12-06; related: item 20).
 
 takakazu #350 added wrapping `u32` subtraction (`Ir.Expr.sub`) to the core IR, with proven Rust
 (`wrapping_sub`) and WGSL (`-`) lowerings. The water step reads the neighbours `k - 1` and `k - n`,
