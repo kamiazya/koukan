@@ -1452,3 +1452,117 @@ fn print_on_gpu() {
     let failed: Vec<&str> = stats.iter().zip(names).filter(|(s, _)| s.1 > PRINT_GPU_TOLERANCE).map(|(_, j)| j).collect();
     assert!(failed.is_empty(), "GPU print beyond the tolerance from the generated Rust: {failed:?}");
 }
+
+/// The compute entry of the pond reflection: item `i` reads (c.r, c.g, c.b, p.x, p.y, pond.x,
+/// pond.y, night) from words 8i .. 8i + 7 and writes the three components to words 3i .. 3i + 2.
+/// `body` holds the calls of the generated module or of the original.
+fn pond_entry(body: &str) -> String {
+    format!(
+        "
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {{
+    let i = gid.y * groups.x * 64u + gid.x;
+    if 8u * i + 7u >= arrayLength(&input) {{ return; }}
+    var a: array<f32, 8>;
+    for (var k = 0u; k < 8u; k++) {{ a[k] = bitcast<f32>(input[8u * i + k]); }}
+{body}
+}}
+"
+    )
+}
+
+const POND_BODY: &str = "    output[3u * i] = bitcast<u32>(envelope_pond_r(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]));
+    output[3u * i + 1u] = bitcast<u32>(envelope_pond_g(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]));
+    output[3u * i + 2u] = bitcast<u32>(envelope_pond_b(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]));";
+const POND_BODY_ORIGINAL: &str = "    let c = envelope_pond(vec3(a[0], a[1], a[2]), vec2(a[3], a[4]), vec2(a[5], a[6]), a[7]);
+    output[3u * i] = bitcast<u32>(c.x);
+    output[3u * i + 1u] = bitcast<u32>(c.y);
+    output[3u * i + 2u] = bitcast<u32>(c.z);";
+
+#[path = "common/pond_reading.rs"]
+mod pond_orig;
+
+/// The inputs of the pond reflection (the ranges of tests/pond.rs): colours on `k / 15` (16^3),
+/// each with 16 combinations of p in {(0, 0), (517.25, 1033.5)}, pond.x in {0.5, 1}, pond.y in
+/// {1, 24}, night in {0, 1} (65,536); and 2^20 random inputs with c in [-0.25, 1.25]^3, p in
+/// [0, 4096)^2, pond.x in [0, 1], pond.y in [0.5, 64], night in [0, 1].
+fn pond_inputs() -> Vec<f32> {
+    let mut v = Vec::new();
+    for i in 0..1u64 << 16 {
+        let c = |k: u64| (k & 15) as f32 / 15.0;
+        let b = |k: u32| (i >> (12 + k)) & 1 == 1;
+        let (px, py) = if b(0) { (517.25, 1033.5) } else { (0.0, 0.0) };
+        v.extend([
+            c(i >> 8),
+            c(i >> 4),
+            c(i),
+            px,
+            py,
+            if b(1) { 1.0 } else { 0.5 },
+            if b(2) { 24.0 } else { 1.0 },
+            if b(3) { 1.0 } else { 0.0 },
+        ]);
+    }
+    let words = spread(0x90D_5EED, 1 << 21);
+    for w in words.chunks_exact(2) {
+        let u = |x: u64, k: u32| ((x >> (16 * k)) & 0xFFFF) as f32 / 65536.0;
+        let (x, y) = (w[0], w[1]);
+        v.extend([
+            1.5 * u(x, 0) - 0.25,
+            1.5 * u(x, 1) - 0.25,
+            1.5 * u(x, 2) - 0.25,
+            4096.0 * u(x, 3),
+            4096.0 * u(y, 0),
+            u(y, 1),
+            0.5 + 63.5 * u(y, 2),
+            u(y, 3),
+        ]);
+    }
+    v
+}
+
+/// The tolerated absolute distance of the generated pond reflection on lavapipe from the
+/// generated Rust, per component (pond-manifest.json cpu_gpu_measured): the measured maxima,
+/// rounded up (a measurement on these inputs, not a bound).
+const POND_GPU_TOLERANCE: f64 = 1.5e-6;
+
+/// The generated pond reflection (src/pond.wesl) on the GPU against the generated Rust
+/// (src/pond.rs), and the original (tests/pond_original.wgsl after tests/color_original.wgsl) on
+/// the GPU against its CPU reading and against the generated code. Asserts that the generated
+/// WESL is within `POND_GPU_TOLERANCE` of the generated Rust, with no NaN in one alone; only
+/// prints the rest. POND_WESL replaces src/pond.wesl by another file (the negative control of
+/// check.sh).
+#[test]
+fn pond_on_gpu() {
+    let module = match std::env::var("POND_WESL") {
+        Ok(path) => std::fs::read_to_string(&path).expect("cannot read POND_WESL"),
+        Err(_) => include_str!("../src/pond.wesl").to_string(),
+    };
+    let original = format!("{}\n{}", include_str!("color_original.wgsl"), include_str!("pond_original.wgsl"));
+    let gpu = Gpu::new();
+    let x = pond_inputs();
+    let input: Vec<u32> = x.iter().map(|v| v.to_bits()).collect();
+    let n = x.len() / 8;
+    let f = |w: Vec<u32>| -> Vec<f32> { w.into_iter().map(f32::from_bits).collect() };
+    let gen_gpu = f(gpu.run(&format!("{module}\n{ENTRY_HEADER}\n{}", pond_entry(POND_BODY)), &input, n, 3 * n));
+    let orig_gpu = f(gpu.run(&format!("{original}\n{ENTRY_HEADER}\n{}", pond_entry(POND_BODY_ORIGINAL)), &input, n, 3 * n));
+    use koukan_evident_rng::pond::{envelope_pond_b, envelope_pond_g, envelope_pond_r};
+    let gen_cpu: Vec<f32> = x
+        .chunks_exact(8)
+        .flat_map(|a| {
+            [
+                envelope_pond_r(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]),
+                envelope_pond_g(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]),
+                envelope_pond_b(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]),
+            ]
+        })
+        .collect();
+    let orig_cpu: Vec<f32> =
+        x.chunks_exact(8).flat_map(|a| pond_orig::envelope_pond([a[0], a[1], a[2]], [a[3], a[4]], [a[5], a[6]], a[7])).collect();
+    let names = ["envelope_pond_r", "envelope_pond_g", "envelope_pond_b"];
+    let stats = report_named("pond generated-gpu-vs-cpu", &names, &gen_gpu, &gen_cpu);
+    report_named("pond original-gpu-vs-cpu", &names, &orig_gpu, &orig_cpu);
+    report_named("pond generated-gpu-vs-original-gpu", &names, &gen_gpu, &orig_gpu);
+    let failed: Vec<&str> = stats.iter().zip(names).filter(|(s, _)| !(s.2 <= POND_GPU_TOLERANCE)).map(|(_, j)| j).collect();
+    assert!(failed.is_empty(), "GPU pond beyond the tolerance from the generated Rust: {failed:?}");
+}

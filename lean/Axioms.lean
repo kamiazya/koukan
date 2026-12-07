@@ -240,3 +240,13 @@ import KoukanEvident
 #print axioms KoukanEvident.PrintSteps.wgsl_noConstArith
 #print axioms KoukanEvident.PrintSteps.ends
 #print axioms KoukanEvident.PrintSteps.nan_at_half
+#print axioms KoukanEvident.EnvelopePond.programs_checked
+#print axioms KoukanEvident.EnvelopePond.program_checked
+#print axioms KoukanEvident.EnvelopePond.rProgram_evalWith
+#print axioms KoukanEvident.EnvelopePond.gProgram_evalWith
+#print axioms KoukanEvident.EnvelopePond.bProgram_evalWith
+#print axioms KoukanEvident.EnvelopePond.rust_evalF32
+#print axioms KoukanEvident.EnvelopePond.wgsl_evalF32
+#print axioms KoukanEvident.EnvelopePond.wgsl_noConstArith
+#print axioms KoukanEvident.EnvelopePond.not_negative
+#print axioms KoukanEvident.EnvelopePond.zero_weight

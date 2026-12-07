@@ -47,6 +47,17 @@
         "print_steps": {"static": {"f32.add": 2, "f32.div": 1, "f32.floor": 1, "f32.fract": 1, "f32.mul": 1, "f32.smoothstep": 1, "f32.sub": 1}, "calls": {}, "expressions": 8, "lanes": 8}
       }
     },
+    "original/pond": {
+      "source": "tests/color_original.wgsl, tests/pond_original.wgsl",
+      "functions": {
+        "envelope_pond": {"static": {"f32.add": 1, "f32.clamp": 1, "f32.mul": 3, "f32.smoothstep": 1, "f32.sub": 1, "vec2<f32>.add": 1, "vec2<f32>.div": 1, "vec3<f32>.max": 2, "vec3<f32>.mix": 2}, "calls": {"from_oklab": 1, "oklab": 1, "value_noise": 1}, "expressions": 13, "lanes": 23},
+        "from_oklab": {"static": {"f32.add": 2, "f32.mul": 6, "f32.sub": 4, "vec3<f32>.dot": 3, "vec3<f32>.max": 1, "vec3<f32>.mul": 2}, "calls": {}, "expressions": 18, "lanes": 30},
+        "hash21": {"static": {"f32.add": 1, "f32.fract": 1, "f32.mul": 1, "vec2<f32>.add": 2, "vec2<f32>.dot": 1, "vec2<f32>.fract": 1, "vec2<f32>.mul": 1}, "calls": {}, "expressions": 8, "lanes": 13},
+        "luma": {"static": {"vec3<f32>.dot": 1}, "calls": {}, "expressions": 1, "lanes": 3},
+        "oklab": {"static": {"vec3<f32>.dot": 6, "vec3<f32>.max": 1, "vec3<f32>.pow": 1}, "calls": {}, "expressions": 8, "lanes": 24},
+        "value_noise": {"static": {"f32.mix": 3, "vec2<f32>.add": 3, "vec2<f32>.floor": 1, "vec2<f32>.fract": 1, "vec2<f32>.mul": 3, "vec2<f32>.sub": 1}, "calls": {"hash21": 4}, "expressions": 12, "lanes": 21}
+      }
+    },
     "generated/rng": {
       "source": "src/rng.wesl",
       "functions": {
@@ -160,6 +171,14 @@
       "source": "src/print.wesl",
       "functions": {
         "print_steps": {"static": {"f32.add": 2, "f32.div": 2, "f32.floor": 1, "f32.lt": 2, "f32.mul": 4, "f32.select": 2, "f32.sub": 5}, "calls": {}, "expressions": 18, "lanes": 18}
+      }
+    },
+    "generated/pond": {
+      "source": "src/pond.wesl",
+      "functions": {
+        "envelope_pond_b": {"static": {"f32.add": 65, "f32.div": 3, "f32.floor": 14, "f32.lt": 105, "f32.mul": 293, "f32.select": 105, "f32.sub": 61}, "calls": {}, "expressions": 646, "lanes": 646},
+        "envelope_pond_g": {"static": {"f32.add": 64, "f32.div": 3, "f32.floor": 14, "f32.lt": 105, "f32.mul": 293, "f32.select": 105, "f32.sub": 62}, "calls": {}, "expressions": 646, "lanes": 646},
+        "envelope_pond_r": {"static": {"f32.add": 65, "f32.div": 3, "f32.floor": 14, "f32.lt": 105, "f32.mul": 293, "f32.select": 105, "f32.sub": 61}, "calls": {}, "expressions": 646, "lanes": 646}
       }
     },
     "generated/marks": {
@@ -288,10 +307,20 @@
       "expressions_generated_over_original": 2.250,
       "generated_more": {"f32.div": "2 > 1", "f32.lt": "2 > 0", "f32.mul": "4 > 1", "f32.select": "2 > 0", "f32.sub": "5 > 1"},
       "original_more": {"f32.fract": "1 > 0", "f32.smoothstep": "1 > 0"}
+    },
+    {
+      "kernel": "pond reflection (POND_BODY / POND_BODY_ORIGINAL)",
+      "module": "pond",
+      "original": {"roots": ["envelope_pond"], "functions": ["envelope_pond", "from_oklab", "hash21", "oklab", "value_noise"], "total": {"static": {"f32.add": 4, "f32.clamp": 1, "f32.fract": 1, "f32.mix": 3, "f32.mul": 10, "f32.smoothstep": 1, "f32.sub": 5, "vec2<f32>.add": 6, "vec2<f32>.div": 1, "vec2<f32>.dot": 1, "vec2<f32>.floor": 1, "vec2<f32>.fract": 2, "vec2<f32>.mul": 4, "vec2<f32>.sub": 1, "vec3<f32>.dot": 9, "vec3<f32>.max": 4, "vec3<f32>.mix": 2, "vec3<f32>.mul": 2, "vec3<f32>.pow": 1}, "calls": {"from_oklab": 1, "hash21": 4, "oklab": 1, "value_noise": 1}, "expressions": 59, "lanes": 111}},
+      "generated": {"roots": ["envelope_pond_r", "envelope_pond_g", "envelope_pond_b"], "functions": ["envelope_pond_b", "envelope_pond_g", "envelope_pond_r"], "total": {"static": {"f32.add": 194, "f32.div": 9, "f32.floor": 42, "f32.lt": 315, "f32.mul": 879, "f32.select": 315, "f32.sub": 184}, "calls": {}, "expressions": 1938, "lanes": 1938}},
+      "lanes_generated_over_original": 17.459,
+      "expressions_generated_over_original": 32.847,
+      "generated_more": {"f32.add": "194 > 4", "f32.div": "9 > 0", "f32.floor": "42 > 0", "f32.lt": "315 > 0", "f32.mul": "879 > 10", "f32.select": "315 > 0", "f32.sub": "184 > 5"},
+      "original_more": {"f32.clamp": "1 > 0", "f32.fract": "1 > 0", "f32.mix": "3 > 0", "f32.smoothstep": "1 > 0", "vec2<f32>.add": "6 > 0", "vec2<f32>.div": "1 > 0", "vec2<f32>.dot": "1 > 0", "vec2<f32>.floor": "1 > 0", "vec2<f32>.fract": "2 > 0", "vec2<f32>.mul": "4 > 0", "vec2<f32>.sub": "1 > 0", "vec3<f32>.dot": "9 > 0", "vec3<f32>.max": "4 > 0", "vec3<f32>.mix": "2 > 0", "vec3<f32>.mul": "2 > 0", "vec3<f32>.pow": "1 > 0"}
     }
   ],
   "unpaired": {
-    "original": ["marks/cv_stroke_width", "marks/from_oklab", "marks/luma", "marks/oklab"],
+    "original": ["marks/cv_stroke_width", "marks/from_oklab", "marks/luma", "marks/oklab", "pond/luma"],
     "generated": ["grading/grading_in_00", "grading/grading_in_01", "grading/grading_in_02", "grading/grading_in_10", "grading/grading_in_11", "grading/grading_in_12", "grading/grading_in_20", "grading/grading_in_21", "grading/grading_in_22", "grading/grading_out_00", "grading/grading_out_01", "grading/grading_out_02", "grading/grading_out_10", "grading/grading_out_11", "grading/grading_out_12", "grading/grading_out_20", "grading/grading_out_21", "grading/grading_out_22", "grading/vignette_aspect", "grading/vignette_mid_point", "grading/vignette_radius", "grading/white_balance_00", "grading/white_balance_01", "grading/white_balance_02", "grading/white_balance_10", "grading/white_balance_11", "grading/white_balance_12", "grading/white_balance_20", "grading/white_balance_21", "grading/white_balance_22", "rng/mix32", "rng/splitmix64_mix", "rng/splitmix64_mix_hi", "rng/splitmix64_mix_lo", "rng/unit_of_f32", "rng/unit_of_numerator", "rng/xorshift32_step", "rng/xorshift64_hi", "rng/xorshift64_lo", "rng/xorshift64_step", "rng/xoshiro128pp_next_f32", "rng/xoshiro128pp_next_s0", "rng/xoshiro128pp_next_s1", "rng/xoshiro128pp_next_s2", "rng/xoshiro128pp_next_s3", "rng/xoshiro128pp_next_u32", "rng/xoshiro128pp_output", "rng/xoshiro128pp_seed", "rng/xoshiro128pp_seed_s0", "rng/xoshiro128pp_seed_s1", "rng/xoshiro128pp_seed_s2", "rng/xoshiro128pp_seed_s3", "rng/xoshiro128pp_seed_words", "rng/xoshiro128pp_signed", "rng/xoshiro128pp_signed_f32", "rng/xoshiro128pp_unit_f32", "sky/rayleigh_band", "sky/rayleigh_nm", "water/water_tick"]
   }
 }

@@ -62,6 +62,16 @@ struct it reads (`steps` and `soft`, which the library does not set) become argu
 comment is translated, and the body is otherwise verbatim; the rest of the file is not copied.
 `crates/generated/tests/common/print_reading.rs` is a CPU reading of it, written for the tests.
 
+The reflection branch of the pond function in `koukan-art/shaders/impression.wgsl` (the original
+koukan-art sources, git blob `ec1883573f2cfb8efbf79edce6a994f7e19b2e7b`) is copied by hand into
+`crates/generated/tests/pond_original.wgsl` as `envelope_pond`: the lines that read the source
+texture and return the colour unchanged are left out, the reference-scaled position `p`, the two
+fields `pond_x` and `pond_y` of the parameter struct it reads (which the library does not set)
+and the night weight become arguments, the comment is translated, and the remaining lines are
+otherwise verbatim; the rest of the file is not copied. It calls the colour helpers of
+`crates/generated/tests/color_original.wgsl`. `crates/generated/tests/common/pond_reading.rs` is
+a CPU reading of it, written for the tests.
+
 ## koukan-art/src/grading.rs (Apache License 2.0)
 
 `koukan-art/src/grading.rs` (the original koukan-art sources, git blob

@@ -33,16 +33,18 @@ manifest and vectors.
 
 The brush module (`KoukanEvident.Brush`, the width shape of one brush stroke), the grading
 module (`KoukanEvident.Grading`, the white balance matrices and the vignette parameters) and the
-marks module (`KoukanEvident.Marks`, four stroke marks) and the print module
-(`KoukanEvident.PrintSteps`, the tone steps of a woodblock print) are printed the same way, each with its own
-manifest and vectors.
+marks module (`KoukanEvident.Marks`, four stroke marks), the print module
+(`KoukanEvident.PrintSteps`, the tone steps of a woodblock print) and the pond module
+(`KoukanEvident.EnvelopePond`, the reflection of sky and cloud on a pond) are printed the same way,
+each with its own manifest and vectors.
 
 Usage: `lake exe generate (rust | wesl | manifest | vectors | cost | sky-rust | sky-wesl |
 sky-manifest | sky-vectors | water-rust | water-wesl | water-manifest | water-vectors |
 sumi-rust | sumi-wesl | sumi-manifest | sumi-vectors | color-rust | color-wesl | color-manifest |
 color-vectors | brush-rust | brush-wesl | brush-manifest | brush-vectors | grading-rust |
 grading-wesl | grading-manifest | grading-vectors | marks-rust | marks-wesl | marks-manifest |
-marks-vectors | print-rust | print-wesl | print-manifest | print-vectors)`.
+marks-vectors | print-rust | print-wesl | print-manifest | print-vectors | pond-rust | pond-wesl |
+pond-manifest | pond-vectors)`.
 -/
 
 open KoukanEvident Evidentc
@@ -293,7 +295,7 @@ fn xorshift64_hi(state_lo: u32, state_hi: u32) -> u32 {
 "
 
 def rustModule : String :=
-  rustHeader ++ "\n" ++ "pub mod brush;\npub mod color;\npub mod grading;\npub mod marks;\npub mod print;\npub mod sky;\npub mod sumi;\npub mod water;\n\n" ++
+  rustHeader ++ "\n" ++ "pub mod brush;\npub mod color;\npub mod grading;\npub mod marks;\npub mod pond;\npub mod print;\npub mod sky;\npub mod sumi;\npub mod water;\n\n" ++
   "\n\n".intercalate (irRustFns ++ f32RustFns) ++ "\n\n" ++ rustGlue
 
 def weslModule : String :=
@@ -1438,6 +1440,101 @@ def printManifest : String :=
 
 end PrintGen
 
+/-! ## The reflection of sky and cloud on a pond seen from above -/
+
+section PondGen
+open KoukanEvident.EnvelopePond
+
+def pondRustModule : String :=
+  "//! The reflection of sky and cloud on still water seen from above, of the \"envelope\" technique\n" ++
+  "//! of koukan-art's impressionist painting-style shaders (`impression.wgsl`): `envelope_pond_r`,\n" ++
+  "//! `_g`, `_b`, the components of the reflected colour. Generated from a Lean model by koukan-evident\n" ++
+  "//! through the shared IR of evidentc; do not edit. Claims: pond-manifest.json.\n\n" ++
+  "\n\n".intercalate (programs.map fun (n, p) => "#[must_use]\n" ++ (rust n p).print) ++ "\n"
+
+def pondWeslModule : String :=
+  "// The reflection of sky and cloud on still water seen from above, of the \"envelope\" technique of\n" ++
+  "// koukan-art's impressionist painting-style shaders (impression.wgsl): envelope_pond_r, _g, _b, the\n" ++
+  "// components of the reflected colour. Generated from a Lean model by koukan-evident through the\n" ++
+  "// shared IR of evidentc; do not edit. Claims: pond-manifest.json. WGSL only; no WESL-only syntax.\n\n" ++
+  "\n\n".intercalate (programs.map fun (n, p) => (wgsl n p).print) ++ "\n"
+
+/-- `pond <function> <cr> <cg> <cb> <px> <py> <pond_x> <pond_y> <night> <result>` in hex bits: the
+model's results under `Binary32.rne` on a grid (see `crate/tests/pond.rs`): colour components in
+`{0, 1/4, 1/2, 1}`, `p` in `{(0, 0), (517.25, 1033.5)}`, `(pond_x, pond_y)` in
+`{(1/2, 1), (1, 24)}`, `night` in `{0, 1}`; three functions (1536 lines). -/
+def pondVectorLines : List String :=
+  let cs := [colorArg 0 0, colorArg 1 2, colorArg 1 1, colorArg 1 0]
+  let ps := [(colorArg 0 0, colorArg 0 0), (colorArg 2069 2, colorArg 2067 1)]
+  let ws := [(colorArg 1 1, colorArg 1 0), (colorArg 1 0, colorArg 24 0)]
+  let ns := [colorArg 0 0, colorArg 1 0]
+  let o := Binary32.rne
+  cs.flatMap fun r => cs.flatMap fun g => cs.flatMap fun b => ps.flatMap fun (px, py) =>
+    ws.flatMap fun (wx, wy) => ns.flatMap fun n =>
+      let args := s!"{hex32 r} {hex32 g} {hex32 b} {hex32 px} {hex32 py} {hex32 wx} {hex32 wy} {hex32 n}"
+      [s!"pond envelope_pond_r {args} {hex32 (pondR o r g b px py wx wy n)}",
+       s!"pond envelope_pond_g {args} {hex32 (pondG o r g b px py wx wy n)}",
+       s!"pond envelope_pond_b {args} {hex32 (pondB o r g b px py wx wy n)}"]
+
+example := @programs_checked
+example := @rProgram_evalWith
+example := @gProgram_evalWith
+example := @bProgram_evalWith
+example := @rust_evalF32
+example := @wgsl_evalF32
+example := @wgsl_noConstArith
+example := @not_negative
+example := @zero_weight
+
+def pondClaims : List Claim := [
+  ⟨"ir_programs_denote_f32_reading", .proven,
+    "KoukanEvident.EnvelopePond.rProgram_evalWith, gProgram_evalWith, bProgram_evalWith (rfl, every Evidentc.Binary32Ops); programs_checked (decide +kernel)",
+    "the three Evidentc.Ir.F32Program programs envelope_pond_r, _g, _b return the f32 readings pondR, pondG, pondB of KoukanEvident.EnvelopePond on every input, with one rounding per literal and operation: max(x, 0) as (x < 0) ? 0 : x, oklab and from_oklab as KoukanEvident.Color's (dot left to right, the cube root cbrtR in place of pow(x, 1/3), negative coefficients as subtractions), value_noise as Color's (floor as the IR's floor, fract(x) = x - floor(x)), smoothstep(0.45, 0.75, x) = (u * u) * (3 - 2 * u) with u = clamp((x - 0.45) / (0.75 - 0.45), 0, 1), clamp(x, lo, hi) as (hi < x) ? hi : ((x < lo) ? lo : x), mix(a, b, t) = a * (1 - t) + b * t, and -0.07 as the negation of 0.07"⟩,
+  ⟨"ir_lowering_exact", .proven,
+    "Evidentc.Ir.F32Program.toRust_evalF32, toWgsl_evalF32, toWgsl_noConstArith; instances KoukanEvident.EnvelopePond.rust_evalF32, wgsl_evalF32, wgsl_noConstArith",
+    "the Rust and WGSL ASTs of the three functions return what the programs return on every input for every binary32 interface, and no WGSL +, -, * or / of them is a const-expression"⟩,
+  ⟨"checked_cost", .tested,
+    "lake build KoukanEvident.EnvelopePond (Lean v4.19.0, x86_64 Linux, one run): about 110 s and a peak resident memory of 10.2 GB; the module up to programs_checked alone (decide +kernel on the three programs), a peak of 10.0 GB",
+    "the kernel check of evidentc's F32Program.checked on these programs (about 200 declarations each) is the heaviest part of the module; check.sh builds it alone (GAPS.md 43)"⟩,
+  ⟨"not_negative", .proven, "KoukanEvident.EnvelopePond.not_negative (through Color.maxZero_not_lt; no Lean.ofReduceBool)",
+    "on every interface on which 0 < 0 is false (Binary32.rne among them), no component is below 0 on any input (a component may be -0 or a NaN)"⟩,
+  ⟨"zero_weight", .proven, "KoukanEvident.EnvelopePond.zero_weight (native_decide: trusts the Lean compiler, Lean.ofReduceBool)",
+    "under Binary32.rne, with pond_x = 0 the three components equal from_oklab(oklab(c)) for c in {0, 1/4, ..., 1}^3, p in {(0, 0), (37, 123)}, pond_y in {1, 8} and night in {0, 1} (1000 points)"⟩,
+  ⟨"negative_literals_rewritten", .assumed,
+    "argument, not proven (GAPS.md 32): round to nearest even is symmetric",
+    "the original's dot products with negative coefficients in oklab and from_oklab equal the generated subtractions under Binary32.rne except, possibly, in the sign of a zero result. Tested through the whole function by reading_with_generated_cbrt_cpu"⟩,
+  ⟨"reading_with_generated_cbrt_cpu", .tested,
+    "crate/tests/pond.rs matches_reading_with_generated_cbrt (cargo test --release, rustc 1.97.1, x86_64-unknown-linux-gnu): the grid of 65,536 inputs (colours on k / 15, p in {(0, 0), (517.25, 1033.5)}, pond_x in {0.5, 1}, pond_y in {1, 24}, night in {0, 1}) and 10^7 random inputs with c in [-0.25, 1.25]^3, p in [0, 4096)^2, pond_x in [0, 1], pond_y in [0.5, 64], night in [0, 1]",
+    "the three functions equal, bit for bit on every component, the CPU reading of the original (crate/tests/common/pond_reading.rs) with its cube root line replaced by the generated cube root oklab_cbrt"⟩,
+  ⟨"reading_cpu", .tested,
+    "crate/tests/pond.rs against_reading (same toolchain and inputs) against the CPU reading of the original with pow(x, 1/3) as Rust's powf",
+    "no NaN on either side, and every component within 6.0e-6 of the reading (asserted; the measured maximum, rounded up, not a bound). The counts and the ULP distances are measurements in README.md, not claims"⟩,
+  ⟨"model_matches_generated", .tested, "crate/tests/pond.rs model_vectors_equal_generated against `lake exe generate pond-vectors` (compiled Lean evaluation under Binary32.rne)",
+    "the model's bits equal the generated Rust's on these 1536 results (512 inputs, three functions), which tests rust_f32_is_rne there"⟩,
+  ⟨"rust_f32_is_rne", .assumed, "Rust reference (f32 arithmetic, floor, negation and decimal literals are IEEE 754 binary32, round to nearest even)",
+    "the Rust AST's binary32 semantics with Evidentc.Binary32.rne is what rustc computes"⟩,
+  ⟨"cpu_gpu_measured", .tested,
+    "crate/tests/gpu.rs pond_on_gpu (cargo test --release --features gpu-test, wgpu 30.0.2, Vulkan) on Mesa lavapipe: mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter llvmpipe (LLVM 20.1.2, 256 bits); inputs: the grid of 65,536 inputs of crate/tests/pond.rs and 2^20 random inputs in its ranges (1,114,112 inputs, 3,342,336 results)",
+    "the generated WESL is within 1.5e-6 of the generated Rust on every component, with no NaN on one side alone (asserted; the measured maximum, rounded up, not a bound). The original on lavapipe is a measurement in README.md, not a claim"⟩,
+  ⟨"outputs_parse", .tested, "check.sh: cargo build with RUSTFLAGS=-D warnings (rustc 1.97.1); naga-cli 30.0.2 on src/pond.wesl and on crate/tests/color_original.wgsl followed by crate/tests/pond_original.wgsl",
+    "the emitted Rust compiles without warnings, and the emitted WESL and the copy of the original validate as WGSL modules with this naga"⟩,
+  ⟨"negative_controls", .tested, "check.sh, on copies of the generated files",
+    "CPU: 911. -> 912. in the noise point of envelope_pond_g fails exactly matches_reading_with_generated_cbrt, against_reading and model_vectors_equal_generated; 0.86 -> 0.87 in the sky of envelope_pond_b fails exactly matches_reading_with_generated_cbrt and model_vectors_equal_generated. GPU: 0.6 -> 0.61 in the night weight of envelope_pond_r in src/pond.wesl fails pond_on_gpu on envelope_pond_r alone"⟩,
+  ⟨"texture_decision_not_modelled", .unknown, "not ported",
+    "the original's texture reads (textureDimensions, bundle_at, kind_of, sb_base, sb_under), the decision whether to apply the reflection, and the computation of p from uv and the texture size; the caller supplies them"⟩,
+  ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩,
+  ⟨"real_error_bound", .unknown, "not proved", "no bound of the f32 result against the same formula over the real numbers; the test prints the measured largest difference only"⟩
+]
+
+def pondManifest : String :=
+  Json.objectLines 0 [
+    ("model", Json.str "the reflection of sky and cloud on still water seen from above, of the envelope technique of koukan-art's impressionist painting-style shaders (impression.wgsl, the arithmetic of the reflection branch of its pond function): with lab = oklab(max(c, 0)), cloud = smoothstep(0.45, 0.75, value_noise(p / (pond_y, 0.45 * pond_y) + 911)), water = (clamp(lab.L + 0.12, 0.35, 0.7), 0.012, -0.07), sky = (0.86, 0.025, 0.012), refl = mix(water, sky, cloud), the result is max(from_oklab(mix(lab, refl, pond_x * (1 - 0.6 * night))), 0), one function per component (envelope_pond_r, _g, _b), over f32 with one rounding per literal and operation; oklab, from_oklab and value_noise are those of the colour helpers (KoukanEvident.Color: the cube root cbrtR in place of pow(x, 1/3), dot left to right, negative coefficients as subtractions, fract(x) = x - floor(x)), smoothstep, clamp and mix by their WGSL definitions. The texture reads of the original, and the decision whether to apply the reflection, are not modelled: the caller makes it. p, pond_x, pond_y (fields of a parameter struct the library does not set) and night (a uniform in the original) are arguments"),
+    ("original", Json.str "original koukan-art sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-art/shaders/impression.wgsl (git blob ec1883573f2cfb8efbf79edce6a994f7e19b2e7b; the reflection branch of its pond function after its texture reads, with p, pond and night as arguments; a hand copy is crate/tests/pond_original.wgsl, which needs crate/tests/color_original.wgsl)"),
+    ("evidentc", Json.str "git 010a406002acff6f6be3e56911d7bee6ac782684"),
+    ("claims", claimsJson 1 pondClaims)]
+
+end PondGen
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | ["rust"] => IO.print rustModule; pure 0
@@ -1481,6 +1578,11 @@ def main (args : List String) : IO UInt32 := do
   | ["print-manifest"] => IO.println printManifest; pure 0
   | ["print-vectors"] => for l in printVectorLines do IO.println l
                          pure 0
+  | ["pond-rust"] => IO.print pondRustModule; pure 0
+  | ["pond-wesl"] => IO.print pondWeslModule; pure 0
+  | ["pond-manifest"] => IO.println pondManifest; pure 0
+  | ["pond-vectors"] => for l in pondVectorLines do IO.println l
+                        pure 0
   | ["water-rust"] | ["water-wesl"] | ["water-manifest"] | ["water-vectors"] =>
     unless waterLowered do
       IO.eprintln "the checked lowering refused the water program"
@@ -1496,5 +1598,5 @@ def main (args : List String) : IO UInt32 := do
         | _ => IO.eprintln s!"the program gave no value on {name}"; return 1
     pure 0
   | _ =>
-    IO.eprintln "usage: generate (rust | wesl | manifest | vectors | cost | sky-rust | sky-wesl | sky-manifest | sky-vectors | water-rust | water-wesl | water-manifest | water-vectors | sumi-rust | sumi-wesl | sumi-manifest | sumi-vectors | color-rust | color-wesl | color-manifest | color-vectors | brush-rust | brush-wesl | brush-manifest | brush-vectors | grading-rust | grading-wesl | grading-manifest | grading-vectors | marks-rust | marks-wesl | marks-manifest | marks-vectors | print-rust | print-wesl | print-manifest | print-vectors)"
+    IO.eprintln "usage: generate (rust | wesl | manifest | vectors | cost | sky-rust | sky-wesl | sky-manifest | sky-vectors | water-rust | water-wesl | water-manifest | water-vectors | sumi-rust | sumi-wesl | sumi-manifest | sumi-vectors | color-rust | color-wesl | color-manifest | color-vectors | brush-rust | brush-wesl | brush-manifest | brush-vectors | grading-rust | grading-wesl | grading-manifest | grading-vectors | marks-rust | marks-wesl | marks-manifest | marks-vectors | print-rust | print-wesl | print-manifest | print-vectors | pond-rust | pond-wesl | pond-manifest | pond-vectors)"
     pure 2
