@@ -2,13 +2,22 @@
 
 Each item is written so that it can be filed as an issue on its own. The items were found
 at evidentc revision `e2985cd300890e2b8b2af74e71a0d29d5f0ad3f9`; the project now builds on
-`f6d73727746c92b395f093c97a660da5debaa4f4` (takakazu main). Since the previous pin `cebfafab`, the
-library has wrapping `u32` subtraction in the core IR (#350), states a NaN result of each target
-as any NaN and compares `f32` results with bit equality up to NaN (#366, #370, #379, #412; closes
-#358, item 22), and has declared success and failure outcomes (`Evidentc.Outcomes`, #380); scalar
+`010a406002acff6f6be3e56911d7bee6ac782684` (takakazu main). Since the previous pin `f6d73727`, the
+library has `floor` in the `f32` IR, with `fract` as `x - floor(x)` (#409, item 29), an interval
+for `u32` subtraction in the index analysis of indexed programs (#466, item 34), and negation in
+the `f32` IR, with negative constants written as negated literals (#459, item 32); this project
+uses none of them yet. `u32` scalar parameters of `u32` indexed programs (#421) and an `exp` with a
+value on every `f32` input (#462, item 39) are experiments, not in the library. The interface
+`Binary32Ops` gained the fields `neg` and `floor`, so `KoukanEvident.F32.opsWith` now supplies them
+(`Binary32.neg` and `Binary32.floor`, neither of which rounds); no proof changed. The generated
+files, `cost.json` and `wgsl-cost.json` are unchanged by this move except for the pin they record,
+and the printed axioms are the same as at `f6d73727`. The pin `f6d73727` brought wrapping `u32`
+subtraction in the core IR (#350), a NaN result of each target stated as any NaN and `f32` results
+compared with bit equality up to NaN (#366, #370, #379, #412; closes #358, item 22), and declared
+success and failure outcomes (`Evidentc.Outcomes`, #380); scalar
 parameters (#363), the per-cell storage lowering (#359, #410) and `ln`, `sin` and `cos` (#411, #415)
 are experiments under takakazu's `experiments/`, not in the library. The generated files and
-`cost.json` are unchanged by this move except for the pin they record. The pins before that were
+`cost.json` were unchanged by that move except for the pin they record. The pins before that were
 `cebfafab` (with #346, which moved `f32`
 comparison and `selectLt` into the core IR) and earlier ones (#128; #89 added wrapping `+`,
 `*` and `rotl` to `Evidentc.Ir` with proven Rust and WGSL lowerings, #90 added `f32`, #113
@@ -56,25 +65,25 @@ that tracks or resolved the item.
 | 18. The exact reading needs mathlib | new |
 | 19. No core-only lemma that a scaled integer is exactly representable | new (related: takakazu #93) |
 | 20. Indexed programs lower to one serial loop over function-scope arrays | open: takakazu #356; an experiment at the pin (`experiments/storage-lowering`, #359, #410), not in the library |
-| 21. No scalar parameters in indexed programs | open: takakazu #357; an experiment at the pin (`experiments/scalar-params`, #363), not in the library |
+| 21. No scalar parameters in indexed programs | open: takakazu #357; an experiment at the pin (`experiments/scalar-params`, #363, `u32` parameters #421), not in the library |
 | 22. Rust's NaN bits are not a function of the operands | resolved by takakazu #366, #370, #379, #412 (closes #358): NaN results are stated as any NaN; this project's water test already compares that way |
 | 23. The exact reading of an indexed program is stated by hand | new (related: item 18) |
 | 24. No `f32` comparison, `select`, `min`, `max`, `clamp` or `abs` | partly resolved by takakazu #346 (#339 closed): `selectLt`, `min`, `max`, `clamp` available at the pin; `selectLt` used by the colour helpers; `abs`, `step`, `smoothstep` missing |
 | 25. No vector types | new (related: takakazu #172) |
-| 26. No `log`, `sin`, `cos`, `atan2`, real `pow`, `floor` or `fract` | `exp` available at the pin (`Evidentc.Ir.Exp`, used here; takakazu #94 closed); `ln`, `sin`, `cos`: experiments at the pin (#411, #415), not in the library; open: takakazu #340 |
+| 26. No `log`, `sin`, `cos`, `atan2`, real `pow`, `floor` or `fract` | `exp` available at the pin (`Evidentc.Ir.Exp`, used here; takakazu #94 closed); `floor` and `fract` available at the pin (takakazu #409, item 29); `ln`, `sin`, `cos`: experiments at the pin (#411, #415), not in the library; open: takakazu #340 |
 | 27. Shader inputs other than scalar parameters | new |
 | 28. A library program cannot be called, only spliced | new (related: takakazu #86) |
-| 29. No `floor` or `fract` | open: takakazu #340; worked around with `trunc` and `selectLt` |
+| 29. No `floor` or `fract` | resolved by takakazu #409 (refs #340): `FExpr.floor` and `FExpr.fract` available at the pin; not used here, the kernels keep the workaround with `trunc` and `selectLt` |
 | 30. No cube root, real `pow` or bit cast from `f32` to `u32` | open: takakazu #440 (#340 asks for `log`, `sin`, `cos`, `floor`, `fract`, not these; the bit cast is the open half of item 8); worked around with exact scaling and Newton steps |
 | 31. An `f32` program returns one value | open: takakazu #441 (related: item 25) |
-| 32. No negation or negative `f32` literals | open: takakazu #442 |
+| 32. No negation or negative `f32` literals | resolved by takakazu #459 (refs #442): `FExpr.neg`, and negative constants as negated literals, available at the pin; not used here |
 | 33. WGSL compilers may reassociate | open: takakazu #443 (related: item 16) |
-| 34. `u32` subtraction has no interval in an index | open: takakazu #445 (related: item 20) |
+| 34. `u32` subtraction has no interval in an index | resolved by takakazu #466 (refs #445): `Expr.bound` has a case for `a - b`; not used here, the water step keeps its wrapping sums |
 | 35. No `mix` or `smoothstep` with a fixed formula | open: takakazu #451; worked around by writing both by their WGSL definitions |
 | 36. Arithmetic on literals alone needs a declaration | open: takakazu #452; worked around with a declaration per literal operand |
 | 37. No IEEE 754 `maxNum` / `minNum` (Rust's `f32::max`, `f32::min`) | open: takakazu #453; worked around where one operand is a literal |
 | 38. A missing built-in keeps a whole function out of the IR | open: takakazu #454 (related: items 26, 28, 30); worked around by generating the parts around `pow` and `sin` |
-| 39. `Exp.program` has no value below `-87` | open: takakazu #455; worked around with a clamp and a selection |
+| 39. `Exp.program` has no value below `-87` | open: takakazu #455; an experiment at the pin (`experiments/exp-total`, #462), not in the library; worked around with a clamp and a selection |
 | 40. No `≤` comparison, so no `step` that holds on NaN | open: takakazu #456 (related: item 24); worked around with the literal after `0.5` |
 | 41. `Exp.program` cannot be spliced twice into one program | open: takakazu #457 (related: item 28); worked around with one program per exponential |
 | 42. `smoothstep` with edges that are not literals has no precondition | new (related: item 35); the formula is used and its value where WGSL has none is recorded |
@@ -528,8 +537,8 @@ invocations write the same cell and none reads a cell that another writes.
 
 Status: open, takakazu #357. At the pin, takakazu's experiment `experiments/scalar-params` (#363)
 adds `f32` and `u32` scalar parameters to indexed programs, bound once per run and printed as
-function parameters, with the Rust and WGSL lowering theorems carried over. It is not in the
-library, so this project still writes the coefficients as literals.
+function parameters, with the Rust and WGSL lowering theorems carried over; #421 adds `u32`
+parameters to `u32` indexed programs. It is not in the library, so this project still writes the coefficients as literals.
 
 An `F32IndexedProgram` has arrays only, all of the same length, and literals. The general
 form of the original step (`GridWater::tick_fine`, which the current device tiers run through
@@ -635,8 +644,8 @@ with a stated assumption about fusion.
 Status: `exp` is available at the pin as an `f32` program with a proven error bound
 (`Evidentc.Ir.Exp.program`, `Binary32Real.exp_f32_error`; takakazu #94 is closed). `ln` (#411) and
 `sin` and `cos` (#415) are `f32` programs with proven relative error bounds in takakazu's experiment
-`experiments/f32-transcendentals` at the pin, not in the library; open: takakazu #340. The rest is
-new.
+`experiments/f32-transcendentals` at the pin, not in the library; open: takakazu #340. `floor` and
+`fract` are in the library at the pin (takakazu #409; item 29). The rest is new.
 
 The noise of every medium (`hash21`, `value_noise`) uses `floor` and `fract`; the IR has
 `trunc` only, which differs from `floor` for negative arguments. Directions use `sin`, `cos` and
@@ -692,7 +701,8 @@ difference between the WGSL semantics of the proofs and a driver.
 
 ## 29. No `floor` or `fract`
 
-Status: open, takakazu #340 (which asks for `floor` and `fract` with exact semantics; item 26).
+Status: resolved by takakazu #409 (refs #340, which asks for `floor` and `fract` with exact
+semantics; item 26). Not used here yet; see "At the pin" below.
 
 `hash21` and `value_noise` use `floor` and `fract` of arbitrary `f32` values, including negative
 ones. The IR has `trunc` and, since takakazu #346, `selectLt`.
@@ -711,6 +721,20 @@ are as fast as the reading of the original.
 Request: `FExpr.floor` and `FExpr.fract` (or `FExpr.floor` defined from `trunc` and `selectLt`,
 as `min` and `max` are), lowered to the targets' `floor` and to `x - floor(x)`, with a theorem
 that `Binary32.rne`'s reading is the IEEE 754 roundToIntegralTowardNegative.
+
+At the pin: `FExpr.floor` is an operation of the `f32` IR (`Binary32Ops.floor`; in `Binary32.rne`,
+`Binary32.floor`, stated as roundToIntegralTowardNegative and rounding nothing), printed as
+`e.floor()` in Rust and `floor(e)` in WGSL, with the lowering theorems; `FExpr.fract a` is the
+subtraction `a - floor(a)` (`FExpr.fract_evalWith`), printed as that subtraction in both targets,
+never as WGSL's `fract` or Rust's `f32::fract`. So the colour helpers and the tone steps could now be
+written with it. That is not done in this move; what it would change: each `floorDecls` (a `trunc`,
+a comparison, a selection and a subtraction, two declarations) becomes one `floor`, so the
+generated Rust and WESL of `hash21`, `value_noise`, the stroke marks that splice the noise, and
+`print_steps` change, and their counts in `wgsl-cost.json` drop; the readings `floorR` and
+`fractR` would become `ops.floor` and `ops.sub x (ops.floor x)`. Whether the values change is not
+checked: evidentc has no theorem that the workaround equals `Binary32.floor`, and this project has
+only the argument and the tests above. The GPU result would then rest on the driver's `floor`
+instead of its `trunc` and comparison; not tested on lavapipe.
 
 ## 30. No cube root, real `pow` or bit cast from `f32` to `u32`
 
@@ -770,7 +794,7 @@ or a struct in Rust and to `vec3<f32>` or `array<f32, N>` in WGSL, with the lowe
 
 ## 32. No negation or negative `f32` literals
 
-Status: open, takakazu #442.
+Status: resolved by takakazu #459 (refs #442). Not used here yet; see "At the pin" below.
 
 `FExpr.lit` takes a natural number, and there is no negation. Seven coefficients of the original
 are negative (`dot(r, vec3(0.2104542553, 0.7936177850, -0.0040720468))` and the rows of
@@ -785,6 +809,20 @@ for `v = +0`.
 
 Request: `FExpr.neg` (an exact sign change, printed as unary `-`) and negative literals, with
 their lowering theorems.
+
+At the pin: `FExpr.neg` is an operation of the `f32` IR (`Binary32Ops.neg`; in `Binary32.rne`,
+`Binary32.neg`, the sign bit flipped, of a zero and a NaN too), printed as unary `-` in both
+targets, with the lowering theorems; a negative constant is `.neg (.lit m e)`, which
+`F32Program.checked` accepts alone and as an operand (a sum of two negated literals is still
+refused, item 36). `FExpr.add_neg_mul_eval` proves `a + -(x * k)` equal to `a - x * k` in
+`Binary32.rne` on every input; it says nothing about `a + x * (-k)`, the form of a negative
+coefficient written in place. Nothing here is rewritten in this move; what using it would change:
+the 15 negative literals of the grading matrices would lose their declarations `n = 0 - p` (equal
+values, `KoukanEvident.Grading.neg_literals_exact`), and the ink step's `0 - v`, the clamp
+`0 - min(s, 87)` of the stroke marks and `abs(x)` written as `x < 0 ? 0 - x : x` would become
+negations, which differ from the subtractions on a `+0` operand (`-(+0)` is `-0`, `0 - (+0)` is
+`+0`). The generated Rust and WESL of those functions and their counts in `wgsl-cost.json` would
+change; whether any result changes is not checked.
 
 ## 33. WGSL compilers may reassociate
 
@@ -814,7 +852,8 @@ barrier the WGSL compilers respect), with the conditions under which it does.
 
 ## 34. `u32` subtraction has no interval in an index
 
-Status: filed as takakazu #445 (2026-12-06; related: item 20).
+Status: resolved by takakazu #466 (refs #445; related: item 20). Not used here yet; see "At the
+pin" below.
 
 takakazu #350 added wrapping `u32` subtraction (`Ir.Expr.sub`) to the core IR, with proven Rust
 (`wrapping_sub`) and WGSL (`-`) lowerings. The water step reads the neighbours `k - 1` and `k - n`,
@@ -829,6 +868,16 @@ same program with the wrapping sum passes. This project keeps the wrapping sums.
 Request: a case of `Expr.bound` for `a - b`, with `a` in `[la, ha)` and `b` in `[lb, hb)`: when no
 difference wraps (`hb - 1 ≤ la`), the difference is in `[la - (hb - 1), ha - lb)`; with its case of
 `Expr.bound_sound`.
+
+At the pin: `Expr.bound` has exactly that case, with its case of `Expr.bound_sound`. Checked once
+at the pin with `#eval` (not kept in this repository): with `j` and `i` counters of 126, the west
+index `cellIndex 128 - 1` has the interval `[128, 16254)`, the north index `cellIndex 128 - 128`
+has `[1, 16127)`, and the water program with both indices written with `.sub` passes
+`F32IndexedProgram.checked` for `n = 128`. The water step is not rewritten in this move; doing so
+would print the two indices as `wrapping_sub(1u32)`, `wrapping_sub(128u32)` and `- 1u`, `- 128u`,
+change the generated Rust and WESL of the water step (not its values, by the identity
+`(k + (2^32 - d)) % 2^32 = k - d` for `k ≥ d` that `KoukanEvident.Water` already uses), and need the
+index lemmas of `KoukanEvident.Water` restated for subtraction.
 
 # Gaps found while porting the brush stroke and the colour grading (koukan-art)
 
@@ -947,7 +996,10 @@ assumption.
 
 ## 39. `Exp.program` has no value below `-87`
 
-Status: new.
+Status: open, takakazu #455. At the pin, takakazu's experiment `experiments/exp-total` (#462) has an
+`exp` program with a value on every `f32` bit pattern (`+inf` from about `88.72` up, `+0` below about
+`-103.97`, a NaN returned unchanged), built from `Exp.program`, with its Rust and WGSL lowerings. It
+is not in the library, so this project keeps the workaround below.
 
 `exp(-pow((along - 0.1) / 0.07, 2.0))` takes `exp` of `-s` for a square `s` that reaches about 165
 on `[0, 1]`. `Evidentc.Ir.Exp.program` is claimed on `|x| ≤ 87` only, and outside that its

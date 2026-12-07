@@ -7,7 +7,7 @@ defaultTargets = ["KoukanEvident", "generate"]
 [[require]]
 name = "evidentc"
 git = "https://github.com/kamiazya/takakazu"
-rev = "f6d73727746c92b395f093c97a660da5debaa4f4"
+rev = "010a406002acff6f6be3e56911d7bee6ac782684"
 
 [[lean_lib]]
 name = "KoukanEvident"
