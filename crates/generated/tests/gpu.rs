@@ -1566,3 +1566,238 @@ fn pond_on_gpu() {
     let failed: Vec<&str> = stats.iter().zip(names).filter(|(s, _)| !(s.2 <= POND_GPU_TOLERANCE)).map(|(_, j)| j).collect();
     assert!(failed.is_empty(), "GPU pond beyond the tolerance from the generated Rust: {failed:?}");
 }
+
+/// The compute entry of the pigment mixing: item `i` reads `inw` words from words `inw · i ..` into
+/// `a` and writes `outw` words from word `outw · i`. `body` holds the calls of the generated module
+/// or of the original.
+fn pigment_entry(inw: u32, outw: u32, body: &str) -> String {
+    format!(
+        "
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {{
+    let i = gid.y * groups.x * 64u + gid.x;
+    if {inw}u * i + {}u >= arrayLength(&input) {{ return; }}
+    var a: array<f32, 7>;
+    for (var k = 0u; k < {inw}u; k++) {{ a[k] = bitcast<f32>(input[{inw}u * i + k]); }}
+    let o = {outw}u * i;
+{body}
+}}
+",
+        inw - 1
+    )
+}
+
+const PIGMENT_KM: &str = "    output[o] = bitcast<u32>(pg_km_r(a[0], a[1], a[2], a[3], a[4], a[5], a[6]));
+    output[o + 1u] = bitcast<u32>(pg_km_g(a[0], a[1], a[2], a[3], a[4], a[5], a[6]));
+    output[o + 2u] = bitcast<u32>(pg_km_b(a[0], a[1], a[2], a[3], a[4], a[5], a[6]));";
+const PIGMENT_KM_ORIGINAL: &str = "    let c = pg_km(vec3(a[0], a[1], a[2]), vec3(a[3], a[4], a[5]), a[6]);
+    output[o] = bitcast<u32>(c.x);
+    output[o + 1u] = bitcast<u32>(c.y);
+    output[o + 2u] = bitcast<u32>(c.z);";
+const PIGMENT_KS: &str = "    output[o] = bitcast<u32>(pg_ks(a[0]));
+    output[o + 1u] = bitcast<u32>(pg_ks(a[1]));
+    output[o + 2u] = bitcast<u32>(pg_ks(a[2]));";
+const PIGMENT_KS_ORIGINAL: &str = "    let c = pg_ks(vec3(a[0], a[1], a[2]));
+    output[o] = bitcast<u32>(c.x);
+    output[o + 1u] = bitcast<u32>(c.y);
+    output[o + 2u] = bitcast<u32>(c.z);";
+const PIGMENT_BODY: &str = "    output[o] = bitcast<u32>(pg_body(a[0], a[3]));
+    output[o + 1u] = bitcast<u32>(pg_body(a[1], a[4]));
+    output[o + 2u] = bitcast<u32>(pg_body(a[2], a[5]));";
+const PIGMENT_BODY_ORIGINAL: &str = "    let c = pg_body(Pigment(vec3(a[0], a[1], a[2]), vec3(a[3], a[4], a[5]), 0.0));
+    output[o] = bitcast<u32>(c.x);
+    output[o + 1u] = bitcast<u32>(c.y);
+    output[o + 2u] = bitcast<u32>(c.z);";
+
+#[path = "common/pigment_reading.rs"]
+mod pigment_orig;
+
+/// The inputs of the three pigment kernels (the ranges of tests/pigment.rs), each as an in-range
+/// set and an edge set of NaN, ±0 and ±inf:
+/// * `pg_km` (a.r, a.g, a.b, b.r, b.g, b.b, t): in range, every channel in {0, 1/2, 1, 2, 4} and `t`
+///   in {0, 1/2, 1} (46,875) and 2^20 random inputs with channels in [0, 4) and `t` in [0, 1); edges,
+///   every argument in {NaN, +0, -0, +inf, -inf, 1/2} (279,936);
+/// * `pg_ks`, three channels per item: in range, every 1024th f32 bit pattern from +0 below +inf and
+///   every bit pattern in [0.004, 0.006] and in [0.994, 0.996]; edges, NaN, ±0, ±inf and every
+///   1024th negative bit pattern;
+/// * `pg_body` (k.r, k.g, k.b, s.r, s.g, s.b): in range, the pairs `k` in {0, 1/64, ..., 10} x `s` in
+///   {0, 1e-5}, the 513 bit patterns from 1e-4 - 256 ULP to 1e-4 + 256 ULP, and {1/16, ..., 10}
+///   (641 · 675 pairs), and 2^20 random pairs with `k` in [0, 10) and `s = 10^(6 u - 5)`, three
+///   pairs per item; edges, every pair of {NaN, +0, -0, +inf, -inf, 1, 1e-4}.
+///
+/// Returned as (in-range inputs, edge inputs) per kernel, flat, padded to whole items.
+fn pigment_inputs() -> [(Vec<f32>, Vec<f32>); 3] {
+    let u = |x: u64, k: u32| ((x >> (16 * k)) & 0xFFFF) as f32 / 65536.0;
+    let edge6 = [f32::NAN, 0.0, -0.0, f32::INFINITY, f32::NEG_INFINITY];
+    let mut km = Vec::new();
+    let cs = [0.0f32, 0.5, 1.0, 2.0, 4.0];
+    for i in 0..5u32.pow(6) * 3 {
+        let mut r = i;
+        for _ in 0..6 {
+            km.push(cs[(r % 5) as usize]);
+            r /= 5;
+        }
+        km.push(r as f32 / 2.0);
+    }
+    for w in spread(0x9161_5EED, 1 << 21).chunks_exact(2) {
+        km.extend([4.0 * u(w[0], 0), 4.0 * u(w[0], 1), 4.0 * u(w[0], 2), 4.0 * u(w[0], 3), 4.0 * u(w[1], 0), 4.0 * u(w[1], 1), u(w[1], 2)]);
+    }
+    let mut km_edge = Vec::new();
+    let vals = [f32::NAN, 0.0, -0.0, f32::INFINITY, f32::NEG_INFINITY, 0.5];
+    for i in 0..6u32.pow(7) {
+        let mut r = i;
+        for _ in 0..7 {
+            km_edge.push(vals[(r % 6) as usize]);
+            r /= 6;
+        }
+    }
+    let mut ks: Vec<f32> = (0..0x7F80_0000u32 / 1024).map(|i| f32::from_bits(i * 1024)).collect();
+    ks.extend((0.004f32.to_bits()..=0.006f32.to_bits()).map(f32::from_bits));
+    ks.extend((0.994f32.to_bits()..=0.996f32.to_bits()).map(f32::from_bits));
+    let mut ks_edge: Vec<f32> = edge6.to_vec();
+    ks_edge.extend((0..0x7F80_0000u32 / 1024).map(|i| f32::from_bits(0x8000_0000 | (i * 1024))));
+    let e4 = 1e-4f32.to_bits();
+    let mut ss = vec![0.0f32, 1e-5];
+    ss.extend((e4 - 256..=e4 + 256).map(f32::from_bits));
+    ss.extend((1..=160).map(|j| j as f32 / 16.0));
+    let mut pairs: Vec<[f32; 2]> = (0..=640).flat_map(|i| ss.iter().map(move |&s| [i as f32 / 64.0, s])).collect();
+    pairs.extend(spread(0xB0D1_5EED, 1 << 20).into_iter().map(|x| [10.0 * u(x, 0), 10f32.powf(6.0 * u(x, 1) - 5.0)]));
+    let vals_b = [f32::NAN, 0.0, -0.0, f32::INFINITY, f32::NEG_INFINITY, 1.0, 1e-4];
+    let pairs_edge: Vec<[f32; 2]> = vals_b.iter().flat_map(|&k| vals_b.iter().map(move |&s| [k, s])).collect();
+    let items = |p: &[[f32; 2]]| -> Vec<f32> {
+        p.chunks(3).flat_map(|c| {
+            let g = |j: usize, s: usize| c.get(j).map_or(1.0, |x| x[s]);
+            [g(0, 0), g(1, 0), g(2, 0), g(0, 1), g(1, 1), g(2, 1)]
+        }).collect()
+    };
+    let pad3 = |mut v: Vec<f32>| {
+        while v.len() % 3 != 0 {
+            v.push(0.5);
+        }
+        v
+    };
+    [(km, km_edge), (pad3(ks), pad3(ks_edge)), (items(&pairs), items(&pairs_edge))]
+}
+
+/// The generated pigment functions on the CPU, in the output layout of the kernels (`k`: 0 km,
+/// 1 ks, 2 body).
+fn pigment_cpu(k: usize, x: &[f32]) -> Vec<f32> {
+    use koukan_evident_rng::pigment::*;
+    match k {
+        0 => x.chunks_exact(7).flat_map(|a| [pg_km_r(a[0], a[1], a[2], a[3], a[4], a[5], a[6]), pg_km_g(a[0], a[1], a[2], a[3], a[4], a[5], a[6]), pg_km_b(a[0], a[1], a[2], a[3], a[4], a[5], a[6])]).collect(),
+        1 => x.iter().map(|&r| pg_ks(r)).collect(),
+        _ => x.chunks_exact(6).flat_map(|a| [pg_body(a[0], a[3]), pg_body(a[1], a[4]), pg_body(a[2], a[5])]).collect(),
+    }
+}
+
+/// The CPU reading of the original (tests/common/pigment_reading.rs), in the same layout, with
+/// `inner` in place of `q * q + 2.0 * q`.
+fn pigment_original_cpu(k: usize, x: &[f32], inner: fn(f32) -> f32) -> Vec<f32> {
+    match k {
+        0 => x.chunks_exact(7).flat_map(|a| pigment_orig::pg_km_with([a[0], a[1], a[2]], [a[3], a[4], a[5]], a[6], inner)).collect(),
+        1 => x.chunks_exact(3).flat_map(|a| pigment_orig::pg_ks([a[0], a[1], a[2]])).collect(),
+        _ => x.chunks_exact(6).flat_map(|a| pigment_orig::pg_body_with([a[0], a[1], a[2]], [a[3], a[4], a[5]], inner)).collect(),
+    }
+}
+
+/// (kernel, words in, words out, generated body, original body, the function names of the output
+/// words).
+const PIGMENT_KERNELS: [(&str, u32, u32, &str, &str, &[&str]); 3] = [
+    ("km", 7, 3, PIGMENT_KM, PIGMENT_KM_ORIGINAL, &["pg_km_r", "pg_km_g", "pg_km_b"]),
+    ("ks", 3, 3, PIGMENT_KS, PIGMENT_KS_ORIGINAL, &["pg_ks"]),
+    ("body", 6, 3, PIGMENT_BODY, PIGMENT_BODY_ORIGINAL, &["pg_body"]),
+];
+
+/// Per output word of kernel `k` (in-range inputs only), the unit in which the distance of the GPU
+/// from the CPU is measured: one ULP of `1 + q` for `pg_body` (`q = k / max(s, 1e-4)`) and of
+/// `1 + k` times `w` for `pg_km`, the size of a change of the subtraction `1 + q - sqrt(...)` by one
+/// rounding of its operands; `pg_ks` is compared bit for bit (unit 0).
+fn pigment_units(k: usize, x: &[f32]) -> Vec<f64> {
+    let ulp = |v: f32| f64::from(f32::from_bits(v.to_bits() + 1) - v);
+    match k {
+        0 => x
+            .chunks_exact(7)
+            .flat_map(|a| {
+                let (r, w) = pigment_orig::km_ratio([a[0], a[1], a[2]], [a[3], a[4], a[5]], a[6]);
+                r.map(|q| ulp(1.0 + q) * f64::from(w))
+            })
+            .collect(),
+        1 => vec![0.0; x.len()],
+        _ => x.chunks_exact(6).flat_map(|a| [0, 1, 2].map(|j| ulp(1.0 + a[j] / brush_orig::max(a[3 + j], 1e-4)))).collect(),
+    }
+}
+
+/// The largest distance of `a` from `b` in the units `u`, per name (laid out as in
+/// `report_named`); infinite where a NaN is on one side alone, or where a unit is 0 and the bits
+/// differ. Prints one line per name.
+fn report_units(what: &str, names: &[&str], a: &[f32], b: &[f32], u: &[f64]) -> Vec<f64> {
+    let k = names.len();
+    names
+        .iter()
+        .enumerate()
+        .map(|(j, name)| {
+            let mut m = 0f64;
+            for i in (j..a.len()).step_by(k) {
+                let (x, y) = (a[i], b[i]);
+                if (x.is_nan() && y.is_nan()) || x.to_bits() == y.to_bits() {
+                    continue;
+                }
+                let d = (f64::from(x) - f64::from(y)).abs() / u[i];
+                m = if d.is_nan() || u[i] == 0.0 { f64::INFINITY } else { m.max(d) };
+            }
+            println!("gpu {what} {name}: max {m:.3} units");
+            m
+        })
+        .collect()
+}
+
+/// The tolerated distance of the generated pigment WESL on lavapipe from the generated Rust, on the
+/// in-range inputs, per function, in the units of `pigment_units` (pigment-manifest.json
+/// cpu_gpu_measured): the measured maxima (a measurement on these inputs, not a bound).
+const PIGMENT_GPU_TOLERANCE: [(&str, f64); 5] = [("pg_km_r", 2.1), ("pg_km_g", 2.1), ("pg_km_b", 2.1), ("pg_ks", 0.0), ("pg_body", 2.0)];
+
+/// The generated pigment mixing (src/pigment.wesl) on the GPU against the generated Rust
+/// (src/pigment.rs), and the original (tests/pigment_original.wgsl) on the GPU against its CPU
+/// reading, against the generated code, and against the CPU reading with `q * (q + 2.0)` in place
+/// of `q * q + 2.0 * q`, on the in-range inputs and on the edge inputs. Asserts that on the
+/// in-range inputs the generated WESL is within `PIGMENT_GPU_TOLERANCE` of the generated Rust, with
+/// no NaN on one side alone; only prints the rest. PIGMENT_WESL replaces src/pigment.wesl by another
+/// file (the negative control of check.sh).
+#[test]
+fn pigment_on_gpu() {
+    let module = match std::env::var("PIGMENT_WESL") {
+        Ok(path) => std::fs::read_to_string(&path).expect("cannot read PIGMENT_WESL"),
+        Err(_) => include_str!("../src/pigment.wesl").to_string(),
+    };
+    let original = include_str!("pigment_original.wgsl");
+    let gpu = Gpu::new();
+    let f = |w: Vec<u32>| -> Vec<f32> { w.into_iter().map(f32::from_bits).collect() };
+    let mut failed = Vec::new();
+    for (k, (inputs, (name, inw, outw, body, body_orig, names))) in pigment_inputs().into_iter().zip(PIGMENT_KERNELS).enumerate() {
+        for (set, x) in [("in-range", inputs.0), ("edges", inputs.1)] {
+            let input: Vec<u32> = x.iter().map(|v| v.to_bits()).collect();
+            let n = x.len() / inw as usize;
+            let out = n * outw as usize;
+            let gen_gpu = f(gpu.run(&format!("{module}\n{ENTRY_HEADER}\n{}", pigment_entry(inw, outw, body)), &input, n, out));
+            let orig_gpu = f(gpu.run(&format!("{original}\n{ENTRY_HEADER}\n{}", pigment_entry(inw, outw, body_orig)), &input, n, out));
+            let gen_cpu = pigment_cpu(k, &x);
+            let orig_cpu = pigment_original_cpu(k, &x, pigment_orig::sum);
+            let factored_cpu = pigment_original_cpu(k, &x, pigment_orig::factored);
+            report_named(&format!("pigment {name} {set} generated-gpu-vs-cpu"), names, &gen_gpu, &gen_cpu);
+            report_named(&format!("pigment {name} {set} original-gpu-vs-cpu"), names, &orig_gpu, &orig_cpu);
+            report_named(&format!("pigment {name} {set} generated-gpu-vs-original-gpu"), names, &gen_gpu, &orig_gpu);
+            report_named(&format!("pigment {name} {set} generated-gpu-vs-factored-cpu"), names, &gen_gpu, &factored_cpu);
+            if set == "in-range" {
+                let units = pigment_units(k, &x);
+                let d = report_units(&format!("pigment {name} {set} generated-gpu-vs-cpu"), names, &gen_gpu, &gen_cpu, &units);
+                for (m, j) in d.iter().zip(names.iter()) {
+                    let tol = PIGMENT_GPU_TOLERANCE.iter().find(|t| t.0 == *j).unwrap().1;
+                    if !(*m <= tol) {
+                        failed.push(*j);
+                    }
+                }
+            }
+        }
+    }
+    assert!(failed.is_empty(), "GPU pigment beyond the tolerance from the generated Rust: {failed:?}");
+}

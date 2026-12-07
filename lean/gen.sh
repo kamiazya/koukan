@@ -12,7 +12,8 @@
 # stroke marks src/marks.rs, src/marks.wesl, marks-manifest.json and tests/marks-vectors.txt, and
 # for the tone steps of a woodblock print src/print.rs, src/print.wesl, print-manifest.json and
 # tests/print-vectors.txt, and for the pond reflection src/pond.rs, src/pond.wesl,
-# pond-manifest.json and tests/pond-vectors.txt.
+# pond-manifest.json and tests/pond-vectors.txt, and for the pigment mixing src/pigment.rs,
+# src/pigment.wesl, pigment-manifest.json and tests/pigment-vectors.txt.
 set -euo pipefail
 cd "$(dirname "$0")"
 export PATH="$HOME/.elan/bin:$PATH"
@@ -63,3 +64,7 @@ lake exe generate pond-rust > "$dir/src/pond.rs"
 lake exe generate pond-wesl > "$dir/src/pond.wesl"
 lake exe generate pond-manifest > "$dir/pond-manifest.json"
 lake exe generate pond-vectors > "$dir/tests/pond-vectors.txt"
+lake exe generate pigment-rust > "$dir/src/pigment.rs"
+lake exe generate pigment-wesl > "$dir/src/pigment.wesl"
+lake exe generate pigment-manifest > "$dir/pigment-manifest.json"
+lake exe generate pigment-vectors > "$dir/tests/pigment-vectors.txt"

@@ -250,3 +250,15 @@ import KoukanEvident
 #print axioms KoukanEvident.EnvelopePond.wgsl_noConstArith
 #print axioms KoukanEvident.EnvelopePond.not_negative
 #print axioms KoukanEvident.EnvelopePond.zero_weight
+#print axioms KoukanEvident.Pigment.programs_checked
+#print axioms KoukanEvident.Pigment.program_checked
+#print axioms KoukanEvident.Pigment.ksProgram_evalWith
+#print axioms KoukanEvident.Pigment.kmRProgram_evalWith
+#print axioms KoukanEvident.Pigment.kmGProgram_evalWith
+#print axioms KoukanEvident.Pigment.kmBProgram_evalWith
+#print axioms KoukanEvident.Pigment.bodyProgram_evalWith
+#print axioms KoukanEvident.Pigment.rust_evalF32
+#print axioms KoukanEvident.Pigment.wgsl_evalF32
+#print axioms KoukanEvident.Pigment.wgsl_noConstArith
+#print axioms KoukanEvident.Pigment.scale_of_unordered_first
+#print axioms KoukanEvident.Pigment.scale_of_unordered_last

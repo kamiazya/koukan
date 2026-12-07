@@ -37,7 +37,7 @@ from the painting-medium shaders of koukan-art (the ink absorption of the ink-wa
 fourth part; items 29 to 33 from the colour and noise helpers of the same shaders (OKLab, luma,
 hash and value noise), in the fifth part; item 34 from moving the pin to `f6d7372`; items 35 to 37
 from the brush stroke and the colour grading, in the sixth part; items 38 to 41 from the stroke marks, in
-the seventh part; item 42 from the tone steps of a woodblock print, in the eighth part; item 43 from the pond reflection, in the ninth part. "Available at
+the seventh part; item 42 from the tone steps of a woodblock print, in the eighth part; item 43 from the pond reflection, in the ninth part; item 44 from the pigment mixing, in the tenth part. "Available at
 the pin" means that the pinned evidentc has the feature and this project does not use it yet. "Workaround" describes what a
 generator outside evidentc had to do instead; none of the workarounds is proven at the level
 of the evidentc lowerings unless stated. "Status" gives the takakazu issue or pull request
@@ -88,6 +88,7 @@ that tracks or resolved the item.
 | 41. `Exp.program` cannot be spliced twice into one program | open: takakazu #457 (related: item 28); worked around with one program per exponential |
 | 42. `smoothstep` with edges that are not literals has no precondition | new (related: item 35); the formula is used and its value where WGSL has none is recorded |
 | 43. The kernel check of `F32Program.checked` grows to about 10 GB for a spliced program | open: takakazu #460 (related: items 28, 31); the module is built alone |
+| 44. `max` of two variables has no form that keeps the original's value on a NaN | open: takakazu #453 (related: items 24, 37); WGSL's definition is used and what it gives on a NaN is proved and measured |
 
 ## 1. The straight-line IR has no wrapping addition or multiplication
 
@@ -1088,3 +1089,54 @@ the colour helpers, so the port is kept to the one function.
 
 Request: a check of `F32Program.checked` that the kernel can decide for programs of a few hundred
 declarations within a few GB, and a way to check declarations shared by several programs once.
+
+# Gaps found while porting the pigment mixing (koukan-art)
+
+This comes from porting three Kubelka–Munk functions of koukan-art's `pigment.wgsl` (`pg_ks`,
+`pg_km`, `pg_body`; `KoukanEvident.Pigment`). Earlier items came back and were worked around as
+before: the original works on `vec3<f32>` and the IR returns one value (items 25 and 31), so
+`pg_ks` and `pg_body`, whose channels are independent, are one scalar function each, called once
+per channel, and `pg_km`, whose channels all depend on the six input channels through the scale
+`w`, is one function per output channel, each recomputing `w`; `mix` is written by its WGSL
+definition (item 35). `pg_film`, the layer of a given thickness over a background, is not ported:
+it calls `tanh` (`let coth = 1.0 / tanh(max(b * s * x, vec3(1e-4)));`), which the IR does not have
+and which no issue listed here asks for (item 26 lists `log`, `sin`, `cos`, real `pow`; takakazu
+#340 asks for `log`, `sin`, `cos`, `floor`, `fract`). `pg_lay` and the other functions of the file
+are not ported either.
+
+Item 33 came back, and here the rewrite is reproduced by a test, not only by a one-off experiment:
+on lavapipe (25.2.8, LLVM 20.1.2) the generated `pg_km_r`, `_g`, `_b` and `pg_body` differ from the
+generated Rust on 8.7% (`pg_body`) to 12.4% (`pg_km_r`) of the tested in-range results
+(`pigment_on_gpu`), and every differing result, on the in-range and on the edge inputs, equals the
+CPU reading of the original with `q * q + 2.0 * q` written `q * (q + 2.0)`; with that one change no
+tested result of the four functions differs. The hand copy of the original equals the generated
+WESL on the in-range inputs, which is consistent with the driver rewriting both alike. The
+subtraction `1 + q - sqrt(q q + 2 q)` then cancels: the difference reaches 3.05e-5 for `pg_km` and
+7.81e-3 for `pg_body` (where `q` is near `10^5`), and a result near 0 can change sign. The test
+therefore asserts a distance of at most 2.1 (`pg_km`) and 2.0 (`pg_body`) ULP of `1 + q` (times
+`w` for `pg_km`), the measured maxima, instead of a ULP distance of the result.
+
+## 44. `max` of two variables has no form that keeps the original's value on a NaN
+
+Status: open: takakazu #453 (related: items 24 and 37).
+
+`pg_km` scales by `w = max(1, max(max(max(a.r, a.g), max(a.b, b.r)), max(b.g, b.b)))`, a `max` of
+six variables. Item 37 kept Rust's `f32::max` where one operand is a literal by putting the
+variable on the side that loses on a NaN; with two variables there is no such order. The port
+writes WGSL's definition, `FExpr.max a b = (a < b) ? b : a`, in the original's order, which
+returns `a` when either operand is a NaN. So the scale depends on where a NaN is:
+`KoukanEvident.Pigment.scale_of_unordered_first` proves that a NaN in `a.r` makes `w = 1` whatever
+the other channels are, and `scale_of_unordered_last` that a NaN in `b.b` is skipped (both on
+every interface, without `Lean.ofReduceBool`); IEEE 754 `maxNum` would skip it in every place. The
+CPU reading of the original, written with the same definition, equals the generated code on the
+423,296 edge inputs of `crate/tests/pigment.rs`. The original's built-ins on lavapipe do not: the
+hand copy differs from the generated WESL on about a third of the `pg_km` edge results, and in the
+cases inspected its `max` and `clamp` return the operand that is not a NaN (observed, not asserted:
+`pg_ks(NaN)` gives `99.0025`, which is `pg_ks(0.005)`; `pg_body` with `k = 0` and `s` a NaN gives
+`1`; `pg_km` with six NaN channels and `t = 0` gives `0.0049973`), where the generated code gives a
+NaN. WGSL leaves a NaN operand of `max` and `clamp` unspecified (item 37), so neither is wrong; the
+port's value on a NaN is a choice the IR makes for it.
+
+Request: as item 37, `FExpr.maxNum` (and `minNum`) with IEEE 754 `maxNum` semantics and the
+lowering theorems; and a way for a program to state which operations it leaves unspecified on a
+NaN, so that a claim of bit equality with a target can exclude them explicitly.
