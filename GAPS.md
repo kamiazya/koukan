@@ -28,7 +28,7 @@ from the painting-medium shaders of koukan-art (the ink absorption of the ink-wa
 fourth part; items 29 to 33 from the colour and noise helpers of the same shaders (OKLab, luma,
 hash and value noise), in the fifth part; item 34 from moving the pin to `f6d7372`; items 35 to 37
 from the brush stroke and the colour grading, in the sixth part; items 38 to 41 from the stroke marks, in
-the seventh part. "Available at
+the seventh part; item 42 from the tone steps of a woodblock print, in the eighth part. "Available at
 the pin" means that the pinned evidentc has the feature and this project does not use it yet. "Workaround" describes what a
 generator outside evidentc had to do instead; none of the workarounds is proven at the level
 of the evidentc lowerings unless stated. "Status" gives the takakazu issue or pull request
@@ -77,6 +77,7 @@ that tracks or resolved the item.
 | 39. `Exp.program` has no value below `-87` | open: takakazu #455; worked around with a clamp and a selection |
 | 40. No `≤` comparison, so no `step` that holds on NaN | open: takakazu #456 (related: item 24); worked around with the literal after `0.5` |
 | 41. `Exp.program` cannot be spliced twice into one program | open: takakazu #457 (related: item 28); worked around with one program per exponential |
+| 42. `smoothstep` with edges that are not literals has no precondition | new (related: item 35); the formula is used and its value where WGSL has none is recorded |
 
 ## 1. The straight-line IR has no wrapping addition or multiplication
 
@@ -985,3 +986,33 @@ has two exponentials, and a second copy of the declarations would repeat the nam
 
 Request: a renaming of declarations with a prefix, with the theorem that the values are unchanged,
 and `Exp.program` as a function of a prefix and an argument expression.
+
+# Gaps found while porting the tone steps of a woodblock print (koukan-art)
+
+This comes from porting the tone-step function of koukan-art's `shin_hanga.wgsl`
+(`print_steps`, `KoukanEvident.PrintSteps`). Earlier items came back and were worked around as
+before: `floor` and `fract` (item 29, from `trunc` and `selectLt`, reusing
+`KoukanEvident.Color.floorR`), and `smoothstep` and `clamp` (item 35, reusing
+`KoukanEvident.Brush.clamp01` and `cubicR`). The generated Rust equals a reading of the original
+with Rust's `f32::floor` bit for bit on every `f32` bit pattern of `l` at one setting, so item 29's
+argument held again where it was tested.
+
+## 42. `smoothstep` with edges that are not literals has no precondition
+
+Status: new (related: item 35).
+
+The original calls `smoothstep(0.5 - soft, 0.5 + soft, f)` with `soft` a parameter. WGSL makes
+`smoothstep(low, high, x)` an indeterminate value when `low >= high` (a shader- or
+pipeline-creation error only when both are const- or override-expressions), so for `soft <= 0` the
+original has no defined result. The port writes the formula, which is defined everywhere: at
+`soft = 0` it divides by zero and gives `0`, `1` or, where `fract(s) = 1/2`, NaN
+(`KoukanEvident.PrintSteps.nan_at_half`). On lavapipe the original differs from its CPU reading on 16
+inputs of the GPU test at `soft = 0`, each with a NaN on one side; in the cases inspected the
+built-in gave a number where the formula gives NaN. Neither the IR nor the manifest can state the precondition
+`low < high` of the built-in, so a port of `smoothstep` with variable edges silently defines what
+the original leaves open.
+
+Request: an `FExpr.smoothstep` (item 35) that records the precondition `low < high` as part of
+its meaning (a claim the manifest lists, or a program-level assumption on the parameters), so
+that a port can say on which inputs it equals the built-in and on which it only follows the
+formula.

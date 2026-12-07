@@ -1377,3 +1377,78 @@ fn marks_speed_on_gpu() {
         println!("gpu speed: | stroke mark `{name}`, {n} items | tests/marks_original.wgsl | {g:.3} | {o:.3} | {:.3} |", g / o);
     }
 }
+
+/// The compute entry of the tone steps: item `i` reads (l, steps, soft) from words 3i .. 3i + 2 and
+/// writes `print_steps(l, steps, soft)` to word i. The generated module and the original have the
+/// same function name.
+const PRINT_ENTRY: &str = "
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {
+    let i = gid.y * groups.x * 64u + gid.x;
+    if 3u * i + 2u >= arrayLength(&input) { return; }
+    let l = bitcast<f32>(input[3u * i]);
+    let steps = bitcast<f32>(input[3u * i + 1u]);
+    let soft = bitcast<f32>(input[3u * i + 2u]);
+    output[i] = bitcast<u32>(print_steps(l, steps, soft));
+}
+";
+
+#[path = "common/print_reading.rs"]
+mod print_orig;
+
+/// The inputs of the tone steps (the ranges of tests/print.rs): `l` in [0, 1] by 1/1024 x `steps` in
+/// {3, 4, 5, 6, 8} x `soft` in {0, 1/64, ..., 31/64} (164,000); 2^20 random (l, steps, soft) in
+/// [0, 1) x {3, 4, 5, 6, 8} x [0, 0.5); every 1024th f32 bit pattern of `l` with (steps, soft) =
+/// (5, 1/8).
+fn print_inputs() -> Vec<f32> {
+    let steps = [3.0f32, 4.0, 5.0, 6.0, 8.0];
+    let mut v = Vec::new();
+    for i in 0..=1024 {
+        for n in steps {
+            for k in 0..32 {
+                v.extend([i as f32 / 1024.0, n, k as f32 / 64.0]);
+            }
+        }
+    }
+    for x in spread(0x7E57_57E9, 1 << 20) {
+        let u = |k: u32| ((x >> (16 * k)) & 0xFFFF) as f32 / 65536.0;
+        v.extend([u(0), steps[(x >> 48) as usize % 5], 0.5 * u(1)]);
+    }
+    for b in (0..u64::from(u32::MAX) + 1).step_by(1024) {
+        v.extend([f32::from_bits(b as u32), 5.0, 0.125]);
+    }
+    v
+}
+
+/// The tolerated distance in ULP of the generated tone steps on lavapipe from the generated Rust
+/// (print-manifest.json cpu_gpu_measured): the measured maximum (a measurement on these inputs, not
+/// a bound).
+const PRINT_GPU_TOLERANCE: u32 = 0;
+
+/// The generated tone steps (src/print.wesl) on the GPU against the generated Rust (src/print.rs),
+/// and the original (tests/print_original.wgsl) on the GPU against its CPU reading and against the
+/// generated code. Asserts that the generated WESL is within `PRINT_GPU_TOLERANCE` of the generated
+/// Rust; only prints the rest. PRINT_WESL replaces src/print.wesl by another file (the negative
+/// control of check.sh).
+#[test]
+fn print_on_gpu() {
+    let module = match std::env::var("PRINT_WESL") {
+        Ok(path) => std::fs::read_to_string(&path).expect("cannot read PRINT_WESL"),
+        Err(_) => include_str!("../src/print.wesl").to_string(),
+    };
+    let gpu = Gpu::new();
+    let x = print_inputs();
+    let input: Vec<u32> = x.iter().map(|v| v.to_bits()).collect();
+    let n = x.len() / 3;
+    let f = |w: Vec<u32>| -> Vec<f32> { w.into_iter().map(f32::from_bits).collect() };
+    let gen_gpu = f(gpu.run(&format!("{module}\n{ENTRY_HEADER}\n{PRINT_ENTRY}"), &input, n, n));
+    let orig_gpu = f(gpu.run(&format!("{}\n{ENTRY_HEADER}\n{PRINT_ENTRY}", include_str!("print_original.wgsl")), &input, n, n));
+    let gen_cpu: Vec<f32> = x.chunks_exact(3).map(|c| koukan_evident_rng::print::print_steps(c[0], c[1], c[2])).collect();
+    let orig_cpu: Vec<f32> = x.chunks_exact(3).map(|c| print_orig::print_steps(c[0], c[1], c[2])).collect();
+    let names = ["print_steps"];
+    let stats = report_named("print generated-gpu-vs-cpu", &names, &gen_gpu, &gen_cpu);
+    report_named("print original-gpu-vs-cpu", &names, &orig_gpu, &orig_cpu);
+    report_named("print generated-gpu-vs-original-gpu", &names, &gen_gpu, &orig_gpu);
+    let failed: Vec<&str> = stats.iter().zip(names).filter(|(s, _)| s.1 > PRINT_GPU_TOLERANCE).map(|(_, j)| j).collect();
+    assert!(failed.is_empty(), "GPU print beyond the tolerance from the generated Rust: {failed:?}");
+}

@@ -41,6 +41,12 @@
         "value_noise": {"static": {"f32.mix": 3, "vec2<f32>.add": 3, "vec2<f32>.floor": 1, "vec2<f32>.fract": 1, "vec2<f32>.mul": 3, "vec2<f32>.sub": 1}, "calls": {"hash21": 4}, "expressions": 12, "lanes": 21}
       }
     },
+    "original/print": {
+      "source": "tests/print_original.wgsl",
+      "functions": {
+        "print_steps": {"static": {"f32.add": 2, "f32.div": 1, "f32.floor": 1, "f32.fract": 1, "f32.mul": 1, "f32.smoothstep": 1, "f32.sub": 1}, "calls": {}, "expressions": 8, "lanes": 8}
+      }
+    },
     "generated/rng": {
       "source": "src/rng.wesl",
       "functions": {
@@ -148,6 +154,12 @@
         "white_balance_20": {"static": {"f32.add": 110, "f32.div": 5, "f32.lt": 5, "f32.mul": 170, "f32.select": 5, "f32.sub": 19}, "calls": {}, "expressions": 314, "lanes": 314},
         "white_balance_21": {"static": {"f32.add": 110, "f32.div": 5, "f32.lt": 5, "f32.mul": 170, "f32.select": 5, "f32.sub": 19}, "calls": {}, "expressions": 314, "lanes": 314},
         "white_balance_22": {"static": {"f32.add": 110, "f32.div": 5, "f32.lt": 5, "f32.mul": 170, "f32.select": 5, "f32.sub": 19}, "calls": {}, "expressions": 314, "lanes": 314}
+      }
+    },
+    "generated/print": {
+      "source": "src/print.wesl",
+      "functions": {
+        "print_steps": {"static": {"f32.add": 2, "f32.div": 2, "f32.lt": 3, "f32.mul": 4, "f32.select": 3, "f32.sub": 6, "f32.trunc": 1}, "calls": {}, "expressions": 21, "lanes": 21}
       }
     },
     "generated/marks": {
@@ -266,6 +278,16 @@
       "expressions_generated_over_original": 4.037,
       "generated_more": {"f32.add": "62 > 9", "f32.bitcast_from_u32": "2 > 0", "f32.div": "9 > 4", "f32.lt": "32 > 0", "f32.mul": "100 > 22", "f32.select": "32 > 0", "f32.sub": "68 > 9", "f32.trunc": "16 > 0", "u32.from_f32": "2 > 0", "u32.shl": "2 > 0"},
       "original_more": {"f32.clamp": "1 > 0", "f32.exp": "2 > 0", "f32.fract": "1 > 0", "f32.max": "2 > 0", "f32.mix": "6 > 0", "f32.neg": "2 > 0", "f32.pow": "3 > 1", "f32.smoothstep": "5 > 0", "vec2<f32>.add": "5 > 0", "vec2<f32>.dot": "1 > 0", "vec2<f32>.floor": "1 > 0", "vec2<f32>.fract": "2 > 0", "vec2<f32>.mul": "4 > 0", "vec2<f32>.sub": "1 > 0"}
+    },
+    {
+      "kernel": "print steps (PRINT_ENTRY)",
+      "module": "print",
+      "original": {"roots": ["print_steps"], "functions": ["print_steps"], "total": {"static": {"f32.add": 2, "f32.div": 1, "f32.floor": 1, "f32.fract": 1, "f32.mul": 1, "f32.smoothstep": 1, "f32.sub": 1}, "calls": {}, "expressions": 8, "lanes": 8}},
+      "generated": {"roots": ["print_steps"], "functions": ["print_steps"], "total": {"static": {"f32.add": 2, "f32.div": 2, "f32.lt": 3, "f32.mul": 4, "f32.select": 3, "f32.sub": 6, "f32.trunc": 1}, "calls": {}, "expressions": 21, "lanes": 21}},
+      "lanes_generated_over_original": 2.625,
+      "expressions_generated_over_original": 2.625,
+      "generated_more": {"f32.div": "2 > 1", "f32.lt": "3 > 0", "f32.mul": "4 > 1", "f32.select": "3 > 0", "f32.sub": "6 > 1", "f32.trunc": "1 > 0"},
+      "original_more": {"f32.floor": "1 > 0", "f32.fract": "1 > 0", "f32.smoothstep": "1 > 0"}
     }
   ],
   "unpaired": {

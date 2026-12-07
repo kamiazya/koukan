@@ -3,7 +3,7 @@
 Graphics kernels generated from Lean models, with machine-checked lowering to Rust and WGSL,
 checked against the original Rust they were ported from.
 
-Eight kernels are modelled in Lean 4 and emitted as Rust and WESL (plain WGSL) by `evidentc`, the
+Nine kernels are modelled in Lean 4 and emitted as Rust and WESL (plain WGSL) by `evidentc`, the
 code generator of [takakazu](https://github.com/kamiazya/takakazu) (pinned to commit
 `f6d73727746c92b395f093c97a660da5debaa4f4` in `lean/lakefile.toml`). evidentc proves that the
 emitted Rust and WGSL syntax trees compute what the Lean program computes; this repository proves
@@ -21,6 +21,7 @@ implementation (the original koukan sources, commit `7f08981e`) on the CPU and o
 | Brush stroke: where it lifts off and its width factor along the stroke | `src/brush.rs`, `src/brush.wesl` | both functions of koukan-art's `brush.wgsl` |
 | Colour grading: the white-balance matrices (CIECAT16 through linear Rec. 2020) and the vignette parameters | `src/grading.rs`, `src/grading.wesl` | koukan-art's `grading.rs`, derived from Google Filament (Apache License 2.0; see License) |
 | Stroke marks: the bend of a stroke, its split bristle tips, the height of its paint layer (in parts, see below) and its outline | `src/marks.rs`, `src/marks.wesl` | four functions of koukan-art's `marks.wgsl` |
+| Tone steps of a woodblock print: a lightness gathered into flat steps with soft borders | `src/print.rs`, `src/print.wesl` | one function of koukan-art's `shin_hanga.wgsl` |
 
 ## Layout
 
@@ -30,11 +31,12 @@ implementation (the original koukan sources, commit `7f08981e`) on the CPU and o
 - `lean/energy/`: a separate Lean package with mathlib: the energy stability of the exact
   real-number water step.
 - `crates/generated/`: the generated crate. `Cargo.toml`, `tests/*.rs`,
-  `tests/common/color_reading.rs`, `tests/common/brush_reading.rs` and
-  `tests/common/marks_reading.rs` (CPU readings of the original colour helpers, brush stroke and
-  stroke marks), `tests/common/glam_shim.rs` (a stand-in for the three
-  glam types the original grading uses), `tests/sumi_original.wgsl`, `tests/color_original.wgsl`,
-  `tests/brush_original.wgsl`, `tests/marks_original.wgsl` and `benches/speed.rs` are written by hand; `src/*`, the
+  `tests/common/color_reading.rs`, `tests/common/brush_reading.rs`,
+  `tests/common/marks_reading.rs` and `tests/common/print_reading.rs` (CPU readings of the original
+  colour helpers, brush stroke, stroke marks and tone steps), `tests/common/glam_shim.rs` (a
+  stand-in for the three glam types the original grading uses), `tests/sumi_original.wgsl`,
+  `tests/color_original.wgsl`, `tests/brush_original.wgsl`, `tests/marks_original.wgsl`,
+  `tests/print_original.wgsl` and `benches/speed.rs` are written by hand; `src/*`, the
   `*manifest.json` files (the list of claims and their status), `tests/*vectors.txt` (values of
   the Lean model) and `cost.json` (static operation counts) are generated; `wgsl-cost.json`
   (operation counts of the generated and the original WGSL) is written by `tests/wgsl_cost.rs`. The manifests name the
@@ -62,15 +64,15 @@ The steps:
 3. `gen`: regenerates every generated file, including `cost.json`, and fails on any difference.
    Negative control: a `cost.json` with one count changed must differ.
 4. `naga`: validates the WESL modules and the hand copies of the original sumi line, colour
-   helpers, brush stroke and stroke marks (the last after the two files it imports); then counts
-   the operations of both (`wgsl-cost.json`, below) and fails on any difference. Negative control:
-   a `wgsl-cost.json` with one count changed must differ.
+   helpers, brush stroke, stroke marks (after the two files they import) and tone steps; then
+   counts the operations of both (`wgsl-cost.json`, below) and fails on any difference. Negative
+   control: a `wgsl-cost.json` with one count changed must differ.
 5. `cpu`: `cargo test --release` with `-D warnings` (the sky and water tests also in the debug
    profile).
-6. `cpu-neg`: copies of the crate, each with one change to a generated file (23 in total), must
+6. `cpu-neg`: copies of the crate, each with one change to a generated file (24 in total), must
    fail a test.
 7. `gpu`: the GPU test on lavapipe.
-8. `gpu-neg`: GPU negative controls on lavapipe (13 changed WESL modules) that must fail with
+8. `gpu-neg`: GPU negative controls on lavapipe (14 changed WESL modules) that must fail with
    mismatches only in the expected kernels.
 9. `speed`: generated / original speed (below). A measurement; it fails only if it cannot run.
 
@@ -86,7 +88,7 @@ steps in five jobs: `lean` (`lean gen`), `energy`, `cpu` (`naga cpu cpu-neg spee
 "Proof" means a Lean theorem whose axioms `check.sh` prints. "Test" means a comparison run by
 `check.sh` on the stated inputs and environment; a finite test is not a guarantee for other
 inputs, compilers or GPUs. "Assumption" means a claim this repository relies on without proof.
-The exact lists are the eight manifests in `crates/generated`. Below, u = 2^-24.
+The exact lists are the nine manifests in `crates/generated`. Below, u = 2^-24.
 
 Theorems that use `bv_decide` or `native_decide` depend on `Lean.ofReduceBool` (they trust the
 Lean compiler); `check.sh` fails if any theorem in its list does. None of the random-number
@@ -299,6 +301,30 @@ non-integer exponent (GAPS.md 38). Six generated parts (`cv_stroke_paint_along`,
 | GPU (lavapipe) vs generated Rust | test | `cv_stroke_bend` and the six paint parts bit for bit; `cv_stroke_split` within 571 ULP, `cv_stroke_outline` within 65536 ULP (the measured maxima; not a bound) |
 | Other GPUs | unknown | |
 
+### Tone steps of a woodblock print
+
+`print_steps(l, steps, soft) = (floor(s) + smoothstep(0.5 - soft, 0.5 + soft, fract(s))) / steps`
+with `s = l · steps`: the lightness `l` (0 to 1) gathered into `steps` flat tones, the border
+between two tones softened over a width set by `soft`. In the original, `steps` and `soft` are
+fields of a parameter struct that the library does not set; here they are arguments, and no values
+of the original's callers are used. The tests choose their own ranges: `steps` in {3, 4, 5, 6, 8},
+`soft` in [0, 0.5), `l` in [0, 1] (and every `f32` bit pattern of `l` at one setting). The model
+writes `floor` and `fract` as the colour helpers do (GAPS.md 29) and `smoothstep` and `clamp` as
+the brush stroke does (GAPS.md 35). WGSL leaves the built-in `smoothstep` indeterminate for
+`soft <= 0`; the formula is defined there and gives NaN where `fract(s) = 1/2` (GAPS.md 42). The
+CPU reading of the original (`tests/common/print_reading.rs`) uses Rust's `f32::floor`.
+
+| Claim | Status | Evidence |
+|---|---|---|
+| The IR program and its Rust and WGSL trees return the model's f32 reading | proof | `program_evalWith`, `rust_evalF32`, `wgsl_evalF32`, `wgsl_noConstArith` (for every binary32 implementation) |
+| `print_steps(0, n, soft) = +0` and `print_steps(1, n, soft) = 1` for `n` in 1 to 16 and `soft` in `{0, 1/64, ..., 1/2}` | proof (`native_decide`) | `ends` |
+| `print_steps(1/8, 4, 0)` is NaN | proof (`native_decide`) | `nan_at_half` |
+| `floor` from `trunc` is exact for every `f32` | assumption (argument, tested) | GAPS.md 29 |
+| Generated vs the CPU reading of the original | test | bit for bit on 20,404,480 inputs in the ranges above and on every `f32` `l` at (5, 1/8); NaN only at `soft = 0`; every result with `soft > 0` in [0, 1] |
+| GPU (lavapipe) vs generated Rust | test | bit for bit on 5,406,880 inputs |
+| The original WGSL on lavapipe gives the bits of its CPU reading | disproved (observed, not asserted) | it differs (below) |
+| An error bound against the same formula over the real numbers; other GPUs | unknown | measured only (below) |
+
 ## Measurements (printed, not asserted)
 
 The tests print these numbers; `check.sh` does not compare them with anything. They come from one
@@ -385,6 +411,14 @@ them would fail on a correct one. The tables above state only what the tests ass
 - Stroke marks speed (one run): on the CPU the generated code takes 1.01 (`bend`), 0.87
   (`split`), 1.43 (`outline`) and 0.87 (`paint`) times as long as the original's reading; on
   lavapipe 0.94, 1.23, 1.10 and 1.11 times as long as the original WGSL.
+- Tone steps, CPU: on the 20,404,480 grid and random inputs with `soft > 0` among them, the
+  largest absolute difference of the generated code (equal to the original's reading) from the
+  same formula over the real numbers is 2.370e-5 (where it occurs is not printed).
+- Tone steps on lavapipe: the hand copy of the original differs from its CPU reading on 118,755 of
+  5,406,880 inputs: 77,397 with `l` in [0, 1] (16 of them at `soft = 0` with a NaN on one side; the
+  rest by at most 1.2e-7), and 41,358 with `l` outside [0, 1] (39,322 of them with a NaN on one
+  side; in the cases inspected, `l · steps` overflows and lavapipe gives inf, the formula NaN). The
+  generated WESL equals the generated Rust on all of them.
 
 ## Speed
 
@@ -392,7 +426,7 @@ them would fail on a correct one. The tables above state only what the tests ass
 the generated code and of the original on the same inputs, and the ratio generated / original
 (`crates/generated/benches/speed.rs`). On the GPU the sumi ink, the colour helpers, the brush stroke and the stroke marks have an
 original to compare with (the original WGSL); they are timed on lavapipe. The colour grading
-has no GPU original. These are measurements on one machine,
+has no GPU original, and the tone steps are not timed. These are measurements on one machine,
 not claims. The static operation counts of the integer functions are `cost.json`, checked by the
 `gen` step.
 
@@ -433,6 +467,7 @@ once.
 | marks split | 58 | 340 | 5.862 | f32 add, mul, sub, div, lt, select, trunc |
 | marks outline | 64 | 196 | 3.062 | f32 add, mul, sub, div, lt, select, sqrt, trunc |
 | marks paint (parts with the GPU's `pow`, `sin`) | 95 | 327 | 3.442 | f32 add, mul, sub, div, lt, select, trunc; u32 shl; conversions |
+| print steps | 8 | 21 | 2.625 | f32 add, mul, sub, div, lt, select, trunc (original: `floor`, `fract`, `smoothstep`) |
 
 `expressions_generated_over_original` in the file is the same ratio without the lane weights.
 Whether the extra arithmetic costs time is what `bash check.sh speed` measures.

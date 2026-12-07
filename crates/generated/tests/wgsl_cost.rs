@@ -202,6 +202,7 @@ fn modules() -> Vec<(&'static str, &'static str, &'static str, String)> {
         ),
         ("original", "brush", "tests/brush_original.wgsl", include_str!("brush_original.wgsl").to_string()),
         ("original", "marks", "tests/brush_original.wgsl, tests/color_original.wgsl, tests/marks_original.wgsl", marks_original()),
+        ("original", "print", "tests/print_original.wgsl", include_str!("print_original.wgsl").to_string()),
         ("generated", "rng", "src/rng.wesl", include_str!("../src/rng.wesl").to_string()),
         ("generated", "sky", "src/sky.wesl", include_str!("../src/sky.wesl").to_string()),
         ("generated", "water", "src/water.wesl", include_str!("../src/water.wesl").to_string()),
@@ -209,6 +210,7 @@ fn modules() -> Vec<(&'static str, &'static str, &'static str, String)> {
         ("generated", "color", "src/color.wesl", include_str!("../src/color.wesl").to_string()),
         ("generated", "brush", "src/brush.wesl", include_str!("../src/brush.wesl").to_string()),
         ("generated", "grading", "src/grading.wesl", include_str!("../src/grading.wesl").to_string()),
+        ("generated", "print", "src/print.wesl", include_str!("../src/print.wesl").to_string()),
         (
             "generated",
             "marks",
@@ -223,7 +225,7 @@ fn modules() -> Vec<(&'static str, &'static str, &'static str, String)> {
 
 /// The kernels of tests/gpu.rs that run a generated module and the original on the same inputs:
 /// (kernel, module, generated functions it calls, original functions it calls).
-const PAIRS: [(&str, &str, &[&str], &[&str]); 10] = [
+const PAIRS: [(&str, &str, &[&str], &[&str]); 11] = [
     ("sumi ink (ENTRY_SUMI / ENTRY_SUMI_ORIGINAL)", "sumi", &["sumi_ink_r", "sumi_ink_g", "sumi_ink_b"], &["original_ink"]),
     ("colour rgb (COLOR_RGB)", "color", &["oklab_l", "oklab_a", "oklab_b", "luma"], &["oklab", "luma"]),
     ("colour lab (COLOR_LAB)", "color", &["from_oklab_r", "from_oklab_g", "from_oklab_b"], &["from_oklab"]),
@@ -234,6 +236,7 @@ const PAIRS: [(&str, &str, &[&str], &[&str]); 10] = [
     ("marks split", "marks", &["cv_stroke_split"], &["cv_stroke_split"]),
     ("marks outline", "marks", &["cv_stroke_outline"], &["cv_stroke_outline"]),
     ("marks paint (paint_gpu_builtins)", "marks", &["paint_gpu_builtins"], &["cv_stroke_paint"]),
+    ("print steps (PRINT_ENTRY)", "print", &["print_steps"], &["print_steps"]),
 ];
 
 const NOTE: &str = "static count of naga 30.0.2 IR expressions per function, the same counter on the generated WESL (plain WGSL) and on the hand copies of the original WGSL, not a benchmark. Counted: binary operators (arithmetic, bitwise, shifts, comparisons, named by the operand type for comparisons and by the result type otherwise), unary operators, select, math built-ins (named by the type of their first argument), relational built-ins and conversions/bitcasts (as); each occurrence in the function body once, loops not expanded; calls are listed separately and are not operations. Not counted: literals, constants, composes, splats, swizzles, accesses, loads and stores, control flow. lanes weights each occurrence by the number of components of the type it is named by (vec3<f32>.mul counts 3; dot and length count the components of their argument, not their multiplications and additions). naga's frontend folds an operation whose operands are all constant expressions (literals, const declarations and built-ins of them) before it reaches the IR, on both sides alike: 2.0 * 3.0, 1.0 / 3.0 and log(K / K) with const K are one literal and are not counted; a let binding is not a constant expression, so (1.0 - e) with let e = 0.6 is counted (the generated code binds some literals with let, e.g. let e06: f32 = 0.6, and the arithmetic on them is counted where a driver may fold it). A pair totals the functions a kernel of tests/gpu.rs calls and every function they call, each once. A built-in counts as one operation however the driver implements it, so a kernel whose original calls pow, exp or dot where the generated code spells the same function out in arithmetic (evidentc's exp program, the cube root, clamp as two selects) shows a large ratio for that reason (generated_more and original_more show which kinds). Says nothing about the driver's compiler, scheduling, memory, registers or speed (bash check.sh speed measures speed)";
