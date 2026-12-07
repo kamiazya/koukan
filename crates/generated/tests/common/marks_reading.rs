@@ -57,7 +57,7 @@ pub struct Builtins {
 pub const LIBM: Builtins = Builtins { pow: f32::powf, square: |w| w.powf(2.0), exp: f32::exp, sin: f32::sin };
 
 /// The generated code's choices: `pow(w, 2.0)` as `w * w`, `exp` as evidentc's `exp` program at
-/// `0 - min(s, 87)` and `0` from `s = 87` on (`exp_model`); `powf` and `sin` of Rust, as the caller
+/// `-min(s, 87)` and `0` from `s = 87` on (`exp_model`); `powf` and `sin` of Rust, as the caller
 /// of the generated parts supplies them in tests/marks.rs.
 pub const MODEL: Builtins = Builtins { pow: f32::powf, square: |w| w * w, exp: exp_model, sin: f32::sin };
 
@@ -78,7 +78,7 @@ pub fn exp_ir(x: f32) -> f32 {
 /// `exp(-s)` as the generated heaps compute it, called with `x = -s`.
 pub fn exp_model(x: f32) -> f32 {
     let s = -x;
-    if s < 87.0 { exp_ir(0.0 - s) } else { 0.0 }
+    if s < 87.0 { exp_ir(-s) } else { 0.0 }
 }
 
 pub fn cv_stroke_paint_with(a: f32, t: f32, speed: f32, v: f32, u: f32, wide: f32, h2: f32, h3: f32, b: &Builtins) -> f32 {

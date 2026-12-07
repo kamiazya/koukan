@@ -5,8 +5,8 @@ at evidentc revision `e2985cd300890e2b8b2af74e71a0d29d5f0ad3f9`; the project now
 `010a406002acff6f6be3e56911d7bee6ac782684` (takakazu main). Since the previous pin `f6d73727`, the
 library has `floor` in the `f32` IR, with `fract` as `x - floor(x)` (#409, item 29), an interval
 for `u32` subtraction in the index analysis of indexed programs (#466, item 34), and negation in
-the `f32` IR, with negative constants written as negated literals (#459, item 32); this project
-uses none of them yet. `u32` scalar parameters of `u32` indexed programs (#421) and an `exp` with a
+the `f32` IR, with negative constants written as negated literals (#459, item 32). This project
+uses `floor` and negation (items 29 and 32), not yet the interval (item 34). `u32` scalar parameters of `u32` indexed programs (#421) and an `exp` with a
 value on every `f32` input (#462, item 39) are experiments, not in the library. The interface
 `Binary32Ops` gained the fields `neg` and `floor`, so `KoukanEvident.F32.opsWith` now supplies them
 (`Binary32.neg` and `Binary32.floor`, neither of which rounds); no proof changed. The generated
@@ -70,13 +70,13 @@ that tracks or resolved the item.
 | 23. The exact reading of an indexed program is stated by hand | new (related: item 18) |
 | 24. No `f32` comparison, `select`, `min`, `max`, `clamp` or `abs` | partly resolved by takakazu #346 (#339 closed): `selectLt`, `min`, `max`, `clamp` available at the pin; `selectLt` used by the colour helpers; `abs`, `step`, `smoothstep` missing |
 | 25. No vector types | new (related: takakazu #172) |
-| 26. No `log`, `sin`, `cos`, `atan2`, real `pow`, `floor` or `fract` | `exp` available at the pin (`Evidentc.Ir.Exp`, used here; takakazu #94 closed); `floor` and `fract` available at the pin (takakazu #409, item 29); `ln`, `sin`, `cos`: experiments at the pin (#411, #415), not in the library; open: takakazu #340 |
+| 26. No `log`, `sin`, `cos`, `atan2`, real `pow`, `floor` or `fract` | `exp` available at the pin (`Evidentc.Ir.Exp`, used here; takakazu #94 closed); `floor` and `fract` available at the pin and used here (takakazu #409, item 29); `ln`, `sin`, `cos`: experiments at the pin (#411, #415), not in the library; open: takakazu #340 |
 | 27. Shader inputs other than scalar parameters | new |
 | 28. A library program cannot be called, only spliced | new (related: takakazu #86) |
-| 29. No `floor` or `fract` | resolved by takakazu #409 (refs #340): `FExpr.floor` and `FExpr.fract` available at the pin; not used here, the kernels keep the workaround with `trunc` and `selectLt` |
+| 29. No `floor` or `fract` | resolved by takakazu #409 (refs #340): `FExpr.floor` and `FExpr.fract` used here |
 | 30. No cube root, real `pow` or bit cast from `f32` to `u32` | open: takakazu #440 (#340 asks for `log`, `sin`, `cos`, `floor`, `fract`, not these; the bit cast is the open half of item 8); worked around with exact scaling and Newton steps |
 | 31. An `f32` program returns one value | open: takakazu #441 (related: item 25) |
-| 32. No negation or negative `f32` literals | resolved by takakazu #459 (refs #442): `FExpr.neg`, and negative constants as negated literals, available at the pin; not used here |
+| 32. No negation or negative `f32` literals | resolved by takakazu #459 (refs #442): `FExpr.neg` used here (grading literals, sumi, stroke marks); the colour helpers keep subtractions for negative coefficients |
 | 33. WGSL compilers may reassociate | open: takakazu #443 (related: item 16) |
 | 34. `u32` subtraction has no interval in an index | resolved by takakazu #466 (refs #445): `Expr.bound` has a case for `a - b`; not used here, the water step keeps its wrapping sums |
 | 35. No `mix` or `smoothstep` with a fixed formula | open: takakazu #451; worked around by writing both by their WGSL definitions |
@@ -607,9 +607,8 @@ Status: partly resolved by takakazu #346 (takakazu #339 is closed):
 `FExpr.selectLt a b t f` (`t` if `a < b`, IEEE 754 compareQuietLess), and `FExpr.min`,
 `FExpr.max`, `FExpr.clamp` defined from it and printed as the comparison and the choice in both
 targets, never as a built-in. Since an indexed program stores `FExpr` values, they are also
-available in `F32IndexedProgram`. Still missing: `abs`, `step` and `smoothstep`, and `floor`
-(item 26). `selectLt` is used by the colour helpers (`floor` and the cube root's scaling, items 29
-and 30); `min`, `max` and `clamp` are available at the pin and not used here. Before #346, takakazu #77 (closed) had added comparison
+available in `F32IndexedProgram`. Still missing: `abs`, `step` and `smoothstep`. `selectLt` is
+used by the colour helpers (the cube root's scaling, item 30); `min`, `max` and `clamp` are available at the pin and not used here. Before #346, takakazu #77 (closed) had added comparison
 and `select` for `u32` expressions only.
 
 Every medium shader uses `smoothstep` (which clamps), `clamp`, `max`, `step` or `select` on
@@ -702,39 +701,28 @@ difference between the WGSL semantics of the proofs and a driver.
 ## 29. No `floor` or `fract`
 
 Status: resolved by takakazu #409 (refs #340, which asks for `floor` and `fract` with exact
-semantics; item 26). Not used here yet; see "At the pin" below.
+semantics; item 26), and used here.
 
 `hash21` and `value_noise` use `floor` and `fract` of arbitrary `f32` values, including negative
-ones. The IR has `trunc` and, since takakazu #346, `selectLt`.
+ones; so do the stroke marks that splice the noise, and `print_steps`. Before #409 the IR had
+`trunc` and `selectLt` only, and the port wrote `floor(x)` as
+`(x < trunc(x)) ? trunc(x) - 1 : trunc(x)`, exact by an argument that was never proven.
 
-Workaround (cheap and, by argument, exact): `floor(x) = (x < trunc(x)) ? trunc(x) - 1 :
-trunc(x)` and `fract(x) = x - floor(x)`, the definition WGSL gives for `fract`. For `|x| < 2^23`
-not an integer, `trunc(x) - 1` is an integer of at most 24 bits, so the subtraction is exact; from
-`2^23` up every `f32` is an integer and the comparison is false; `-0` stays `-0`. This is an
-argument, not a theorem: proving it needs lemmas about `Binary32.trunc` and `Binary32.lt` that
-evidentc does not have. Tested: `value_noise(x, 0.5)` equals a reading of the original with
-Rust's `f32::floor` on every `f32` bit pattern `x`, and `hash21` and `value_noise` on 2^26 grid
-points; on lavapipe, bit for bit on 2^22 points. Each `floor` costs a comparison and a selection
-more than the target's own `floor`; measured on the CPU, the generated `hash21` and `value_noise`
-are as fast as the reading of the original.
-
-Request: `FExpr.floor` and `FExpr.fract` (or `FExpr.floor` defined from `trunc` and `selectLt`,
-as `min` and `max` are), lowered to the targets' `floor` and to `x - floor(x)`, with a theorem
-that `Binary32.rne`'s reading is the IEEE 754 roundToIntegralTowardNegative.
+Request: `FExpr.floor` and `FExpr.fract`, lowered to the targets' `floor` and to `x - floor(x)`,
+with a theorem that `Binary32.rne`'s reading is the IEEE 754 roundToIntegralTowardNegative.
 
 At the pin: `FExpr.floor` is an operation of the `f32` IR (`Binary32Ops.floor`; in `Binary32.rne`,
 `Binary32.floor`, stated as roundToIntegralTowardNegative and rounding nothing), printed as
-`e.floor()` in Rust and `floor(e)` in WGSL, with the lowering theorems; `FExpr.fract a` is the
-subtraction `a - floor(a)` (`FExpr.fract_evalWith`), printed as that subtraction in both targets,
-never as WGSL's `fract` or Rust's `f32::fract`. So the colour helpers and the tone steps could now be
-written with it. That is not done in this move; what it would change: each `floorDecls` (a `trunc`,
-a comparison, a selection and a subtraction, two declarations) becomes one `floor`, so the
-generated Rust and WESL of `hash21`, `value_noise`, the stroke marks that splice the noise, and
-`print_steps` change, and their counts in `wgsl-cost.json` drop; the readings `floorR` and
-`fractR` would become `ops.floor` and `ops.sub x (ops.floor x)`. Whether the values change is not
-checked: evidentc has no theorem that the workaround equals `Binary32.floor`, and this project has
-only the argument and the tests above. The GPU result would then rest on the driver's `floor`
-instead of its `trunc` and comparison; not tested on lavapipe.
+`e.floor()` in Rust and `floor(e)` in WGSL; `FExpr.fract a` is the subtraction `a - floor(a)`,
+never WGSL's `fract` or Rust's `f32::fract`. The models now use them (`ops.floor` in the readings,
+`FExpr.floor` and `FExpr.fract` in the programs), so the generated code calls the targets' `floor`.
+No generated result changed on the CPU: Rust's `f32::floor` equals the former construction on all
+2^32 bit patterns (rustc 1.97.1, x86_64, release; NaNs included, bit for bit), and the old and new
+generated `hash21`, `value_noise`, `print_steps` and stroke marks agree bit for bit on the inputs
+of their tests. The static counts of `hash21`, `value_noise`, `print_steps` and the stroke marks
+that splice the noise dropped (`wgsl-cost.json`, README). The GPU result now rests on the driver's
+`floor` instead of its `trunc` and comparison; on lavapipe the generated WESL still equals the
+generated Rust where the tests assert it.
 
 ## 30. No cube root, real `pow` or bit cast from `f32` to `u32`
 
@@ -794,35 +782,36 @@ or a struct in Rust and to `vec3<f32>` or `array<f32, N>` in WGSL, with the lowe
 
 ## 32. No negation or negative `f32` literals
 
-Status: resolved by takakazu #459 (refs #442). Not used here yet; see "At the pin" below.
+Status: resolved by takakazu #459 (refs #442); used here except for the colour helpers' negative
+coefficients (below).
 
-`FExpr.lit` takes a natural number, and there is no negation. Seven coefficients of the original
-are negative (`dot(r, vec3(0.2104542553, 0.7936177850, -0.0040720468))` and the rows of
-`from_oklab`). The port writes each such dot product with subtractions (`(x a + y b) - z c`,
-`z c - (x a + y b)`, ...). Under round to nearest even this has the same value, because rounding
-is symmetric, up to the sign of a zero result; that is an argument, not a theorem, and it does
-not hold for the directed roundings WGSL also allows. Tested: `from_oklab` equals the original's
-reading bit for bit on 2^24 points, and so does `oklab` on the sRGB grid once the reading's cube
-root line is replaced by the generated cube root (`oklab_rewrite_on_srgb_grid`), which leaves
-only the subtractions different. The ink step (item 28) wrote `-v` as `0 - v`, which differs
-for `v = +0`.
+`FExpr.lit` takes a natural number, and before #459 there was no negation. Seven coefficients of
+the original colour helpers are negative (`dot(r, vec3(0.2104542553, 0.7936177850,
+-0.0040720468))` and the rows of `from_oklab`). The port writes each such dot product with
+subtractions (`(x a + y b) - z c`, `z c - (x a + y b)`, ...). Under round to nearest even this has
+the same value, because rounding is symmetric, up to the sign of a zero result; that is an
+argument, not a theorem, and it does not hold for the directed roundings WGSL also allows. Tested:
+`from_oklab` equals the original's reading bit for bit on 2^24 points, and so does `oklab` on the
+sRGB grid once the reading's cube root line is replaced by the generated cube root
+(`oklab_rewrite_on_srgb_grid`), which leaves only the subtractions different.
 
 Request: `FExpr.neg` (an exact sign change, printed as unary `-`) and negative literals, with
 their lowering theorems.
 
 At the pin: `FExpr.neg` is an operation of the `f32` IR (`Binary32Ops.neg`; in `Binary32.rne`,
 `Binary32.neg`, the sign bit flipped, of a zero and a NaN too), printed as unary `-` in both
-targets, with the lowering theorems; a negative constant is `.neg (.lit m e)`, which
-`F32Program.checked` accepts alone and as an operand (a sum of two negated literals is still
-refused, item 36). `FExpr.add_neg_mul_eval` proves `a + -(x * k)` equal to `a - x * k` in
-`Binary32.rne` on every input; it says nothing about `a + x * (-k)`, the form of a negative
-coefficient written in place. Nothing here is rewritten in this move; what using it would change:
-the 15 negative literals of the grading matrices would lose their declarations `n = 0 - p` (equal
-values, `KoukanEvident.Grading.neg_literals_exact`), and the ink step's `0 - v`, the clamp
-`0 - min(s, 87)` of the stroke marks and `abs(x)` written as `x < 0 ? 0 - x : x` would become
-negations, which differ from the subtractions on a `+0` operand (`-(+0)` is `-0`, `0 - (+0)` is
-`+0`). The generated Rust and WESL of those functions and their counts in `wgsl-cost.json` would
-change; whether any result changes is not checked.
+targets; a negative constant is `.neg (.lit m e)`. `FExpr.add_neg_mul_eval` proves `a + -(x * k)`
+equal to `a - x * k` in `Binary32.rne`; nothing proves `a + x * (-k)` equal to `a - x * k`, so the
+colour helpers keep their subtractions. Used here: the 15 negative literals of the grading
+matrices and the clamp bound `-1` are negated literals (`n = -c` instead of `p = c` and
+`n = 0 - p`); the ink step's `0 - v` is `-v`; the stroke marks' `abs(x)` is `x < 0 ? -x : x` and the
+heap argument `-min(s, 87)`. A negation differs from `0 - x` at `x = +0` (`-0` against `+0`) and
+in the sign of a NaN. No generated result changed where measured: the grading literals have equal
+values (`KoukanEvident.Grading.neg_literals_exact`); `abs` negates only below `0`; the exponential
+of the ink and the heaps is exactly `1` at `+0` and `-0` (`KoukanEvident.Sumi.transmit_zero`); the
+old and new generated code agree bit for bit on every `f32` `v` of the ink and `along` of the
+heaps, NaNs included (rustc 1.97.1, x86_64). naga folds a negated literal, so the grading counts
+dropped by the removed subtractions; the ink's subtraction became a negation.
 
 ## 33. WGSL compilers may reassociate
 
@@ -896,11 +885,10 @@ takakazu issue:
   computing the whole matrix product for its entry. Measured on the CPU (rustc 1.97.1, release):
   the nine entries take 274 ns per temperature against 41 ns for the original's `Mat3`
   (README, Speed);
-* negative literals (item 32, takakazu #442): the six matrices have 15 negative entries. Each is now a
-  declaration `p = c` and a declaration `n = 0 - p`, which under `Binary32.rne` is the sign flip
-  of `c` for every `c` used (`KoukanEvident.Grading.neg_literals_exact`, `native_decide`), so
-  the generated code equals the original bit for bit without rewriting any sum; it does not hold
-  for `c = 0`, which none of the literals is;
+* negative literals (item 32, takakazu #442): the six matrices have 15 negative entries. Each is
+  now one declaration `n = -c`, the IR's negation of the literal, as Rust reads it; the earlier
+  `0 - c` has the same value for every `c` used (`KoukanEvident.Grading.neg_literals_exact`,
+  `native_decide`), so no result changed;
 * reassociation (item 33, takakazu #443): on lavapipe, the generated `grading_in` and
   `white_balance` differ from the generated Rust by up to 1.606e-6, `vignette_aspect` by one
   ULP of 16384 after a cancellation; the brush stroke, `grading_out`, `vignette_mid_point` and
@@ -968,7 +956,7 @@ These come from porting four stroke-mark functions of koukan-art's `marks.wgsl` 
 (`KoukanEvident.Marks`). Three are generated whole. `cv_stroke_paint` is generated as six parts
 that a caller composes with its own `pow` and `sin`. Earlier items came back: `abs`, `step` and
 `length` are missing (item 24) and were written by their definitions (`abs(x)` as
-`x < 0 ? 0 - x : x`, which differs from `abs` only on `-0`, where the generated `cv_stroke_outline`
+`x < 0 ? -x : x`, which differs from `abs` only on `-0`, where the generated `cv_stroke_outline`
 still equals the original bit for bit on the tested inputs); the vectors (item 25) were written as
 pairs of scalars; and literal operands of `smoothstep` needed declarations (item 36). The value
 noise of the colour helpers, spliced three times into one function, had to be rewritten as a
@@ -1004,7 +992,7 @@ is not in the library, so this project keeps the workaround below.
 `exp(-pow((along - 0.1) / 0.07, 2.0))` takes `exp` of `-s` for a square `s` that reaches about 165
 on `[0, 1]`. `Evidentc.Ir.Exp.program` is claimed on `|x| ≤ 87` only, and outside that its
 conversion or bit cast has no value, so it cannot be spliced in directly. The port clamps the
-argument (`x = 0 - min(s, 87)`) and selects `0` from `s = 87` on, also for a NaN `s`; this changes
+argument (`x = -min(s, 87)`) and selects `0` from `s = 87` on, also for a NaN `s`; this changes
 only results below `2^-126`. The reading stays `Option`-valued (`KoukanEvident.Marks.heapExp`),
 because no theorem says that `Exp.value` has a value on `[-87, 0]`.
 
@@ -1043,11 +1031,10 @@ and `Exp.program` as a function of a prefix and an argument expression.
 
 This comes from porting the tone-step function of koukan-art's `shin_hanga.wgsl`
 (`print_steps`, `KoukanEvident.PrintSteps`). Earlier items came back and were worked around as
-before: `floor` and `fract` (item 29, from `trunc` and `selectLt`, reusing
-`KoukanEvident.Color.floorR`), and `smoothstep` and `clamp` (item 35, reusing
-`KoukanEvident.Brush.clamp01` and `cubicR`). The generated Rust equals a reading of the original
-with Rust's `f32::floor` bit for bit on every `f32` bit pattern of `l` at one setting, so item 29's
-argument held again where it was tested.
+before: `floor` and `fract` (item 29, now with the IR's `floor`), and `smoothstep` and `clamp`
+(item 35, reusing `KoukanEvident.Brush.clamp01` and `cubicR`). The generated Rust equals a reading
+of the original with Rust's `f32::floor` bit for bit on every `f32` bit pattern of `l` at one
+setting.
 
 ## 42. `smoothstep` with edges that are not literals has no precondition
 

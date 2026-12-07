@@ -346,7 +346,7 @@ step_cpu_neg() {
   # name | sed expression on src/sumi.rs | text that must appear after the change
   umutants=(
     "sumi-k|/fn sumi_ink_r/,/^}/s/(3.2470467)/(3.2470472)/|(3.2470472)"
-    "sumi-sign|/fn sumi_ink_b/,/^}/s/((0.) - (v))/((0.) + (v))/|((0.) + (v))"
+    "sumi-sign|/fn sumi_ink_b/,/^}/s/(-v) \* /(v) * /|(v) * (2.8779492)"
   )
   for m in "${umutants[@]}"; do
     IFS='|' read -r name expr mark <<< "$m"
@@ -373,7 +373,7 @@ step_cpu_neg() {
   # one that the change is aimed at runs)
   cmutants=(
     "color-oklab-coef|/fn oklab_a/,/^}/s/(2.4285922050)/(2.4285932050)/|(2.4285932050)|oklab_on_srgb_grid"
-    "color-floor|/fn hash21/,/^}/s/(tx) - (1.)/(tx) - (2.)/|(tx) - (2.)|hash_and_noise_on_grid"
+    "color-floor|/fn hash21/,/^}/s/(vx.floor())/(vx.trunc())/|(vx.trunc())|hash_and_noise_on_grid"
     "color-cbrt-scale|/fn oklab_cbrt/,/^}/s/(s13) \* (4.)/(s13) * (3.)/|(s13) * (3.)|cbrt_every_f32"
     "color-oklab-ppm|/fn oklab_l/,/^}/s/(((l_c) \* (0.2104542553)) + ((m_c) \* (0.7936177850))) - ((s_c) \* (0.0040720468))/((l_c) * (0.2104542553)) + (((m_c) * (0.7936177850)) - ((s_c) * (0.0040720468)))/|(((m_c) * (0.7936177850)) - ((s_c) * (0.0040720468)))|oklab_rewrite_on_srgb_grid"
   )
@@ -402,7 +402,7 @@ step_cpu_neg() {
   bmutants=(
     "brush-entry|brush.rs|/fn cv_stroke_width/,/^}/s/(0.08)/(0.09)/|(0.09)|brush|model_vectors_equal_generated width_matches_original_reading width_rewrite_matches_reading"
     "brush-lift|brush.rs|/fn cv_stroke_lift/,/^}/s/(0.05)/(0.06)/|(0.06)|brush|model_vectors_equal_generated width_rewrite_matches_reading"
-    "grading-wb-coef|grading.rs|/fn white_balance_01/,/^}/s/= 0.6666738;/= 0.6666739;/|= 0.6666739;|grading|matrices_against_original model_vectors_equal_generated"
+    "grading-wb-coef|grading.rs|/fn white_balance_01/,/^}/s/= -0.6666738;/= -0.6666739;/|= -0.6666739;|grading|matrices_against_original model_vectors_equal_generated"
     "grading-vignette|grading.rs|/fn vignette_radius/,/^}/s/(4.)/(4.01)/|(4.01)|grading|model_vectors_equal_generated vignette_against_original"
     "marks-split-tip|marks.rs|/fn cv_stroke_split/,/^}/s/((0.7) \\* (speed))/((0.71) * (speed))/|((0.71) * (speed))|marks|marks_match_reading model_vectors_equal_generated"
     "marks-outline|marks.rs|/fn cv_stroke_outline/,/^}/s/(41.)/(42.)/|(42.)|marks|marks_match_reading model_vectors_equal_generated"

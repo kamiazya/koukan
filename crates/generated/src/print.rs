@@ -5,8 +5,7 @@
 #[must_use]
 pub fn print_steps(l: f32, steps: f32, soft: f32) -> f32 {
     let s: f32 = (l) * (steps);
-    let ts: f32 = s.trunc();
-    let fl: f32 = if (s) < (ts) { (ts) - (1.) } else { ts };
+    let fl: f32 = s.floor();
     let f: f32 = (s) - (fl);
     let lo: f32 = (0.5) - (soft);
     let hi: f32 = (0.5) + (soft);

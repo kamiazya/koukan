@@ -20,9 +20,8 @@ set; here they are arguments.
 Everything is `f32` arithmetic on scalars (`Evidentc.Ir.F32Program`), with one rounding per
 literal and operation. The built-ins are written as in the existing kernels:
 
-* `floor(s)` as `(s < trunc(s)) ? trunc(s) - 1 : trunc(s)` and `fract(s)` as `s - floor(s)`
-  (WGSL's definition), with `KoukanEvident.Color.floorR` (GAPS.md 29); `floor(s)` is computed
-  once and read twice;
+* `floor(s)` as the IR's `floor` and `fract(s)` as `s - floor(s)` (WGSL's definition, GAPS.md
+  29); `floor(s)` is computed once and read twice;
 * `smoothstep(lo, hi, x)` as `u = clamp((x - lo) / (hi - lo), 0, 1)`, then `(u · u) · (3 - 2 u)`,
   with `KoukanEvident.Brush.clamp01` and `cubicR` (GAPS.md 35).
 
@@ -43,7 +42,7 @@ variable {F : Type} (ops : Binary32Ops F)
 /-- `print_steps(l, steps, soft)`. -/
 def stepsR (l steps soft : F) : F :=
   let s := ops.mul l steps
-  let fl := Color.floorR ops s
+  let fl := ops.floor s
   let f := ops.sub s fl
   let lo := ops.sub (Brush.d ops (5, 1)) soft
   let hi := ops.add (Brush.d ops (5, 1)) soft
@@ -58,8 +57,9 @@ open Brush (v l lit0 lit1)
 
 def program : F32Program :=
   ⟨[("l", .f32), ("steps", .f32), ("soft", .f32)], [],
-   [("s", .mul (v "l") (v "steps"))] ++ Color.floorDecls "s" "ts" "fl" ++
-   [("f", .sub (v "s") (v "fl")),
+   [("s", .mul (v "l") (v "steps")),
+    ("fl", .floor (v "s")),
+    ("f", .sub (v "s") (v "fl")),
     ("lo", .sub (l (5, 1)) (v "soft")),
     ("hi", .add (l (5, 1)) (v "soft")),
     ("q", .div (.sub (v "f") (v "lo")) (.sub (v "hi") (v "lo"))),
