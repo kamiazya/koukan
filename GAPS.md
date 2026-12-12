@@ -2,7 +2,8 @@
 
 Each item is written so that it can be filed as an issue on its own. The items were found
 at evidentc revision `e2985cd300890e2b8b2af74e71a0d29d5f0ad3f9`; the project now builds on
-`7b452cb299d565d12fd312b666d0057f2e95d64b` (takakazu main). Since the previous pin `010a406`, the
+`3aeb137c54cd5750ea2e9e3dfa6cc069ea0db27e` (takakazu main). From `7b452cb` to that commit only a
+proof inside evidentc changed (a lemma now taken from Lean core). Since the pin `010a406`, the
 library has `FExpr.maxNum` and `FExpr.minNum` with the semantics of Rust's `f32::max` and
 `f32::min` (#479, refs #453; items 37 and 44), `FExpr.selectLe` and `FExpr.step` (#473; #456
 closed; item 40), the renaming of an `f32` program's declarations, so that `exp` can be spliced under
