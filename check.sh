@@ -13,10 +13,10 @@
 #            crates/generated, including cost.json (the static cost of the functions on words);
 #            negative control: a copy of cost.json with one count changed must differ.
 #   naga     Validates the WESL modules with naga, and the hand copies of the original sumi line,
-#            colour helpers, brush stroke, stroke marks, tone steps and pond reflection
-#            (crates/generated/tests/sumi_original.wgsl, color_original.wgsl, brush_original.wgsl,
-#            marks_original.wgsl after the two it imports, print_original.wgsl,
-#            pond_original.wgsl after color_original.wgsl); then counts the
+#            colour helpers, brush stroke, stroke marks, tone steps, pond reflection and pigment
+#            mixing (crates/generated/tests/sumi_original.wgsl, color_original.wgsl,
+#            brush_original.wgsl, marks_original.wgsl after the two it imports, print_original.wgsl,
+#            pond_original.wgsl after color_original.wgsl, pigment_original.wgsl); then counts the
 #            operations of both with naga (tests/wgsl_cost.rs, feature wgsl-cost) and fails if
 #            crates/generated/wgsl-cost.json differs; negative control: a copy of wgsl-cost.json
 #            with one count changed must differ.
@@ -161,7 +161,13 @@ step_lean() {
     KoukanEvident.EnvelopePond.rProgram_evalWith KoukanEvident.EnvelopePond.gProgram_evalWith \
     KoukanEvident.EnvelopePond.bProgram_evalWith KoukanEvident.EnvelopePond.rust_evalF32 \
     KoukanEvident.EnvelopePond.wgsl_evalF32 KoukanEvident.EnvelopePond.wgsl_noConstArith \
-    KoukanEvident.EnvelopePond.not_negative; do
+    KoukanEvident.EnvelopePond.not_negative \
+    KoukanEvident.Pigment.programs_checked KoukanEvident.Pigment.program_checked \
+    KoukanEvident.Pigment.ksProgram_evalWith KoukanEvident.Pigment.kmRProgram_evalWith \
+    KoukanEvident.Pigment.kmGProgram_evalWith KoukanEvident.Pigment.kmBProgram_evalWith \
+    KoukanEvident.Pigment.bodyProgram_evalWith KoukanEvident.Pigment.rust_evalF32 \
+    KoukanEvident.Pigment.wgsl_evalF32 KoukanEvident.Pigment.wgsl_noConstArith \
+    KoukanEvident.Pigment.scale_of_unordered_first KoukanEvident.Pigment.scale_of_unordered_last; do
     grep -qE "'$t' (depends on axioms|does not depend on any axioms)" out/axioms.txt \
       || { echo "$t is not printed by Axioms.lean" >&2; exit 1; }
     if grep -E "'$t' depends on axioms: .*ofReduceBool" out/axioms.txt; then
@@ -193,7 +199,8 @@ step_gen() {
     src/grading.rs src/grading.wesl grading-manifest.json tests/grading-vectors.txt \
     src/marks.rs src/marks.wesl marks-manifest.json tests/marks-vectors.txt \
     src/print.rs src/print.wesl print-manifest.json tests/print-vectors.txt \
-    src/pond.rs src/pond.wesl pond-manifest.json tests/pond-vectors.txt; do
+    src/pond.rs src/pond.wesl pond-manifest.json tests/pond-vectors.txt \
+    src/pigment.rs src/pigment.wesl pigment-manifest.json tests/pigment-vectors.txt; do
     cmp "out/gen/$f" "crates/generated/$f" || { echo "crates/generated/$f differs from the generator output" >&2; exit 1; }
   done
 
@@ -239,6 +246,9 @@ step_naga() {
   # GPU comparison composes them the same way).
   cat crates/generated/tests/color_original.wgsl crates/generated/tests/pond_original.wgsl > out/pond_original_full.wgsl
   naga --input-kind wgsl out/pond_original_full.wgsl
+  naga --input-kind wgsl crates/generated/src/pigment.wesl
+  # The pigment mixing of the original, copied by hand (the GPU comparison uses it).
+  naga --input-kind wgsl crates/generated/tests/pigment_original.wgsl
 
   echo "== static operation counts of the WGSL (wgsl-cost.json) drift check, negative control"
   # tests/wgsl_cost.rs counts the operations of the generated and the original WGSL with naga (the
@@ -262,7 +272,7 @@ step_cpu() {
   echo "== CPU tests"
   rustc --version
   RUSTFLAGS="-D warnings" cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml \
-    --target-dir out/target -- --nocapture 2>&1 | tee out/cpu.txt | grep -E '^test |test result|compared|model vectors|^sky|^water|^sumi|^color|^brush|^grading|^marks|^print|^pond'
+    --target-dir out/target -- --nocapture 2>&1 | tee out/cpu.txt | grep -E '^test |test result|compared|model vectors|^sky|^water|^sumi|^color|^brush|^grading|^marks|^print|^pond|^pigment'
   echo "== CPU sky test, debug profile"
   RUSTFLAGS="-D warnings" cargo test --locked --offline --manifest-path crates/generated/Cargo.toml \
     --target-dir out/target-debug --test sky -- --nocapture 2>&1 | tee out/cpu-debug.txt | grep -E '^sky|test result'
@@ -408,7 +418,7 @@ step_cpu_neg() {
     echo "negative control $name: detected ($test)"
   done
 
-  echo "== CPU brush, grading, marks, print and pond negative controls"
+  echo "== CPU brush, grading, marks, print, pond and pigment negative controls"
   # name | file under src/ | sed expression on it | text that must appear after the change | the
   # test file | the failing tests
   bmutants=(
@@ -422,6 +432,9 @@ step_cpu_neg() {
     "print-lower-edge|print.rs|/fn print_steps/,/^}/s/(0.5) - (soft)/(0.51) - (soft)/|(0.51) - (soft)|print|matches_reading model_vectors_equal_generated"
     "pond-noise-point|pond.rs|/fn envelope_pond_g/,/^}/s/(911.)/(912.)/|(912.)|pond|against_reading matches_reading_with_generated_cbrt model_vectors_equal_generated"
     "pond-night-weight|pond.rs|/fn envelope_pond_b/,/^}/s/(0.6) \\* (night)/(0.6000001) * (night)/|(0.6000001) * (night)|pond|matches_reading_with_generated_cbrt model_vectors_equal_generated"
+    "pigment-ks-clamp|pigment.rs|/fn pg_ks/,/^}/s/(r) < (0.005)/(r) < (0.0051)/|(r) < (0.0051)|pigment|ks_every_bit_pattern model_vectors_equal_generated"
+    "pigment-km-scale|pigment.rs|/fn pg_km_g/,/^}/s/let m4: f32 = if (b_g) < (b_b) { b_b } else { b_g };/let m4: f32 = b_g;/|let m4: f32 = b_g;|pigment|km_matches_reading model_vectors_equal_generated"
+    "pigment-body-floor|pigment.rs|/fn pg_body/,/^}/s/(s) < (0.0001)/(s) < (0.0002)/|(s) < (0.0002)|pigment|body_matches_reading model_vectors_equal_generated"
   )
   for m in "${bmutants[@]}"; do
     IFS='|' read -r name file expr mark test want <<< "$m"
@@ -453,7 +466,7 @@ step_gpu() {
   fi
   cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml --target-dir out/target \
     --features gpu-test --test gpu -- --nocapture 2>&1 | tee out/gpu.txt | grep -E '^adapter|^gpu |test result'
-  grep -q 'test result: ok. 10 passed' out/gpu.txt
+  grep -q 'test result: ok. 11 passed' out/gpu.txt
 }
 
 step_gpu_neg() {
@@ -600,6 +613,26 @@ step_gpu_neg() {
   grep -q 'beyond the tolerance from the generated Rust: \["envelope_pond_r"\]' out/neg-gpu-pond.txt \
     || { cat out/neg-gpu-pond.txt; echo "GPU pond negative control: the failure does not name envelope_pond_r alone" >&2; exit 1; }
   echo "GPU pond negative control: detected ($(grep -E '^gpu pond generated-gpu-vs-cpu envelope_pond_r:' out/neg-gpu-pond.txt | sed -E 's/.*: ([0-9]+ words, [0-9]+ mismatched, .*)/\1/'))"
+  echo "== GPU pigment negative controls"
+  # name | kernel of the test | sed expression on src/pigment.wesl | the function that must be the
+  # only one named by the failure
+  pgmutants=(
+    "pigment-km-ks|km|/fn pg_km_r/,/^}/s/((2.) \* (a_c))/((2.01) * (a_c))/|pg_km_r"
+    "pigment-body-floor|body|/fn pg_body/,/^}/s/(s) < (0.0001)/(s) < (0.0002)/|pg_body"
+  )
+  for m in "${pgmutants[@]}"; do
+    IFS='|' read -r name kernel expr bad <<< "$m"
+    f="out/neg-gpu-$name.wesl"
+    sed "$expr" crates/generated/src/pigment.wesl > "$f"
+    cmp -s "$f" crates/generated/src/pigment.wesl && { echo "GPU negative control $name: the change was not applied" >&2; exit 1; }
+    if PIGMENT_WESL="$PWD/$f" cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml \
+      --target-dir out/target --features gpu-test --test gpu pigment_on_gpu -- --nocapture > "out/neg-gpu-$name.txt" 2>&1; then
+      echo "GPU negative control $name: the GPU test passed on the changed WESL" >&2; exit 1
+    fi
+    grep -q "beyond the tolerance from the generated Rust: \[\"$bad\"\]" "out/neg-gpu-$name.txt" \
+      || { cat "out/neg-gpu-$name.txt"; echo "GPU negative control $name: the failure does not name $bad alone" >&2; exit 1; }
+    echo "GPU negative control $name: detected ($(grep -E "^gpu pigment $kernel in-range generated-gpu-vs-cpu $bad: max" "out/neg-gpu-$name.txt" | sed -E 's/.*: (max .*)/\1/'))"
+  done
 }
 
 step_speed() {

@@ -72,6 +72,15 @@ otherwise verbatim; the rest of the file is not copied. It calls the colour help
 `crates/generated/tests/color_original.wgsl`. `crates/generated/tests/common/pond_reading.rs` is
 a CPU reading of it, written for the tests.
 
+Three functions of `koukan-art/shaders/pigment.wgsl` (the original koukan-art sources, git blob
+`9b0534832b7e92f18e8a851b2ee6b4fd1e00fb33`), `pg_body`, `pg_ks` and `pg_km`, and the struct
+`Pigment` that `pg_body` reads, are copied by hand into
+`crates/generated/tests/pigment_original.wgsl`: the struct and the function bodies verbatim,
+`public` removed, the two imports (which these functions do not use) left out, the comments
+translated and the comment of the struct shortened where it names other files; the rest of the
+file is not copied. `crates/generated/tests/common/pigment_reading.rs` is a CPU reading of it,
+written for the tests.
+
 ## koukan-art/src/grading.rs (Apache License 2.0)
 
 `koukan-art/src/grading.rs` (the original koukan-art sources, git blob

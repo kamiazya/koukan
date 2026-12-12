@@ -3,7 +3,7 @@
 Graphics kernels generated from Lean models, with machine-checked lowering to Rust and WGSL,
 checked against the original Rust they were ported from.
 
-Ten kernels are modelled in Lean 4 and emitted as Rust and WESL (plain WGSL) by `evidentc`, the
+Eleven kernels are modelled in Lean 4 and emitted as Rust and WESL (plain WGSL) by `evidentc`, the
 code generator of [takakazu](https://github.com/kamiazya/takakazu) (pinned to commit
 `010a406002acff6f6be3e56911d7bee6ac782684` in `lean/lakefile.toml`). evidentc proves that the
 emitted Rust and WGSL syntax trees compute what the Lean program computes; this repository proves
@@ -23,6 +23,7 @@ implementation (the original koukan sources, commit `7f08981e`) on the CPU and o
 | Stroke marks: the bend of a stroke, its split bristle tips, the height of its paint layer (in parts, see below) and its outline | `src/marks.rs`, `src/marks.wesl` | four functions of koukan-art's `marks.wgsl` |
 | Tone steps of a woodblock print: a lightness gathered into flat steps with soft borders | `src/print.rs`, `src/print.wesl` | one function of koukan-art's `shin_hanga.wgsl` |
 | Pond reflection: the reflection of sky and cloud on still water seen from above, of the "envelope" technique | `src/pond.rs`, `src/pond.wesl` | the arithmetic of the reflection branch of one function of koukan-art's `impression.wgsl` (its texture reads stay with the caller) |
+| Pigment mixing (Kubelka–Munk): the ratio of absorption to scattering of a reflectance, the mixture of two colours, the reflectance of a thick layer | `src/pigment.rs`, `src/pigment.wesl` | three functions of koukan-art's `pigment.wgsl` |
 
 ## Layout
 
@@ -33,12 +34,14 @@ implementation (the original koukan sources, commit `7f08981e`) on the CPU and o
   real-number water step.
 - `crates/generated/`: the generated crate. `Cargo.toml`, `tests/*.rs`,
   `tests/common/color_reading.rs`, `tests/common/brush_reading.rs`,
-  `tests/common/marks_reading.rs`, `tests/common/print_reading.rs` and
-  `tests/common/pond_reading.rs` (CPU readings of the original colour helpers, brush stroke,
-  stroke marks, tone steps and pond reflection), `tests/common/glam_shim.rs` (a
+  `tests/common/marks_reading.rs`, `tests/common/print_reading.rs`,
+  `tests/common/pond_reading.rs` and `tests/common/pigment_reading.rs` (CPU readings of the
+  original colour helpers, brush stroke, stroke marks, tone steps, pond reflection and pigment
+  mixing), `tests/common/glam_shim.rs` (a
   stand-in for the three glam types the original grading uses), `tests/sumi_original.wgsl`,
   `tests/color_original.wgsl`, `tests/brush_original.wgsl`, `tests/marks_original.wgsl`,
-  `tests/print_original.wgsl`, `tests/pond_original.wgsl` and `benches/speed.rs` are written by hand; `src/*`, the
+  `tests/print_original.wgsl`, `tests/pond_original.wgsl`, `tests/pigment_original.wgsl` and
+  `benches/speed.rs` are written by hand; `src/*`, the
   `*manifest.json` files (the list of claims and their status), `tests/*vectors.txt` (values of
   the Lean model) and `cost.json` (static operation counts) are generated; `wgsl-cost.json`
   (operation counts of the generated and the original WGSL) is written by `tests/wgsl_cost.rs`. The manifests name the
@@ -66,16 +69,16 @@ The steps:
 3. `gen`: regenerates every generated file, including `cost.json`, and fails on any difference.
    Negative control: a `cost.json` with one count changed must differ.
 4. `naga`: validates the WESL modules and the hand copies of the original sumi line, colour
-   helpers, brush stroke, stroke marks (after the two files they import), tone steps and pond
-   reflection (after the colour helpers); then
+   helpers, brush stroke, stroke marks (after the two files they import), tone steps, pond
+   reflection (after the colour helpers) and pigment mixing; then
    counts the operations of both (`wgsl-cost.json`, below) and fails on any difference. Negative
    control: a `wgsl-cost.json` with one count changed must differ.
 5. `cpu`: `cargo test --release` with `-D warnings` (the sky and water tests also in the debug
    profile).
-6. `cpu-neg`: copies of the crate, each with one change to a generated file (26 in total), must
+6. `cpu-neg`: copies of the crate, each with one change to a generated file (29 in total), must
    fail a test.
 7. `gpu`: the GPU test on lavapipe.
-8. `gpu-neg`: GPU negative controls on lavapipe (15 changed WESL modules) that must fail with
+8. `gpu-neg`: GPU negative controls on lavapipe (17 changed WESL modules) that must fail with
    mismatches only in the expected kernels.
 9. `speed`: generated / original speed (below). A measurement; it fails only if it cannot run.
 
@@ -91,7 +94,7 @@ steps in five jobs: `lean` (`lean gen`), `energy`, `cpu` (`naga cpu cpu-neg spee
 "Proof" means a Lean theorem whose axioms `check.sh` prints. "Test" means a comparison run by
 `check.sh` on the stated inputs and environment; a finite test is not a guarantee for other
 inputs, compilers or GPUs. "Assumption" means a claim this repository relies on without proof.
-The exact lists are the ten manifests in `crates/generated`. Below, u = 2^-24.
+The exact lists are the eleven manifests in `crates/generated`. Below, u = 2^-24.
 
 Theorems that use `bv_decide` or `native_decide` depend on `Lean.ofReduceBool` (they trust the
 Lean compiler); `check.sh` fails if any theorem in its list does. None of the random-number
@@ -367,6 +370,39 @@ The kernel check of the three programs (`programs_checked`) took about 10 GB of 
 | GPU (lavapipe) vs generated Rust | test | within 1.5e-6 per component on 1,114,112 inputs, no NaN on one side alone (the measured maximum, rounded up; not a bound) |
 | The texture decision, other GPUs, an error bound against the real numbers | unknown | not ported, not tested, not proved |
 
+### Pigment mixing
+
+Three functions of koukan-art's `pigment.wgsl`, on reflectances in linear RGB:
+
+```
+pg_ks(r)       = (1 - c) (1 - c) / (2 c)        c = clamp(r, 0.005, 0.995), per channel
+pg_km(a, b, t) = (1 + k - sqrt(k k + 2 k)) w    w = max(1, the six channels of a and b),
+                                                k = mix(pg_ks(a / w), pg_ks(b / w), t)
+pg_body(k, s)  = 1 + q - sqrt(q q + 2 q)        q = k / max(s, 1e-4), per channel
+```
+
+`pg_ks` and `pg_body` compute each channel from that channel alone, so one scalar function each
+(`pg_ks(r)`, `pg_body(k, s)`, the latter for one channel of the original's `Pigment`) is the whole
+function, called once per channel. Each channel of `pg_km` depends on all six input channels
+through `w`, so it is one function per output channel (`pg_km_r`, `_g`, `_b`, GAPS.md 31). `max`
+is WGSL's definition `(a < b) ? b : a`, also for two variables, which on a NaN is not IEEE 754
+`maxNum` (GAPS.md 44); `mix` and `clamp` are written by their definitions (GAPS.md 35). `pg_film`
+(it needs `tanh`), `pg_lay` and the rest of the file are not ported. The original's callers are
+not part of the library; the tests choose their own ranges: for `pg_km` colour channels in [0, 4]
+(values above 1 are lit colours; the bound 4 is a choice) and `t` in [0, 1], for `pg_ks` every
+`f32`, for `pg_body` `k` in [0, 10] and `s` from 1e-5 to 10 with the bit patterns next to 1e-4,
+and NaN, ±0 and ±inf in separate edge sets.
+
+| Claim | Status | Evidence |
+|---|---|---|
+| The five IR programs and their Rust and WGSL trees return the model's f32 reading | proof | `ksProgram_evalWith`, `kmRProgram_evalWith`, `kmGProgram_evalWith`, `kmBProgram_evalWith`, `bodyProgram_evalWith`, `rust_evalF32`, `wgsl_evalF32`, `wgsl_noConstArith` (for every binary32 implementation) |
+| A NaN in `a.r` makes `w = 1`; a NaN in `b.b` is skipped | proof | `scale_of_unordered_first`, `scale_of_unordered_last` (every interface on which the NaN compares false) |
+| The original's vector operations act per channel, so per-channel functions are the whole function | assumption (argument, tested) | WGSL's componentwise operations; tested by the next rows |
+| Generated vs the CPU reading of the original | test | bit for bit on every `f32` (`pg_ks`), on 12,657,205 in-range and 423,296 edge inputs (`pg_km`) and on 13,447,171 in-range and 41,009 edge inputs (`pg_body`); no NaN in range |
+| GPU (lavapipe) vs generated Rust, in range | test | `pg_ks` bit for bit on 6,417,483 values; `pg_km` and `pg_body` within 2.1 and 2.0 ULP of `1 + k` (times `w`) on 1,095,451 and 1,481,253 results, no NaN on one side alone (the measured maxima, rounded up; not a bound) |
+| The original WGSL on lavapipe gives the bits of its CPU reading | disproved (observed, not asserted) | it equals the generated WESL in range, and both differ from the CPU (below) |
+| An error bound against the real numbers; other GPUs | unknown | measured only (below) |
+
 ## Measurements (printed, not asserted)
 
 The tests print these numbers; `check.sh` does not compare them with anything. They come from one
@@ -492,6 +528,28 @@ them would fail on a correct one. The tables above state only what the tests ass
   copy of the original differs from its CPU reading on 963,359, 964,243, 891,131 results, by at
   most 6.91e-6, 3.58e-6, 2.62e-6, and from the generated WESL by at most 6.68e-6, 3.34e-6,
   2.74e-6. Whether lavapipe fuses or reassociates is not isolated (GAPS.md 33).
+- Pigment, CPU, against the same formulas over the real numbers (`f64`, the literals as decimals;
+  `1 + k - sqrt(k k + 2 k)` evaluated as `1 / (1 + k + sqrt(k k + 2 k))`, the same real number
+  without the cancellation): `pg_ks` on every `f32` in [0.005, 0.995] is within 31.76u
+  (relative; the clamp bound 0.995 is itself rounded to `f32`, which alone moves `pg_ks(0.995)` by
+  about 32u); `pg_km` on its 12,657,205 in-range inputs is within 3.862e-5, 3.828e-5, 3.794e-5
+  (r, g, b, absolute); `pg_body` on its 13,447,171 in-range inputs within 7.818e-3 (absolute).
+  The subtraction `1 + k - sqrt(k k + 2 k)` alone (`pg_body(k, 1)`), on every `f32` `k` in
+  [0, 1e5], by range of `k`: the largest absolute and relative errors are 8.94e-8 and 1.5u below
+  2^-20, 1.02e-7 and 2.0u in [2^-20, 1/64), 1.71e-7 and 10.1u in [1/64, 1), 2.55e-6 and 1428u in
+  [1, 16), 1.04e-5 and 2.9e4u in [16, 99) (`pg_km` reaches `k` of about 99 at the clamp bound
+  0.005), and 7.82e-3 and 2.6e10u in [99, 1e5] (`pg_body` with `s` at its floor 1e-4). So the
+  cancellation is at large `k`, where the result is small, not at small `k`.
+- Pigment on lavapipe: the generated WESL differs from the generated Rust on 136,357, 136,107,
+  136,041 of 1,095,451 in-range results of `pg_km_r`, `_g`, `_b` (by at most 3.05e-5, 2.03 ULP of
+  `1 + k` times `w`) and on 128,719 of 1,481,253 of `pg_body` (by at most 7.81e-3, 2.00 ULP of
+  `1 + q`; some with the other sign), and on 22,360, 26,016, 26,056 of 279,936 `pg_km` edge
+  results; `pg_ks` equals it on all 8,506,449 values. Every one of these differences disappears
+  against the CPU reading with `q * q + 2.0 * q` written `q * (q + 2.0)` (GAPS.md 33). The hand
+  copy of the original equals the generated WESL on every in-range result and differs on 92,526,
+  94,848, 94,308 of the `pg_km` edge results, 1 `pg_ks` edge value and 5 `pg_body` edge results,
+  where its built-in `max` and `clamp` return the operand that is not a NaN in the cases inspected
+  (GAPS.md 44).
 
 ## Speed
 
@@ -499,7 +557,7 @@ them would fail on a correct one. The tables above state only what the tests ass
 the generated code and of the original on the same inputs, and the ratio generated / original
 (`crates/generated/benches/speed.rs`). On the GPU the sumi ink, the colour helpers, the brush stroke and the stroke marks have an
 original to compare with (the original WGSL); they are timed on lavapipe. The colour grading
-has no GPU original, and the tone steps and the pond reflection are not timed. These are measurements on one machine,
+has no GPU original, and the tone steps, the pond reflection and the pigment mixing are not timed. These are measurements on one machine,
 not claims. The static operation counts of the integer functions are `cost.json`, checked by the
 `gen` step.
 
@@ -542,6 +600,9 @@ once.
 | marks paint (parts with the GPU's `pow`, `sin`) | 95 | 285 | 3.000 | f32 add, mul, sub, div, lt, select, floor, trunc; u32 shl; conversions |
 | print steps | 8 | 18 | 2.250 | f32 mul, sub, div, lt, select (original: `fract`, `smoothstep`) |
 | pond reflection (the three components) | 111 | 1380 | 12.432 | f32 add, mul, sub, div, lt, select, floor (original: `vec3<f32>` `pow`, `dot`, `max`, `mix`; `vec2<f32>` `floor`, `fract`; `smoothstep`, `clamp`) |
+| pigment km (the three channels) | 54 | 123 | 2.278 | f32 add, mul, sub, div, lt, select, sqrt (original: `vec3<f32>` `clamp`, `mix`, `sqrt`; f32 `max`) |
+| pigment ks (one channel; the original computes three) | 18 | 8 | 0.444 | f32 mul, sub, div, lt, select (original: `vec3<f32>` `clamp`, mul, sub, div) |
+| pigment body (one channel; the original computes three) | 24 | 9 | 0.375 | f32 add, mul, sub, div, lt, select, sqrt (original: `vec3<f32>` `max`, add, mul, sub, div, sqrt) |
 
 `expressions_generated_over_original` in the file is the same ratio without the lane weights.
 Whether the extra arithmetic costs time is what `bash check.sh speed` measures.

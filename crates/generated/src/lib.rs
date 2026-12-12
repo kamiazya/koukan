@@ -11,6 +11,7 @@ pub mod brush;
 pub mod color;
 pub mod grading;
 pub mod marks;
+pub mod pigment;
 pub mod pond;
 pub mod print;
 pub mod sky;
