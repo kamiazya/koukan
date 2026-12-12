@@ -205,6 +205,11 @@ fn main() {
     row("colour `oklab_cbrt` (three per call)", "`pow(max(x, 0.0), 1.0 / 3.0)` (Rust `powf`), three per call", triples.len(),
         || { for &[r, g, b] in &triples { let (r, g, b) = black_box((r, g, b)); black_box([c::oklab_cbrt(r), c::oklab_cbrt(g), c::oklab_cbrt(b)]); } },
         || { for &t in &triples { black_box(black_box(t).map(color_original::pow_third)); } });
+    // The original's `oklab` with its cube root line replaced by the generated cube root: three
+    // cube roots per colour instead of the nine of the three generated functions (GAPS.md 31).
+    row("colour `oklab` of the original with `oklab_cbrt`", "CPU reading of `oklab`", triples.len(),
+        || { for &t in &triples { black_box(color_original::oklab_with(black_box(t), c::oklab_cbrt)); } },
+        || { for &t in &triples { black_box(color_original::oklab(black_box(t))); } });
     row("colour `from_oklab` (r, g, b)", "CPU reading of `from_oklab`", labs.len(),
         || { for &[l, a, b] in &labs { let (l, a, b) = black_box((l, a, b)); black_box([c::from_oklab_r(l, a, b), c::from_oklab_g(l, a, b), c::from_oklab_b(l, a, b)]); } },
         || { for &t in &labs { black_box(color_original::from_oklab(black_box(t))); } });
