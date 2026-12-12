@@ -734,19 +734,23 @@ the bit cast is the open half of item 8).
 exponent nor `cbrt`, and no `log` to build them. The usual cube root starts from the exponent
 bits of `x`, but `FExpr.ofBits` goes only from `u32` to `f32`; nothing reads the bits of an `f32`.
 
-Workaround (`KoukanEvident.Color.cbrtR`, about 37 declarations per cube root): scale `x > 0`
-into `[1, 8)` by 15 comparisons and multiplications by powers of two (up by `2^48`, `2^48`,
-`2^48`, `2^24`, `2^12`, `2^6`, `2^3` while the product stays below 8, then down by `2^-24` five
-times, `2^-12`, `2^-6`, `2^-3`), keeping the exact scale `2^-m` beside it; a cubic for
+Workaround (`KoukanEvident.Color.cbrtR`, 22 declarations per cube root): scale `x > 0` into
+`[1, 8)` by 7 comparisons and multiplications by powers of two (down by `2^-117` from `2^-9`, up
+by `2^66` below `2^-84`, by `2^48` below `2^-36`, by `2^24` below `2^-12`, by `2^12` below `1`,
+down by `2^-6` from `2^6`, by `2^-3` from `2^3`; each stage folds the range of exponents, and
+seven is the fewest such stages for the 277 exponents of a finite `f32 > 0`), keeping the exact
+scale `2^-m` beside it; a cubic for
 `x^(-1/3)`; three Newton steps for the inverse cube root (no division, since WGSL's `/` is only
 accurate to 2.5 ULP); `y = x z²`; one correction of `y`; the scale. `0` for `x <= 0` and NaN.
 Every scaling is exact, so the error is that of `[1, 8)`. Proven (`native_decide`): exact on all
-`f32` powers of eight and on `n³` for `n < 256`. It is an approximation, not an exact cube
+`f32` powers of eight and on `n³` for `n < 256`, and the literals of the stages are the powers of
+two they stand for (three of them, `2^-117`, `2^-84` and `2^-36`, are decimals that round to
+it: an `FExpr.lit` numerator is below `10^20`). It is an approximation, not an exact cube
 root: on every finite `x > 0` (Rust) the test asserts 0.951 ULP and measures 0.9502 ULP from the
 real cube root; it prints, without asserting, that the result is the nearest `f32` for 88.4% of
 `x`. On lavapipe the test asserts that it is within 1 ULP of the Rust result and measures 85 of
-8355844 inputs that differ. The price: on the CPU, three cube roots take 92 ns against 15 ns for
-three `powf` (about 6 times; a measurement); `cbrt(+inf)` is NaN.
+8355844 inputs that differ. The price: on the CPU, three cube roots take 47 ns against 15 ns for
+three `powf` (about 3 times; a measurement); `cbrt(+inf)` is NaN.
 
 This also changes the function: the original's `pow(x, 1.0 / 3.0)` raises to the `f32`
 `0.33333334`, not to `1/3`. Measured, not asserted: read with Rust's `powf`, it is within
@@ -757,13 +761,13 @@ from the original's CPU reading by up to 3.9e-7 on the sRGB cube (asserted).
 
 The cube root does not make `oklab` more accurate on the CPU: on the sRGB grid its largest error
 against the real numbers is 4.720e-7 (a) and 1.550e-7 (L), against 4.125e-7 and 1.506e-7 for
-the original's reading with `powf` (equal for b), and the three `oklab` functions are about 9
+the original's reading with `powf` (equal for b), and the three `oklab` functions are about 4.4
 times slower (item 31). On lavapipe it is more accurate than the original there: 4.47e-7 against
 6.41e-7 on the sRGB grid `k / 127`. All four are measurements.
 
 Request: a cube root as an `f32` library program with a proven error bound, as `Exp.program`
 is for `exp`; a bit cast from `f32` to `u32` in `FWord` (so a range reduction is one shift
-instead of 15 stages); and `pow` with a stated accuracy as an assumed target operation.
+instead of 7 stages); and `pow` with a stated accuracy as an assumed target operation.
 
 ## 31. An `f32` program returns one value
 
@@ -773,10 +777,12 @@ words).
 `oklab` returns three components that share three cube roots; `from_oklab` three that share
 three cubes. With one `f32` result per program, the port has one function per component, and
 each recomputes the shared part: a pixel of `oklab` computes nine cube roots instead of three.
-Measured on the CPU (Rust 1.97.1, release): the three `oklab` functions take 281 ns per colour,
-three cube roots alone 92 ns, the original's reading 32 ns. On the GPU the shader compiler
-inlines the three calls into one entry point and the ratio is 1.7 (lavapipe, two runs), so the cost is
-mostly on the CPU, where rustc does not merge the three functions.
+Measured on the CPU (Rust 1.97.1, release): the three `oklab` functions take 140 ns per colour,
+three cube roots alone 47 ns, the original's reading 32 ns, and the original's reading with the
+generated cube root (three cube roots, one function) 51 ns: about 2.8 of the factor 4.4 is this
+recomputation. On the GPU the shader compiler inlines the three calls into one entry point and
+the ratio is 1.3 (lavapipe, one run), so the cost is mostly on the CPU, where rustc does not merge
+the three functions.
 
 Request: `f32` programs with several results (as `ArrayProgram` for `u32`), lowered to an array
 or a struct in Rust and to `vec3<f32>` or `array<f32, N>` in WGSL, with the lowering theorems.
