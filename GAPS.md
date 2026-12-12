@@ -2,16 +2,25 @@
 
 Each item is written so that it can be filed as an issue on its own. The items were found
 at evidentc revision `e2985cd300890e2b8b2af74e71a0d29d5f0ad3f9`; the project now builds on
-`010a406002acff6f6be3e56911d7bee6ac782684` (takakazu main). Since the previous pin `f6d73727`, the
-library has `floor` in the `f32` IR, with `fract` as `x - floor(x)` (#409, item 29), an interval
-for `u32` subtraction in the index analysis of indexed programs (#466, item 34), and negation in
-the `f32` IR, with negative constants written as negated literals (#459, item 32). This project
-uses `floor` and negation (items 29 and 32), not yet the interval (item 34). `u32` scalar parameters of `u32` indexed programs (#421) and an `exp` with a
-value on every `f32` input (#462, item 39) are experiments, not in the library. The interface
-`Binary32Ops` gained the fields `neg` and `floor`, so `KoukanEvident.F32.opsWith` now supplies them
-(`Binary32.neg` and `Binary32.floor`, neither of which rounds); no proof changed. The generated
-files, `cost.json` and `wgsl-cost.json` are unchanged by this move except for the pin they record,
-and the printed axioms are the same as at `f6d73727`. The pin `f6d73727` brought wrapping `u32`
+`7b452cb299d565d12fd312b666d0057f2e95d64b` (takakazu main). Since the previous pin `010a406`, the
+library has `FExpr.maxNum` and `FExpr.minNum` with the semantics of Rust's `f32::max` and
+`f32::min` (#479, refs #453; items 37 and 44), `FExpr.selectLe` and `FExpr.step` (#473; #456
+closed; item 40), the renaming of an `f32` program's declarations, so that `exp` can be spliced under
+a prefix (#472; #457 closed; item 41), the exponent field of an `f32` value as a `u32` value
+(`FExpr.exponentField`, #476; part of item 30), names compared through their `Nat` codes in the
+checks of the IR (#468, #477; #460 closed; item 43), and the assumed operations of the `f32` IR
+(#488). This project uses none of them yet. The interface `Binary32Ops` gained the field
+`exponentField`, so `KoukanEvident.F32.opsWith` now supplies it (`Binary32.exponentField`, which
+rounds nothing); the only other Lean change is the pin that `Main.lean` writes into the manifests. `check.sh lean gen` builds the proofs at this pin and
+fails if any generated file differs from the committed one, whose only change is the pin it
+records. The pin `010a406` brought `floor` in the `f32` IR, with `fract` as `x - floor(x)` (#409,
+item 29), an interval for `u32` subtraction in the index analysis of indexed programs (#466, item
+34), and negation in the `f32` IR, with negative constants written as negated literals (#459, item
+32); this project uses `floor` and negation, not yet the interval, and `opsWith` supplies
+`Binary32.neg` and `Binary32.floor`. The generated files, `cost.json` and `wgsl-cost.json` were
+unchanged by that move except for the pin they record, and the printed axioms were the same as at
+`f6d73727`. `u32` scalar parameters of `u32` indexed programs (#421) and an `exp` with a value on
+every `f32` input (#462, item 39) are experiments, not in the library. The pin `f6d73727` brought wrapping `u32`
 subtraction in the core IR (#350), a NaN result of each target stated as any NaN and `f32` results
 compared with bit equality up to NaN (#366, #370, #379, #412; closes #358, item 22), and declared
 success and failure outcomes (`Evidentc.Outcomes`, #380); scalar
@@ -74,21 +83,21 @@ that tracks or resolved the item.
 | 27. Shader inputs other than scalar parameters | new |
 | 28. A library program cannot be called, only spliced | new (related: takakazu #86) |
 | 29. No `floor` or `fract` | resolved by takakazu #409 (refs #340): `FExpr.floor` and `FExpr.fract` used here |
-| 30. No cube root, real `pow` or bit cast from `f32` to `u32` | open: takakazu #440 (#340 asks for `log`, `sin`, `cos`, `floor`, `fract`, not these; the bit cast is the open half of item 8); worked around with exact scaling and Newton steps |
+| 30. No cube root, real `pow` or bit cast from `f32` to `u32` | open: takakazu #440 (#340 asks for `log`, `sin`, `cos`, `floor`, `fract`, not these; the bit cast is the open half of item 8); the exponent field alone is available at the pin (`FExpr.exponentField`, #476), not used here; worked around with exact scaling and Newton steps |
 | 31. An `f32` program returns one value | open: takakazu #441 (related: item 25) |
 | 32. No negation or negative `f32` literals | resolved by takakazu #459 (refs #442): `FExpr.neg` used here (grading literals, sumi, stroke marks); the colour helpers keep subtractions for negative coefficients |
 | 33. WGSL compilers may reassociate | open: takakazu #443 (related: item 16) |
 | 34. `u32` subtraction has no interval in an index | resolved by takakazu #466 (refs #445): `Expr.bound` has a case for `a - b`; not used here, the water step keeps its wrapping sums |
 | 35. No `mix` or `smoothstep` with a fixed formula | open: takakazu #451; worked around by writing both by their WGSL definitions |
-| 36. Arithmetic on literals alone needs a declaration | open: takakazu #452; worked around with a declaration per literal operand |
-| 37. No IEEE 754 `maxNum` / `minNum` (Rust's `f32::max`, `f32::min`) | open: takakazu #453; worked around where one operand is a literal |
+| 36. Arithmetic on literals alone needs a declaration | closed: takakazu #452, by documenting the idiom of a declaration per literal operand (#474), which is the workaround used here |
+| 37. No IEEE 754 `maxNum` / `minNum` (Rust's `f32::max`, `f32::min`) | open: takakazu #453; `FExpr.maxNum` and `FExpr.minNum` available at the pin (#479), not used here; worked around where one operand is a literal |
 | 38. A missing built-in keeps a whole function out of the IR | open: takakazu #454 (related: items 26, 28, 30); worked around by generating the parts around `pow` and `sin` |
-| 39. `Exp.program` has no value below `-87` | open: takakazu #455; an experiment at the pin (`experiments/exp-total`, #462), not in the library; worked around with a clamp and a selection |
-| 40. No `≤` comparison, so no `step` that holds on NaN | open: takakazu #456 (related: item 24); worked around with the literal after `0.5` |
-| 41. `Exp.program` cannot be spliced twice into one program | open: takakazu #457 (related: item 28); worked around with one program per exponential |
+| 39. `Exp.program` has no value below `-87` | closed: takakazu #455, by an experiment at the pin (`experiments/exp-total`, #462), not in the library; worked around with a clamp and a selection |
+| 40. No `≤` comparison, so no `step` that holds on NaN | resolved by takakazu #473 (#456 closed; related: item 24): `FExpr.selectLe` and `FExpr.step` available at the pin, not used here; worked around with the literal after `0.5` |
+| 41. `Exp.program` cannot be spliced twice into one program | resolved by takakazu #472 (#457 closed; related: item 28): declarations can be renamed and `exp` spliced under a prefix, at the pin, not used here; worked around with one program per exponential |
 | 42. `smoothstep` with edges that are not literals has no precondition | new (related: item 35); the formula is used and its value where WGSL has none is recorded |
-| 43. The kernel check of `F32Program.checked` grows to about 10 GB for a spliced program | open: takakazu #460 (related: items 28, 31); the module is built alone |
-| 44. `max` of two variables has no form that keeps the original's value on a NaN | open: takakazu #453 (related: items 24, 37); WGSL's definition is used and what it gives on a NaN is proved and measured |
+| 43. The kernel check of `F32Program.checked` grows to about 10 GB for a spliced program | closed: takakazu #460 by #468 and #477 (names compared through their codes; related: items 28, 31); the module is still built alone, and its memory at this pin is not measured |
+| 44. `max` of two variables has no form that keeps the original's value on a NaN | open: takakazu #453 (related: items 24, 37); `FExpr.maxNum` available at the pin (#479), not used here; WGSL's definition is used and what it gives on a NaN is proved and measured |
 
 ## 1. The straight-line IR has no wrapping addition or multiplication
 
