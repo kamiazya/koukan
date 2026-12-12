@@ -11,7 +11,7 @@ a prefix (#472; #457 closed; item 41), the exponent field of an `f32` value as a
 checks of the IR (#468, #477; #460 closed; item 43), and the assumed operations of the `f32` IR
 (#488). This project uses none of them yet. The interface `Binary32Ops` gained the field
 `exponentField`, so `KoukanEvident.F32.opsWith` now supplies it (`Binary32.exponentField`, which
-rounds nothing); no other Lean file changed. `check.sh lean gen` builds the proofs at this pin and
+rounds nothing); the only other Lean change is the pin that `Main.lean` writes into the manifests. `check.sh lean gen` builds the proofs at this pin and
 fails if any generated file differs from the committed one, whose only change is the pin it
 records. The pin `010a406` brought `floor` in the `f32` IR, with `fract` as `x - floor(x)` (#409,
 item 29), an interval for `u32` subtraction in the index analysis of indexed programs (#466, item
