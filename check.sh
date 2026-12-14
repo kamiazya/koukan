@@ -4,7 +4,8 @@
 # Without STEP, runs every step in this order (all but the GPU steps with --no-gpu):
 #
 #   lean     Builds the proofs (lean/) and prints their axioms; fails on sorryAx, and on
-#            Lean.ofReduceBool in a theorem that does not use bv_decide or native_decide (the
+#            Lean.ofReduceBool or a native_decide axiom (<theorem>._native.*) in a theorem
+#            that does not use bv_decide or native_decide (the
 #            list below; each must be printed by lean/Axioms.lean).
 #   energy   The package lean/energy (the stability of the exact water step, mathlib): fetches
 #            the mathlib build cache, builds it and prints its axioms; fails on any axiom but
@@ -170,8 +171,12 @@ step_lean() {
     KoukanEvident.Pigment.scale_of_unordered_first KoukanEvident.Pigment.scale_of_unordered_last; do
     grep -qE "'$t' (depends on axioms|does not depend on any axioms)" out/axioms.txt \
       || { echo "$t is not printed by Axioms.lean" >&2; exit 1; }
-    if grep -E "'$t' depends on axioms: .*ofReduceBool" out/axioms.txt; then
-      echo "$t unexpectedly depends on Lean.ofReduceBool" >&2; exit 1
+    # From Lean v4.36, native_decide prints an auxiliary axiom <theorem>._native.native_decide.ax_*
+    # in place of Lean.ofReduceBool; both are the trust in the compiler that these theorems exclude.
+    # The printed list may span several lines, so the theorem's whole entry is read.
+    if awk -v t="'$t'" '$1 == t { on = 1 } on { print } on && /\]/ { exit }' out/axioms.txt \
+        | grep -E 'ofReduceBool|\._native\.'; then
+      echo "$t unexpectedly depends on Lean.ofReduceBool or a native_decide axiom" >&2; exit 1
     fi
   done
 }
