@@ -5,7 +5,7 @@ checked against the original Rust they were ported from.
 
 Eleven kernels are modelled in Lean 4 and emitted as Rust and WESL (plain WGSL) by `evidentc`, the
 code generator of [takakazu](https://github.com/kamiazya/takakazu) (pinned to commit
-`3aeb137c54cd5750ea2e9e3dfa6cc069ea0db27e` in `lean/lakefile.toml`). evidentc proves that the
+`3dfc1786ea788b0611f8b2b0d598423e96be17b3` in `lean/lakefile.toml`). evidentc proves that the
 emitted Rust and WGSL syntax trees compute what the Lean program computes; this repository proves
 that the Lean programs equal the models, and tests the generated code against the original
 implementation (the original koukan sources, commit `7f08981e`) on the CPU and on the GPU
@@ -82,7 +82,7 @@ The steps:
    mismatches only in the expected kernels.
 9. `speed`: generated / original speed (below). A measurement; it fails only if it cannot run.
 
-Needs: elan (Lean `v4.19.0`, from `lean/lean-toolchain`), Rust 1.97.1, naga-cli 30.0.2, the crates
+Needs: elan (Lean `v4.36.0`, from `lean/lean-toolchain`), Rust 1.97.1, naga-cli 30.0.2, the crates
 of `crates/generated/Cargo.lock` in the cargo cache (`cargo fetch --locked`; the checks run cargo
 with `--offline --locked`), network access for the mathlib cache, and for the GPU steps the
 Vulkan loader and lavapipe (`mesa-vulkan-drivers`). CI (`.github/workflows/ci.yml`) runs the same

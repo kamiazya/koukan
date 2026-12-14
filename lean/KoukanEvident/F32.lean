@@ -345,7 +345,7 @@ def step : Nat := 2 ^ 126
 /-- The value of `u >> 8` that `signed` maps to `0`. -/
 def half : Nat := 2 ^ 23
 
-theorem step_pos : (0 : Int) < (step : Int) := Int.ofNat_pos.2 (Nat.two_pow_pos 126)
+theorem step_pos : (0 : Int) < (step : Int) := Int.natCast_pos.2 (Nat.two_pow_pos 126)
 
 /-- The sum `n · 2^-23 - 1` in units: `(n - 2^23) · 2^126`. -/
 theorem signed_sum (u : BitVec 32) :
@@ -372,7 +372,7 @@ theorem sub_eq_roundSum (rnd : Rounding) (u : BitVec 32) :
     Bool.or_false, Bool.false_eq_true, if_false, Bool.false_and]
 
 theorem natAbs_step (a : Int) : (a * step).natAbs = a.natAbs * 2 ^ 126 * 1 := by
-  rw [Int.natAbs_mul, Int.natAbs_ofNat, Nat.mul_one]; rfl
+  rw [Int.natAbs_mul, Int.natAbs_natCast, Nat.mul_one]; rfl
 
 theorem sum_ne_zero (u : BitVec 32) (hn : (u >>> 8).toNat ≠ 2 ^ 23) :
     ((u >>> 8).toNat - half : Int) * step ≠ 0 := by

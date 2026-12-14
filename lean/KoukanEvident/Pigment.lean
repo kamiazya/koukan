@@ -200,6 +200,7 @@ theorem scale_of_unordered_last {F : Type} (ops : Binary32Ops F) (ar ag ab br bg
     scaleR ops ar ag ab br bg bb =
       Brush.maxR ops (Color.one ops)
         (Brush.maxR ops (Brush.maxR ops (Brush.maxR ops ar ag) (Brush.maxR ops ab br)) bg) := by
-  simp [scaleR, Brush.maxR, (h _).1, (h _).2]
+  unfold scaleR
+  rw [show Brush.maxR ops bg bb = bg by simp [Brush.maxR, (h bg).2]]
 
 end KoukanEvident.Pigment

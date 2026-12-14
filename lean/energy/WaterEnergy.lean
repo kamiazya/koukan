@@ -210,16 +210,16 @@ theorem energy_step (d : ℝ) (Ω : Finset (ℤ × ℤ)) (a b c : Field) (h : Is
       rw [density, pt x]
     rw [energy, finsum_congr e,
       finsum_add_distrib (finite_const_mul (finite_sub fsc fh) _) (finite_const_mul fsb _),
-      ← mul_finsum _ _ (finite_sub fsc fh), finsum_sub_distrib fsc fh, ← mul_finsum _ _ fsb]
+      ← mul_finsum, finsum_sub_distrib fsc fh, ← mul_finsum]
     simp only [norm2]
   have rhs : energy d b c = norm2 b - d / 2 * ∑ᶠ x, b x * nb c x + d * norm2 c := by
     have fd : (support fun x => d / 2 * (b x * nb c x)).Finite := finite_const_mul fbn _
     rw [energy]
     simp only [density]
     rw [finsum_add_distrib (finite_sub fsb fd) (finite_const_mul fsc _),
-      finsum_sub_distrib fsb fd, ← mul_finsum _ _ fbn, ← mul_finsum _ _ fsc, norm2, norm2]
+      finsum_sub_distrib fsb fd, ← mul_finsum, ← mul_finsum, norm2, norm2]
   have half : ∑ᶠ x, nb b x * c x / 2 = 1 / 2 * ∑ᶠ x, nb b x * c x := by
-    rw [mul_finsum _ _ fnc]
+    rw [mul_finsum]
     exact finsum_congr fun x => by ring
   rw [lhs, rhs, half, nb_symm b c fb fc]
   ring
@@ -244,9 +244,7 @@ theorem energy_lower (q : ℝ) (hq : 0 ≤ q) (Ω : Finset (ℤ × ℤ)) (a b : 
       mul_nonneg hq (sq_nonneg (a x - q * b (x - e₁))),
       mul_nonneg hq (sq_nonneg (a x - q * b (x + e₂))),
       mul_nonneg hq (sq_nonneg (a x - q * b (x - e₂)))]
-  have fnb2 : (support nb2).Finite := by
-    have := finite_nb fsb
-    simpa [nb] using this
+  have fnb2 : (support nb2).Finite := finite_nb fsb
   have hnb2 : ∑ᶠ x, nb2 x = 4 * norm2 b := by
     have e : nb2 = nb fun x => b x ^ 2 := rfl
     have hneg : ∀ x, b (x - e₁) ^ 2 = b (x + -e₁) ^ 2 ∧ b (x - e₂) ^ 2 = b (x + -e₂) ^ 2 :=
@@ -266,12 +264,12 @@ theorem energy_lower (q : ℝ) (hq : 0 ≤ q) (Ω : Finset (ℤ × ℤ)) (a b : 
     rw [finsum_sub_distrib (finite_add (finite_const_mul fsa _) (finite_const_mul fsb _))
         (finite_const_mul fnb2 _),
       finsum_add_distrib (finite_const_mul fsa _) (finite_const_mul fsb _),
-      ← mul_finsum _ _ fsa, ← mul_finsum _ _ fsb, ← mul_finsum _ _ fnb2, hnb2, norm2, norm2]
+      ← mul_finsum, ← mul_finsum, ← mul_finsum, hnb2, norm2, norm2]
     ring
   have fden : (support (density (q ^ 2) a b)).Finite := by
     have := finite_add (finite_sub fsa (finite_const_mul (finite_mul_left (nb b) fa) (q ^ 2 / 2)))
       (finite_const_mul fsb (q ^ 2))
-    simpa [density] using this
+    exact this
   have : 0 ≤ ∑ᶠ x, (density (q ^ 2) a b x - low x) := finsum_nonneg fun x => sub_nonneg.mpr (hlow x)
   rw [finsum_sub_distrib fden flow, hsum] at this
   simp only [energy]

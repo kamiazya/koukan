@@ -143,7 +143,7 @@ theorem xorshift64LoProgram_eval (z : BitVec 64) :
   simp only [xorshift64LoProgram]
   rw [xs64_exec]
   simp only [execStmts, Stmt.exec, Pair.eval_lo (xs64B_eval z _), Option.bind_eq_bind,
-    Option.pure_def, Option.some_bind]
+    Option.pure_def, Option.bind_some]
   rw [xorshift64_eq, lo_eq (xs64BVal z ^^^ xs64BVal z <<< 17), lo_xor_shl _ (by decide) (by decide)]
   rfl
 
@@ -159,7 +159,7 @@ theorem xorshift64HiProgram_eval (z : BitVec 64) :
   have ez : ((Pair.var "b").xor ((Pair.var "b").shl 17)).eval E =
       some (xs64BVal z ^^^ xs64BVal z <<< 17) := by
     rw [Pair.eval_xor, vb, Pair.eval_shl vb (by decide)]; rfl
-  rw [show execStmts E [] = some E from rfl, Option.bind_eq_bind, Option.some_bind, Pair.eval_hi ez,
+  rw [show execStmts E [] = some E from rfl, Option.bind_eq_bind, Option.bind_some, Pair.eval_hi ez,
     xorshift64_eq, hi_eq]
 
 theorem xorshiftPrograms_checked :
@@ -227,7 +227,7 @@ theorem xVar_eval (x : BitVec 64) :
 theorem mixLo_tail (x : BitVec 64) (env : Env) :
     (do let e ← execStmts (mixEnv x env) mixLoTail; mixLoResult.eval e) = some (lo (mix64 x)) := by
   rw [mixLoTail, execStmts_pairDecl (mixD_eval x env) (by decide), Option.bind_eq_bind,
-    Option.some_bind]
+    Option.bind_some]
   change Expr.eval (cons2 "d" (mixD x) (mixEnv x env)) mixLoResult = _
   have vd := eval_var_cons2 (n := "d") (by decide) (mixD x) (mixEnv x env)
   have ez : ((Pair.var "d").xor ((Pair.var "d").shr 31)).eval (cons2 "d" (mixD x) (mixEnv x env)) =
@@ -239,18 +239,18 @@ theorem mixLo_tail (x : BitVec 64) (env : Env) :
 theorem mixHi_tail_env (x : BitVec 64) (env : Env) :
     execStmts (mixEnv x env) mixHiTail = some (("d_hi", true, U64.hi (mixD x)) :: mixEnv x env) := by
   simp only [mixHiTail, execStmts, Stmt.exec, Pair.eval_hi (mixD_eval x env), Option.bind_eq_bind,
-    Option.pure_def, Option.some_bind]
+    Option.pure_def, Option.bind_some]
 
 theorem mixHi_tail (x : BitVec 64) (env : Env) :
     (do let e ← execStmts (mixEnv x env) mixHiTail; mixHiResult.eval e) = some (hi (mix64 x)) := by
-  rw [mixHi_tail_env, Option.bind_eq_bind, Option.some_bind, mix64_eq_mixD, hi_eq,
+  rw [mixHi_tail_env, Option.bind_eq_bind, Option.bind_some, mix64_eq_mixD, hi_eq,
     hi_xor_shr _ (by decide)]
   rfl
 
 theorem unitOf_tail (x : BitVec 64) (env : Env) :
     (do let e ← execStmts (mixEnv x env) mixHiTail; (Expr.shr mixHiResult 16).eval e) =
       some (hi (mix64 x) >>> 16) := by
-  rw [mixHi_tail_env, Option.bind_eq_bind, Option.some_bind, mix64_eq_mixD, hi_eq,
+  rw [mixHi_tail_env, Option.bind_eq_bind, Option.bind_some, mix64_eq_mixD, hi_eq,
     hi_xor_shr _ (by decide)]
   rfl
 
@@ -270,7 +270,9 @@ theorem seedProgram_eval (c seed : BitVec 64) (tail : List Stmt) (result : Expr)
         result.eval e) := by
   rw [Ir.Program.eval]
   simp only [seedProgram]
-  rw [if_pos ⟨by decide, rfl⟩, seed_exec]
+  simp only [eq_true (show ["seed_lo", "seed_hi"].Nodup ∧
+      [lo seed, hi seed].length = ["seed_lo", "seed_hi"].length from ⟨by decide, rfl⟩), ↓reduceIte]
+  rw [seed_exec]
 
 theorem mixProgram_eval (x : BitVec 64) (tail : List Stmt) (result : Expr) :
     (mixProgram tail result).eval [lo x, hi x] =
@@ -279,7 +281,9 @@ theorem mixProgram_eval (x : BitVec 64) (tail : List Stmt) (result : Expr) :
         result.eval e) := by
   rw [Ir.Program.eval]
   simp only [mixProgram]
-  rw [if_pos ⟨by decide, rfl⟩, mixBody_exec (xVar_eval x)]
+  simp only [eq_true (show ["x_lo", "x_hi"].Nodup ∧
+      [lo x, hi x].length = ["x_lo", "x_hi"].length from ⟨by decide, rfl⟩), ↓reduceIte]
+  rw [mixBody_exec (xVar_eval x)]
 
 theorem seedS0Program_eval (seed : BitVec 64) :
     seedS0Program.eval [lo seed, hi seed] = some (seedState seed).s0 := by
