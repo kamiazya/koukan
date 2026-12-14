@@ -136,7 +136,8 @@ theorem cellIndex_eval (n : Nat) (hn : valid n = true) (j i : Nat) (hj : j + 2 <
     (hI : env.lookup "i" = some (false, BitVec.ofNat 32 i)) (d : Nat) (hd : d < 2 ^ 32) :
     ∃ x, (plus (cellIndex n) d).eval env = some x ∧
       x.toNat = ((j + 1) * n + (i + 1) + d) % 2 ^ 32 := by
-  simp only [valid, Bool.and_eq_true, decide_eq_true_eq, maxSide] at hn
+  simp only [valid, Bool.and_eq_true, decide_eq_true_eq] at hn
+  simp only [maxSide] at hn
   refine ⟨_, by simp [plus, cellIndex, Ir.Expr.eval, hJ, hI]; rfl, ?_⟩
   have hk : (j + 1) * n + (i + 1) < 2 ^ 32 := by
     have : (j + 1) * n ≤ 2048 * 2048 := Nat.mul_le_mul (by omega) hn.2
@@ -173,7 +174,7 @@ theorem exec_load (o : OobOf F) (st : Ir.FState F) (nm : String) (a : Nat) (e : 
     (arr : List F) (v : F) (he : e.eval st.1 = some x) (ha : st.2.2[a]? = some arr)
     (hl : o.load arr x = some v) :
     (Ir.FIStmt.load nm a e).exec ops o st = some (st.1, (nm, v) :: st.2.1, st.2.2) := by
-  simp only [Ir.FIStmt.exec, Option.bind_eq_bind, he, ha, hl, Option.some_bind]
+  simp only [Ir.FIStmt.exec, Option.bind_eq_bind, he, ha, hl, Option.bind_some]
   rfl
 
 theorem exec_store (o : OobOf F) (st : Ir.FState F) (a : Nat) (e : Ir.Expr) (val : Ir.FExpr)
@@ -181,12 +182,12 @@ theorem exec_store (o : OobOf F) (st : Ir.FState F) (a : Nat) (e : Ir.Expr) (val
     (hv : val.evalWith ops st.1 st.2.1 = some v) (ha : st.2.2[a]? = some arr)
     (hs : o.store arr x v = some arr') :
     (Ir.FIStmt.store a e val).exec ops o st = some (st.1, st.2.1, st.2.2.set a arr') := by
-  simp only [Ir.FIStmt.exec, Option.bind_eq_bind, he, hv, ha, hs, Option.some_bind]
+  simp only [Ir.FIStmt.exec, Option.bind_eq_bind, he, hv, ha, hs, Option.bind_some]
   rfl
 
 theorem execFIStmts_cons (o : OobOf F) (st st' : Ir.FState F) (s : Ir.FIStmt) (ss : List Ir.FIStmt)
     (h : s.exec ops o st = some st') : Ir.execFIStmts ops o st (s :: ss) = Ir.execFIStmts ops o st' ss := by
-  simp only [Ir.execFIStmts, Option.bind_eq_bind, h, Option.some_bind]
+  simp only [Ir.execFIStmts, Option.bind_eq_bind, h, Option.bind_some]
 
 theorem length_mid (n : Nat) (now before keep : List F) (j i : Nat) :
     (mid ops n now before keep j i).length = n * n := by simp [mid]
@@ -239,7 +240,8 @@ theorem iter (n : Nat) (hn : valid n = true) (now before keep : List F) (hc : no
       ([("j", false, BitVec.ofNat 32 j)], [], [now, mid ops n now before keep j i, keep]) =
       some ([("j", false, BitVec.ofNat 32 j)], [], [now, mid ops n now before keep j (i + 1), keep]) := by
   have hv := hn
-  simp only [valid, Bool.and_eq_true, decide_eq_true_eq, maxSide] at hv
+  simp only [valid, Bool.and_eq_true, decide_eq_true_eq] at hv
+  simp only [maxSide] at hv
   have hJ : Ir.Env.lookup [("i", false, BitVec.ofNat 32 i), ("j", false, BitVec.ofNat 32 j)] "j" =
       some (false, BitVec.ofNat 32 j) := by simp [Ir.Env.lookup]
   have hI : Ir.Env.lookup [("i", false, BitVec.ofNat 32 i), ("j", false, BitVec.ofNat 32 j)] "i" =
@@ -320,7 +322,7 @@ theorem inner_loop (n : Nat) (hn : valid n = true) (now before keep : List F) (h
       some ([("j", false, BitVec.ofNat 32 j)], [], [now, mid ops n now before keep j m, keep])
   | 0, _ => rfl
   | m + 1, hm => by
-    rw [forRange_succ, inner_loop n hn now before keep hc hkl j hj m (by omega), Option.some_bind,
+    rw [forRange_succ, inner_loop n hn now before keep hc hkl j hj m (by omega), Option.bind_some,
       iter ops n hn now before keep hc hkl j m hj (by omega)]
 
 theorem mid_row (n : Nat) (now before keep : List F) (j : Nat) :
@@ -343,7 +345,7 @@ theorem outer_iter (n : Nat) (hn : valid n = true) (now before keep : List F) (h
   unfold Ir.fLoopIter
   rw [execFIStmts_cons ops _ _ _ _ _ ((Ir.FIStmt.exec_loop ops _ _ _ _ _).trans
     (inner_loop ops n hn now before keep hc hkl j hj (n - 2) (by omega)))]
-  simp only [Ir.execFIStmts, Option.map_some', mid_row]
+  simp only [Ir.execFIStmts, Option.map_some, mid_row]
 
 theorem outer_loop (n : Nat) (hn : valid n = true) (now before keep : List F) (hc : now.length = n * n)
     (hkl : keep.length = n * n) :
@@ -352,7 +354,7 @@ theorem outer_loop (n : Nat) (hn : valid n = true) (now before keep : List F) (h
       some ([], [], [now, mid ops n now before keep m 0, keep])
   | 0, _ => rfl
   | m + 1, hm => by
-    rw [forRange_succ, outer_loop n hn now before keep hc hkl m (by omega), Option.some_bind,
+    rw [forRange_succ, outer_loop n hn now before keep hc hkl m (by omega), Option.bind_some,
       outer_iter ops n hn now before keep hc hkl m (by omega)]
 
 theorem mid_start (n : Nat) (now before keep : List F) (hb : before.length = n * n) :
@@ -383,12 +385,13 @@ theorem program_runWith (n : Nat) (hn : valid n = true) (now before keep : List 
   have hv := hn
   simp only [valid, Bool.and_eq_true, decide_eq_true_eq] at hv
   simp only [Ir.F32IndexedProgram.runWith, program]
-  rw [if_pos ⟨rfl, by simp [hc, hb, hkl]⟩,
+  rw [if_pos (show [now, before, keep].length = [("now", false), ("before", true), ("keep", false)].length ∧
+      ([now, before, keep].all fun x => x.length == n * n) = true from ⟨rfl, by simp [hc, hb, hkl]⟩),
     show [now, before, keep] = [now, mid ops n now before keep 0 0, keep] by
       rw [mid_start ops n now before keep hb],
     execFIStmts_cons ops _ _ _ _ _ ((Ir.FIStmt.exec_loop ops _ _ _ _ _).trans
       (outer_loop ops n hn now before keep hc hkl (n - 2) (by omega)))]
-  simp only [Ir.execFIStmts, Option.map_some', mid_end]
+  simp only [Ir.execFIStmts, Option.map_some, mid_end]
 
 end
 

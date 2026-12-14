@@ -102,7 +102,7 @@ theorem mixOut_eval {env : Env} {c : String} {x : BitVec 64}
 theorem pairWords_eval {env : Env} {p : Pair} {z : BitVec 64} (h : p.eval env = some z) :
     [p.lo, p.hi].mapM (·.eval env) = some [lo z, hi z] := by
   simp only [List.mapM_cons, List.mapM_nil, Pair.eval_lo h, Pair.eval_hi h, lo_eq, hi_eq,
-    Option.bind_eq_bind, Option.some_bind, Option.pure_def]
+    Option.bind_eq_bind, Option.bind_some, Option.pure_def]
 
 /-- A pair variable whose halves the environment binds to the halves of `z`. -/
 theorem pairVar_eval {env : Env} {n : String} {z : BitVec 64} {mh ml : Bool}
@@ -155,7 +155,7 @@ theorem seedWordsSource_eval (seed : BitVec 64) :
     seedWordsSource.eval [lo seed, hi seed] =
       some [(seedState seed).s0, (seedState seed).s1, (seedState seed).s2, (seedState seed).s3] := by
   rw [ArrayProgram.eval, if_pos ⟨by decide, rfl⟩, seedWordsSource_exec, Option.bind_eq_bind,
-    Option.some_bind]
+    Option.bind_some]
   have hc : (Pair.var "c").eval (seedWordsEnv seed) = some (mixC (seed + golden)) :=
     pairVar_eval (mh := true) (ml := true) rfl rfl
   have hc2 : (Pair.var "c2").eval (seedWordsEnv seed) =
@@ -182,7 +182,7 @@ theorem mixWordsSource_eval (z : BitVec 64) :
   rw [ArrayProgram.eval, if_pos ⟨by decide, rfl⟩]
   simp only [mixWordsSource]
   rw [← List.append_nil mixBody, mixBody_exec (xVar_eval z), execStmts_nil', Option.bind_eq_bind,
-    Option.some_bind]
+    Option.bind_some]
   have hc : (Pair.var "c").eval (mixEnv z (paramEnv ["x_lo", "x_hi"] [lo z, hi z])) =
       some (mixC z) := eval_var_cons2 (by decide) _ _
   exact pairWords_eval (mixOut_eval hc)
@@ -202,7 +202,7 @@ theorem xorshift64WordsSource_eval (z : BitVec 64) :
   rw [ArrayProgram.eval, if_pos ⟨by decide, rfl⟩]
   simp only [xorshift64WordsSource]
   rw [← List.append_nil (Pair.decl "a" xs64A), xs64_exec, execStmts_nil', Option.bind_eq_bind,
-    Option.some_bind]
+    Option.bind_some]
   have hb := xs64B_eval z (paramEnv ["state_lo", "state_hi"] [lo z, hi z])
   have ho : xs64Out.eval (cons2 "a" (xs64AVal z) (paramEnv ["state_lo", "state_hi"] [lo z, hi z])) =
       some (xorshift64 z) := by
