@@ -492,6 +492,7 @@ def opsWith (rnd : Rounding) : Binary32Ops (BitVec 32) where
   floor := floor
   toU32 := toU32
   ofBits := ofBits
+  exponentField := exponentField
   lt := lt
 
 theorem unitF32_rounding (rnd : Rounding) (hr : KeepsRepresentable rnd) (u : BitVec 32) :
