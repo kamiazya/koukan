@@ -270,8 +270,9 @@ theorem seedProgram_eval (c seed : BitVec 64) (tail : List Stmt) (result : Expr)
         result.eval e) := by
   rw [Ir.Program.eval]
   simp only [seedProgram]
-  rw [if_pos (show ["seed_lo", "seed_hi"].Nodup ∧
-      [lo seed, hi seed].length = ["seed_lo", "seed_hi"].length from ⟨by decide, rfl⟩), seed_exec]
+  simp only [eq_true (show ["seed_lo", "seed_hi"].Nodup ∧
+      [lo seed, hi seed].length = ["seed_lo", "seed_hi"].length from ⟨by decide, rfl⟩), ↓reduceIte]
+  rw [seed_exec]
 
 theorem mixProgram_eval (x : BitVec 64) (tail : List Stmt) (result : Expr) :
     (mixProgram tail result).eval [lo x, hi x] =
@@ -280,8 +281,9 @@ theorem mixProgram_eval (x : BitVec 64) (tail : List Stmt) (result : Expr) :
         result.eval e) := by
   rw [Ir.Program.eval]
   simp only [mixProgram]
-  rw [if_pos (show ["x_lo", "x_hi"].Nodup ∧
-      [lo x, hi x].length = ["x_lo", "x_hi"].length from ⟨by decide, rfl⟩), mixBody_exec (xVar_eval x)]
+  simp only [eq_true (show ["x_lo", "x_hi"].Nodup ∧
+      [lo x, hi x].length = ["x_lo", "x_hi"].length from ⟨by decide, rfl⟩), ↓reduceIte]
+  rw [mixBody_exec (xVar_eval x)]
 
 theorem seedS0Program_eval (seed : BitVec 64) :
     seedS0Program.eval [lo seed, hi seed] = some (seedState seed).s0 := by

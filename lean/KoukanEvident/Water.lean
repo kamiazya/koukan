@@ -385,9 +385,11 @@ theorem program_runWith (n : Nat) (hn : valid n = true) (now before keep : List 
   have hv := hn
   simp only [valid, Bool.and_eq_true, decide_eq_true_eq] at hv
   simp only [Ir.F32IndexedProgram.runWith, program]
-  rw [if_pos (show [now, before, keep].length = [("now", false), ("before", true), ("keep", false)].length ∧
+  simp only [eq_true (show [now, before, keep].length =
+      [("now", false), ("before", true), ("keep", false)].length ∧
       ([now, before, keep].all fun x => x.length == n * n) = true from ⟨rfl, by simp [hc, hb, hkl]⟩),
-    show [now, before, keep] = [now, mid ops n now before keep 0 0, keep] by
+    ↓reduceIte]
+  rw [show [now, before, keep] = [now, mid ops n now before keep 0 0, keep] by
       rw [mid_start ops n now before keep hb],
     execFIStmts_cons ops _ _ _ _ _ ((Ir.FIStmt.exec_loop ops _ _ _ _ _).trans
       (outer_loop ops n hn now before keep hc hkl (n - 2) (by omega)))]
