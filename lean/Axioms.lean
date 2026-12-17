@@ -263,3 +263,9 @@ import KoukanEvident
 #print axioms KoukanEvident.Pigment.wgsl_noConstArith
 #print axioms KoukanEvident.Pigment.scale_of_unordered_first
 #print axioms KoukanEvident.Pigment.scale_of_unordered_last
+#print axioms KoukanEvident.Pigment.kmStableRProgram_evalWith
+#print axioms KoukanEvident.Pigment.kmStableGProgram_evalWith
+#print axioms KoukanEvident.Pigment.kmStableBProgram_evalWith
+#print axioms KoukanEvident.Pigment.bodyStableProgram_evalWith
+#print axioms KoukanEvident.Pigment.stable_edges
+#print axioms KoukanEvident.Pigment.stable_counterexample

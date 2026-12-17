@@ -8,7 +8,7 @@
 //! from 1e-5 to 10, with the bit patterns next to the floor 1e-4. NaN, ±0 and ±inf are a separate
 //! edge set. Prints the measurements of pigment-manifest.json and asserts the claims stated there.
 
-use koukan_evident_rng::pigment::{pg_body, pg_km_b, pg_km_g, pg_km_r, pg_ks};
+use koukan_evident_rng::pigment::{pg_body, pg_body_stable, pg_km_b, pg_km_g, pg_km_r, pg_km_stable_b, pg_km_stable_g, pg_km_stable_r, pg_ks};
 use std::thread;
 
 #[path = "common/brush_reading.rs"]
@@ -153,7 +153,7 @@ fn body_edges() -> Vec<[f32; 2]> {
 
 #[test]
 fn model_vectors_equal_generated() {
-    let mut n = 0;
+    let (mut n, mut n_stable) = (0, 0);
     for line in include_str!("pigment-vectors.txt").lines() {
         let f: Vec<&str> = line.split(' ').collect();
         let x: Vec<f32> = f[2..f.len() - 1].iter().map(|s| f32::from_bits(u32::from_str_radix(s, 16).unwrap())).collect();
@@ -164,13 +164,160 @@ fn model_vectors_equal_generated() {
             ("pg_km_r", 7) => pg_km_r(x[0], x[1], x[2], x[3], x[4], x[5], x[6]),
             ("pg_km_g", 7) => pg_km_g(x[0], x[1], x[2], x[3], x[4], x[5], x[6]),
             ("pg_km_b", 7) => pg_km_b(x[0], x[1], x[2], x[3], x[4], x[5], x[6]),
+            ("pg_body_stable", 2) => pg_body_stable(x[0], x[1]),
+            ("pg_km_stable_r", 7) => pg_km_stable_r(x[0], x[1], x[2], x[3], x[4], x[5], x[6]),
+            ("pg_km_stable_g", 7) => pg_km_stable_g(x[0], x[1], x[2], x[3], x[4], x[5], x[6]),
+            ("pg_km_stable_b", 7) => pg_km_stable_b(x[0], x[1], x[2], x[3], x[4], x[5], x[6]),
             _ => panic!("unknown function in {line}"),
         };
         assert!(same(got, want), "line {line}: got {:08x}", got.to_bits());
-        n += 1;
+        if f[1].contains("_stable") {
+            n_stable += 1;
+        } else {
+            n += 1;
+        }
     }
     assert_eq!(n, 2354);
-    println!("pigment model vectors: {n} equal");
+    assert_eq!(n_stable, 2339);
+    println!("pigment model vectors: {n} equal; stable functions: {n_stable} equal");
+}
+
+/// Candidate C of the stable reflectance with its guard, written by hand from the formula
+/// (`refl_c_stable`): `sqrt(q)` (a NaN) for `q < 0`, otherwise
+/// `1 / ((1 + q) + sqrt(q (q + 2)))`, in the order written, one rounding per operation.
+fn refl_c_stable(q: f32) -> f32 {
+    if q < 0.0 {
+        q.sqrt()
+    } else {
+        1.0 / ((1.0 + q) + (q * (q + 2.0)).sqrt())
+    }
+}
+
+/// `pg_body_stable(q, 1)` equals the hand-written candidate C bit for bit on every f32 bit
+/// pattern `q` (`q / max(1, 1e-4)` is `q`; NaN: both NaN); `pg_body_stable(k, s)` equals it at
+/// `k / max(s, 1e-4)` on the in-range and edge inputs of `pg_body`; and `pg_km_stable_r`, `_g`,
+/// `_b` equal `refl_c_stable(k) * w`, with `k` and `w` from the CPU reading of the original, on the
+/// in-range and edge inputs of `pg_km`.
+#[test]
+fn stable_matches_candidate_c() {
+    let parts = par(1 << 32, |lo, hi| {
+        let mut bad = 0u64;
+        for b in lo..hi {
+            let q = f32::from_bits(b as u32);
+            if !same(pg_body_stable(q, 1.0), refl_c_stable(q)) {
+                bad += 1;
+            }
+        }
+        bad
+    });
+    let bad: u64 = parts.iter().sum();
+    let ratio = |k: f32, s: f32| k / brush_orig::max(s, 1e-4);
+    let mut body = body_inputs();
+    body.extend(body_edges());
+    let bbad = body.iter().filter(|p| !same(pg_body_stable(p[0], p[1]), refl_c_stable(ratio(p[0], p[1])))).count();
+    let edges = km_edges();
+    let n = KM_GRID + KM_RANDOM;
+    let kparts = par(n + edges.len() as u64, |lo, hi| {
+        let mut bad = 0u64;
+        for i in lo..hi {
+            let x = if i < n { km_input(i) } else { edges[(i - n) as usize] };
+            let [ar, ag, ab, br, bg, bb, t] = x;
+            let g = [pg_km_stable_r(ar, ag, ab, br, bg, bb, t), pg_km_stable_g(ar, ag, ab, br, bg, bb, t), pg_km_stable_b(ar, ag, ab, br, bg, bb, t)];
+            let (k, w) = orig::km_ratio([ar, ag, ab], [br, bg, bb], t);
+            for j in 0..3 {
+                bad += u64::from(!same(g[j], refl_c_stable(k[j]) * w));
+            }
+        }
+        bad
+    });
+    let kbad: u64 = kparts.iter().sum();
+    println!(
+        "pigment stable: 2^32 bit patterns of q, {bad} differ from candidate C; pg_body inputs {}, {bbad} differ; pg_km inputs {}, {kbad} channels differ",
+        body.len(),
+        n + edges.len() as u64
+    );
+    assert_eq!(bad, 0);
+    assert_eq!(bbad, 0);
+    assert_eq!(kbad, 0);
+}
+
+/// The guard: `pg_body_stable(q, 1)` is `+0` at `q = +inf`, `1` at `+0` and `-0`, and NaN at a NaN
+/// and at every negative value tried; `pg_km_stable_r` is NaN where its mixed ratio is negative
+/// (`t = 2`, outside [0, 1]). Negative control of the guard: candidate C without it is not NaN at
+/// `q = -2` and `q = -3`.
+#[test]
+fn stable_guard() {
+    assert_eq!(pg_body_stable(f32::INFINITY, 1.0).to_bits(), 0);
+    assert_eq!(pg_body_stable(0.0, 1.0).to_bits(), 1f32.to_bits());
+    assert_eq!(pg_body_stable(-0.0, 1.0).to_bits(), 1f32.to_bits());
+    assert!(pg_body_stable(f32::NAN, 1.0).is_nan());
+    assert!(pg_body_stable(f32::from_bits(0x7f80_0001), 1.0).is_nan());
+    let negatives = [-f32::from_bits(1), -f32::MIN_POSITIVE, -1e-7, -0.25, -1.0, -2.0, -3.0, -1e20, f32::MIN, f32::NEG_INFINITY];
+    for q in negatives {
+        assert!(pg_body_stable(q, 1.0).is_nan(), "q = {q:e}");
+    }
+    // a = (1/4, ...), b = (1/2, ...), t = 2: k = 2 ks(1/2) - ks(1/4) = 1/2 - 9/8 < 0.
+    let (k, _) = orig::km_ratio([0.25; 3], [0.5; 3], 2.0);
+    assert!(k[0] < 0.0);
+    assert!(pg_km_stable_r(0.25, 0.25, 0.25, 0.5, 0.5, 0.5, 2.0).is_nan());
+    let unguarded = |q: f32| 1.0 / ((1.0 + q) + (q * (q + 2.0)).sqrt());
+    assert_eq!(unguarded(-2.0), -1.0);
+    assert!(!unguarded(-3.0).is_nan());
+}
+
+/// The input where `pg_body` is negative: `pg_body` (and the CPU reading of the original) give
+/// `-0.0078125`; `pg_body_stable` gives exactly `0x36b36d2e`, as `stable_counterexample` in the Lean
+/// model proves. That this is the correctly rounded value of the real `R(q)` at that `q` was
+/// computed with exact arithmetic outside this repository; it is not proven here.
+#[test]
+fn stable_counterexample() {
+    let (k, s) = (9.350_367_546_081_543_f32, 2.733_606_015_681_289e-5_f32);
+    assert_eq!(k.to_bits(), 0x4115_9b1b);
+    assert_eq!(s.to_bits(), 0x37e5_4fbe);
+    assert_eq!(pg_body(k, s), -0.007_812_5);
+    assert_eq!(orig::pg_body([k; 3], [s; 3]), [-0.007_812_5; 3]);
+    let y = pg_body_stable(k, s);
+    println!("pigment stable counterexample: pg_body {:e}, pg_body_stable {y:e} ({:08x})", pg_body(k, s), y.to_bits());
+    assert_eq!(y.to_bits(), 0x36b3_6d2e, "{y:e}");
+}
+
+/// The order of an f32 (`f32::total_cmp` order as an integer), for distances in ULP.
+fn ord(x: f32) -> i64 {
+    let b = i64::from(x.to_bits());
+    if b & 0x8000_0000 != 0 { -(b & 0x7fff_ffff) } else { b }
+}
+
+/// On every 64th f32 `q` from 0 to 2^17 (18,874,369 values): `pg_body_stable(q, 1)` is positive,
+/// at most 1, never increasing in `q`, and at most 4 ULP from the real `R(q)` rounded to f32 (`R`
+/// evaluated in f64 as `1 / ((1 + q) + sqrt(q (q + 2)))`, which has no cancellation; an
+/// approximation of the oracle, not the exact one). Prints the same counts for `pg_body(q, 1)`. A
+/// test on these values, not a proof.
+#[test]
+fn stable_error_on_a_grid() {
+    let top = 0x4800_0000_u32;
+    let real = |q: f32| {
+        let q = f64::from(q);
+        1.0 / ((1.0 + q) + (q * (q + 2.0)).sqrt())
+    };
+    let (mut ulp, mut bad, mut up) = (0i64, 0u64, 0u64);
+    let (mut a_ulp, mut a_neg, mut a_up) = (0i64, 0u64, 0u64);
+    let (mut prev, mut a_prev) = (f32::INFINITY, f32::INFINITY);
+    for b in (0..=top).step_by(64) {
+        let q = f32::from_bits(b);
+        let r = real(q) as f32;
+        let (y, a) = (pg_body_stable(q, 1.0), pg_body(q, 1.0));
+        ulp = ulp.max((ord(y) - ord(r)).abs());
+        a_ulp = a_ulp.max((ord(a) - ord(r)).abs());
+        bad += u64::from(!(y > 0.0 && y <= 1.0));
+        a_neg += u64::from(a < 0.0);
+        up += u64::from(y > prev);
+        a_up += u64::from(a > a_prev);
+        (prev, a_prev) = (y, a);
+    }
+    println!("pigment stable grid: pg_body_stable max {ulp} ULP, {bad} outside (0, 1], {up} increases; pg_body max {a_ulp} ULP, {a_neg} negative, {a_up} increases");
+    assert!(ulp <= 4);
+    assert_eq!(bad, 0);
+    assert_eq!(up, 0);
 }
 
 /// `pg_ks` equals the reading of the original bit for bit on every f32 bit pattern (NaN: both NaN).

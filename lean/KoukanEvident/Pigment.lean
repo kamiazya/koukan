@@ -39,6 +39,13 @@ The nested `max` of `w` is evaluated in the original's order, each `max` bound b
 (`FExpr.max` prints its operands twice). `pg_film` (it needs `tanh`, which the IR does not have)
 and the other functions of the file are not ported.
 
+`pg_km_stable_r`, `_g`, `_b` and `pg_body_stable` are not in the original: they are `pg_km` and
+`pg_body` with the reflectance written `q < 0 ? sqrt(q) : 1 / ((1 + q) + sqrt(q (q + 2)))`
+(`reflStableR`, one `FExpr.selectLt`), which does not cancel at large `q` the way
+`(1 + q) - sqrt(q q + 2 q)` does (`stable_counterexample`). The guard needs no NaN or infinity
+test: `q < 0` is false on a NaN and on `±0`, and the division gives `+0` at `+inf`
+(`stable_edges`).
+
 This module depends on Lean core and evidentc only (no mathlib).
 -/
 
@@ -81,6 +88,24 @@ def kmB (ar ag ab br bg bb t : F) : F := kmChannel ops ab bb t (scaleR ops ar ag
 /-- `pg_body` of one channel: `reflR (k / max(s, 1e-4))`. -/
 def bodyR (k s : F) : F := reflR ops (ops.div k (Brush.maxR ops s (d ops (1, 4))))
 
+/-- The stable reflectance of a ratio `q`: `sqrt(q)` if `q < 0`, otherwise
+`1 / ((1 + q) + sqrt(q (q + 2)))`. -/
+def reflStableR (q : F) : F :=
+  if ops.lt q (Brush.zero ops) then ops.sqrt q
+  else ops.div (Color.one ops)
+    (ops.add (ops.add (Color.one ops) q) (ops.sqrt (ops.mul q (ops.add q (ops.ofDecimal 2 0)))))
+
+/-- One channel of `pg_km_stable`: `kmChannel` with `reflStableR` in place of `reflR`. -/
+def kmStableChannel (x y t w : F) : F :=
+  ops.mul (reflStableR ops (Color.mixR ops (ksR ops (ops.div x w)) (ksR ops (ops.div y w)) t)) w
+
+def kmStableR (ar ag ab br bg bb t : F) : F := kmStableChannel ops ar br t (scaleR ops ar ag ab br bg bb)
+def kmStableG (ar ag ab br bg bb t : F) : F := kmStableChannel ops ag bg t (scaleR ops ar ag ab br bg bb)
+def kmStableB (ar ag ab br bg bb t : F) : F := kmStableChannel ops ab bb t (scaleR ops ar ag ab br bg bb)
+
+/-- `pg_body_stable` of one channel: `reflStableR (k / max(s, 1e-4))`. -/
+def bodyStableR (k s : F) : F := reflStableR ops (ops.div k (Brush.maxR ops s (d ops (1, 4))))
+
 end Reading
 
 section Programs
@@ -103,9 +128,9 @@ def kmParams : List (String × Ty) :=
   [("a_r", .f32), ("a_g", .f32), ("a_b", .f32), ("b_r", .f32), ("b_g", .f32), ("b_b", .f32),
    ("t", .f32)]
 
-/-- `pg_km` of the channel whose inputs are `x` (of `a`) and `y` (of `b`). -/
-def kmProgram (x y : String) : F32Program :=
-  ⟨kmParams, [],
+/-- The declarations of `pg_km` of the channel whose inputs are `x` (of `a`) and `y` (of `b`), up
+to the mixed ratio `k`. -/
+def kmDecls (x y : String) : List (String × FExpr) :=
    [("m1", FExpr.max (v "a_r") (v "a_g")),
     ("m2", FExpr.max (v "a_b") (v "b_r")),
     ("m3", FExpr.max (v "m1") (v "m2")),
@@ -114,8 +139,10 @@ def kmProgram (x y : String) : F32Program :=
     ("w", FExpr.max lit1 (v "m5"))] ++
    [("a_x", .div (v x) (v "w"))] ++ ksDecls "a_" "a_x" ++
    [("b_y", .div (v y) (v "w"))] ++ ksDecls "b_" "b_y" ++
-   [("k", mixE (v "a_ks") (v "b_ks") (v "t"))],
-   .mul (reflE "k") (v "w")⟩
+   [("k", mixE (v "a_ks") (v "b_ks") (v "t"))]
+
+/-- `pg_km` of the channel whose inputs are `x` (of `a`) and `y` (of `b`). -/
+def kmProgram (x y : String) : F32Program := ⟨kmParams, [], kmDecls x y, .mul (reflE "k") (v "w")⟩
 
 def kmRProgram : F32Program := kmProgram "a_r" "b_r"
 def kmGProgram : F32Program := kmProgram "a_g" "b_g"
@@ -126,10 +153,30 @@ def bodyProgram : F32Program :=
    [("q", .div (v "k") (FExpr.max (v "s") (l (1, 4))))],
    reflE "q"⟩
 
+/-- `q < 0 ? sqrt(q) : 1 / ((1 + q) + sqrt(q (q + 2)))` of the variable `q`. -/
+def reflStableE (q : String) : FExpr :=
+  .selectLt (v q) (.lit 0 0) (.sqrt (v q))
+    (.div lit1 (.add (.add lit1 (v q)) (.sqrt (.mul (v q) (.add (v q) (.lit 2 0))))))
+
+/-- `pg_km_stable` of the channel whose inputs are `x` (of `a`) and `y` (of `b`). -/
+def kmStableProgram (x y : String) : F32Program :=
+  ⟨kmParams, [], kmDecls x y, .mul (reflStableE "k") (v "w")⟩
+
+def kmStableRProgram : F32Program := kmStableProgram "a_r" "b_r"
+def kmStableGProgram : F32Program := kmStableProgram "a_g" "b_g"
+def kmStableBProgram : F32Program := kmStableProgram "a_b" "b_b"
+
+def bodyStableProgram : F32Program :=
+  ⟨[("k", .f32), ("s", .f32)], [],
+   [("q", .div (v "k") (FExpr.max (v "s") (l (1, 4))))],
+   reflStableE "q"⟩
+
 /-- Every program, with the name of its function. -/
 def programs : List (String × F32Program) :=
   [("pg_ks", ksProgram), ("pg_km_r", kmRProgram), ("pg_km_g", kmGProgram),
-   ("pg_km_b", kmBProgram), ("pg_body", bodyProgram)]
+   ("pg_km_b", kmBProgram), ("pg_body", bodyProgram),
+   ("pg_km_stable_r", kmStableRProgram), ("pg_km_stable_g", kmStableGProgram),
+   ("pg_km_stable_b", kmStableBProgram), ("pg_body_stable", bodyStableProgram)]
 
 end Programs
 
@@ -159,6 +206,19 @@ theorem kmBProgram_evalWith (ar ag ab br bg bb t : F) :
 
 theorem bodyProgram_evalWith (k s : F) :
     bodyProgram.evalWith ops [.inr k, .inr s] = some (bodyR ops k s) := rfl
+
+theorem kmStableRProgram_evalWith (ar ag ab br bg bb t : F) :
+    kmStableRProgram.evalWith ops [.inr ar, .inr ag, .inr ab, .inr br, .inr bg, .inr bb, .inr t] =
+      some (kmStableR ops ar ag ab br bg bb t) := rfl
+theorem kmStableGProgram_evalWith (ar ag ab br bg bb t : F) :
+    kmStableGProgram.evalWith ops [.inr ar, .inr ag, .inr ab, .inr br, .inr bg, .inr bb, .inr t] =
+      some (kmStableG ops ar ag ab br bg bb t) := rfl
+theorem kmStableBProgram_evalWith (ar ag ab br bg bb t : F) :
+    kmStableBProgram.evalWith ops [.inr ar, .inr ag, .inr ab, .inr br, .inr bg, .inr bb, .inr t] =
+      some (kmStableB ops ar ag ab br bg bb t) := rfl
+
+theorem bodyStableProgram_evalWith (k s : F) :
+    bodyStableProgram.evalWith ops [.inr k, .inr s] = some (bodyStableR ops k s) := rfl
 
 end Eval
 
@@ -202,5 +262,31 @@ theorem scale_of_unordered_last {F : Type} (ops : Binary32Ops F) (ar ag ab br bg
         (Brush.maxR ops (Brush.maxR ops (Brush.maxR ops ar ag) (Brush.maxR ops ab br)) bg) := by
   unfold scaleR
   rw [show Brush.maxR ops bg bb = bg by simp [Brush.maxR, (h bg).2]]
+
+/-! ## The stable reflectance under `Binary32.rne` -/
+
+/-- Claim `stable_edges`: under `Binary32.rne`, `reflStableR` gives `+0` at `+inf`, `1` at `+0`
+and at `-0`, and a NaN at a NaN, at `-1`, at the negative number nearest zero and at `-inf`
+(`decide +kernel`). -/
+theorem stable_edges :
+    reflStableR Binary32.rne 0x7F800000 = 0 ∧
+    reflStableR Binary32.rne 0 = 0x3F800000 ∧
+    reflStableR Binary32.rne 0x80000000 = 0x3F800000 ∧
+    Binary32.isNaN (reflStableR Binary32.rne 0x7FC00000) = true ∧
+    Binary32.isNaN (reflStableR Binary32.rne 0xBF800000) = true ∧
+    Binary32.isNaN (reflStableR Binary32.rne 0x80000001) = true ∧
+    Binary32.isNaN (reflStableR Binary32.rne 0xFF800000) = true := by
+  decide +kernel
+
+/-- Claim `stable_counterexample`: at `k = 0x41159B1B` (9.350367546081543) and
+`s = 0x37E54FBE` (2.733606015681289e-05), `q` is `0x47B69FD7` (93503.68), `pg_body` gives
+`-0.0078125` and `pg_body_stable` `0x36B36D2E` (5.347326e-06) under `Binary32.rne`
+(`decide +kernel`). -/
+theorem stable_counterexample :
+    Binary32.rne.div 0x41159B1B (Brush.maxR Binary32.rne 0x37E54FBE (d Binary32.rne (1, 4))) =
+      0x47B69FD7 ∧
+    bodyR Binary32.rne 0x41159B1B 0x37E54FBE = 0xBC000000 ∧
+    bodyStableR Binary32.rne 0x41159B1B 0x37E54FBE = 0x36B36D2E := by
+  decide +kernel
 
 end KoukanEvident.Pigment

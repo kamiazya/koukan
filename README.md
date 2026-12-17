@@ -412,6 +412,32 @@ and NaN, ±0 and ±inf in separate edge sets.
 | Real-number Kubelka–Munk reflectance `R(q) = 1 + q - √(q q + 2 q)`, `q ≥ 0`: equal to `1 / ((1 + q) + √(q q + 2 q))` and its two other spellings; `0 < R(q) ≤ 1`; `R(q) ≤ 1 / (1 + q)`; strictly decreasing | proof (mathlib) | `lean/km-real`: `refl_eq_reflB`, `reflC_eq_reflB`, `reflD_eq_reflB`, `refl_pos`, `refl_le_one`, `refl_le_inv`, `refl_strictAntiOn`; axioms `propext`, `Classical.choice`, `Quot.sound` only. About the real numbers only; says nothing about how `f32` rounds any of the forms |
 | An error bound against the real numbers; other GPUs | unknown | measured only (below) |
 
+#### Stable reflectance (not in the original)
+
+`1 + q - sqrt(q q + 2 q)` cancels at large `q`: `pg_body(9.350367546081543, 2.733606015681289e-05)`
+is `-0.0078125`, where the real value is about `5.347e-06`. Four more functions,
+`pg_km_stable_r`, `_g`, `_b` and `pg_body_stable`, are the same with the reflectance written
+
+```
+R(q) = q < 0 ? sqrt(q) : 1 / ((1 + q) + sqrt(q (q + 2)))
+```
+
+so `+inf` gives `+0`, `±0` give 1, a NaN gives a NaN, and every `q < 0` gives `sqrt(q)`, a NaN in
+IEEE 754. Above about `q = 1.84e19`, `q (q + 2)` overflows to `+inf` and the result is `+0`
+rather than the real value (about `1/(2q)`); the vectors pin `q = 2^100` to `+0`. For `q ≥ 0` it is the same real number as the original's expression (`((1 + q) - sqrt(q q + 2 q)) ((1 + q) + sqrt(q q + 2 q)) = 1`), proven over the real numbers in `lean/km-real` (`refl_eq_reflB`, `reflC_eq_reflB`).
+The existing functions are unchanged and stay the default.
+
+| Claim | Status | Evidence |
+|---|---|---|
+| The four IR programs and their Rust and WGSL trees return the model's f32 reading | proof | `kmStableRProgram_evalWith`, `kmStableGProgram_evalWith`, `kmStableBProgram_evalWith`, `bodyStableProgram_evalWith`, `rust_evalF32`, `wgsl_evalF32`, `wgsl_noConstArith` |
+| The guard's values at `±inf`, `±0`, a NaN, `-1`, the smallest negative subnormal and `-inf`; the counterexample (`-0.0078125` against `0x36B36D2E`) | proof (`Binary32.rne`) | `stable_edges`, `stable_counterexample` (`decide +kernel`) |
+| Generated vs the hand-written candidate with its guard | test | bit for bit on every `f32` `q` (`pg_body_stable(q, 1)`) and on the in-range and edge inputs of `pg_km` and `pg_body` |
+| Positive, at most 1, never increasing, at most 4 ULP from the real `R(q)` | test | every 64th `f32` `q` in [0, 2^17] (`f64` oracle; measured maximum 2 ULP; not a bound) |
+| GPU (lavapipe) vs generated Rust | test | bit for bit on 6,199,848 in-range results of `pg_body_stable` and 1,095,451 in-range inputs of `pg_km_stable_*`; the 2,089,011 and 279,936 edge results are printed, not compared |
+| On other GPUs: `sqrt` of a negative value is a NaN, `+inf` gives `+0`, a NaN gives a NaN | unknown | WGSL lets an implementation assume no NaN or infinity |
+| Accuracy for `q` in (2^17, 1.84e19] | unknown | not measured in this repository |
+| The real value for `q` above about `1.84e19` | unknown | the result is `+0` there (overflow of `q (q + 2)`), where the real value is about `1 / (2 q)`; the vectors pin `q = 2^100` only |
+
 ## Measurements (printed, not asserted)
 
 The tests print these numbers; `check.sh` does not compare them with anything. They come from one
