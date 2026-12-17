@@ -280,14 +280,14 @@ a selection plus A or B; the guard adds a comparison and a selection. Not timed.
 * Any GPU other than lavapipe; any CPU other than x86_64 with this compiler and numpy.
 * A proven `f32` error bound: measurement only. takakazu's `experiments/binary32-real` has the
   single-operation standard model for `+`, `*`, `/` and `sqrt` (`add_rel`, `sqrt_rel`), but its
-  composition (`Expr`) has no addition or square root, and it is pinned to Lean and mathlib
-  v4.19.0, not v4.36.0. B and C add only nonnegative terms for `q ≥ 0`, so a relative bound should
+  composition (`Expr`) has no addition, subtraction or square root (it builds on Lean and mathlib
+  v4.36.0, like this project). B and C add only nonnegative terms for `q ≥ 0`, so a relative bound should
   compose in principle; that was not attempted.
   The related takakazu issues: #587 (certified numerical-stability rewrites, the general form of
   this study), #73 and #97 (closed: error bounds and the shared rounding lemmas), #86
   (compositional error bounds), #81 (several realizations of one model), #84, #85, #192 and #195
   (sampling is not a universal bound; dense sampling near cancellation), #155 (per-target rounding
-  and exceptions).
+  and exceptions). The missing `Expr` operations are filed as takakazu #744.
 
 ## Reproduce
 
