@@ -353,7 +353,8 @@ class Seg:
         self.first = self.last = None
         self.first_bad = None  # smallest q with distance > 4 or NaN
         self.first_zero = None
-        self.mono_at = None
+        self.mono_at = None  # bits of the FIRST element q_i of the first pair with y(q_i+1) > y(q_i)
+        self.last_q = None
 
     def add(self, q, y, oo, r):
         self.n += len(q)
@@ -386,11 +387,19 @@ class Seg:
         v = yy[1:] > yy[:-1]
         nv = int(v.sum())
         if nv and self.mono_at is None:
-            self.mono_at = fbits(q[int(np.argmax(v))])
+            # v[i] compares yy[i] with yy[i + 1]; yy is shifted by one when the previous chunk's
+            # last value is prepended, so the pair's first element is q[i] or q[i - 1] (or that
+            # previous chunk's last q)
+            i = int(np.argmax(v))
+            if self.last is None:
+                self.mono_at = fbits(q[i])
+            else:
+                self.mono_at = self.last_q if i == 0 else fbits(q[i - 1])
         self.mono += nv
         if self.first is None:
             self.first = fbits(y[0])
         self.last = float(y[-1])
+        self.last_q = fbits(q[-1])
 
     def to_json(self):
         nz = np.nonzero(self.hist)[0]
@@ -572,7 +581,7 @@ def merge(segs, choose, key="stats"):
                 for dom in doms:
                     out[dom]["mono_cross_tau" if cross else "mono"] += 1
                     if len(out[dom]["mono_at"]) < 5:
-                        out[dom]["mono_at"].append(s["lo"])
+                        out[dom]["mono_at"].append(prev["hi"])  # the pair's first element
         prev = s
     for o in out.values():
         h = o["hist"]
@@ -690,11 +699,12 @@ def assemble(outdir, log):
         rep["[1,16) max ulp A, C, D"] = [max(s["stats"][c]["max_ulp"] for s in band) for c in "ACD"]
         rep["[1,16) expected"] = [1367, 3, 3]
     zb = [s for s in segs if 0x5F800000 <= s["lo"] <= 0x7E7FFFFF]
-    if len(zb) == 63:
+    if len(zb) == 62:  # the binades 2^64 .. 2^125
         rep["C zeros on [2^64, 2^126)"] = sum(s["stats"]["C"]["zero"] for s in zb)
         rep["C n on [2^64, 2^126)"] = sum(s["stats"]["C"]["n"] for s in zb)
         rep["expected"] = 520093696
     res["reproduction_from_sweep"] = rep
+    log(f"   reproduction from the sweep: {rep}")
     with open(f"{outdir}/assembled.json", "w") as fh:
         json.dump(res, fh, indent=1, default=int)
     log("   assembled")

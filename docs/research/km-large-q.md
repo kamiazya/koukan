@@ -36,15 +36,18 @@ listed inputs on Z and X; "X" is K6 of the guarded form):
 | CD, every τ | valid | valid | valid | valid | valid | valid | fails K1s, K3 | valid |
 | CP, τ = 2^10 | valid | valid | valid (max 4 ULP) | valid | valid | valid | valid | valid |
 
-* The selection rule picks **CF: τ = 2^24, CF2: τ = 2^24, CP: τ = 2^10**; **no τ qualifies for CD**
-  (D underflows to 0 from `q = 2^127`, whatever τ), reported as failing with τ = 2^10.
+* The selection rule picks **CF: τ = 2^24, CF2: τ = 2^24, CP: τ = 2^10**; **no τ qualifies for CD**,
+  reported as failing with τ = 2^10. From `q = 2^127` D's denominator overflows to `+inf` and D
+  returns `1/inf = 0`; every τ is at most 2^60, so CD uses D on all of V4 (`[2^125, max]`), returns
+  0 on `[2^127, max]` and fails K1s and K3 there, whatever τ.
 * CF and CF2 at τ = 2^24, and CP at τ from 2^10 to 2^60, are valid on every domain T, N, V1–V4 and
   monotone over their union (exhaustive). CP at τ = 2^10 reaches exactly the 4 ULP limit on N.
 * The independent checks of the selected τ: on the physical `pg_body` sample E1, CF and CF2 have a
   maximum of 3 ULP end to end; CP at τ = 2^10 has 5 ULP end to end (461 of 10^6 inputs above 4) and
   4 ULP in the reflectance step alone. On E2 (extreme `k`, `s`) every candidate loses the inputs
-  where `q = k / max(s, 1e-4)` overflows to infinity (26,620 of 10^6): the loss is in the quotient,
-  not in the reflectance.
+  where `q = k / max(s, 1e-4)` overflows to infinity (26,620 of 1,000,004): that loss is in the
+  quotient, not in the reflectance. For CF and CF2 these are all of E2's failures; CP also has 41
+  inputs with a finite `q` at 5 ULP end to end, of the same kind as its 461 in E1.
 * Rust `f32` equals numpy bit for bit on all 2,645,114 vector rows, every column (124 per row),
   NaN payloads included, and on the 2,000,004 `pg_body` pairs.
 * Lavapipe (Mesa 25.2.8, LLVM 20.1.2) equals Rust bit for bit on every column except **A**: on every
@@ -52,10 +55,13 @@ listed inputs on Z and X; "X" is K6 of the guarded form):
   factored, a rewrite that is not valid in IEEE arithmetic; 69,408 rows differ from Rust because of
   it. No flush to zero was observed. The `select` and `if` forms of every range-switched candidate
   gave the same bits as Rust.
-* On this CPU, inputs producing subnormal intermediates or results cost 10–30 times more (V4: F
-  19–26 ns per input against about 1.0 ns elsewhere); CF at τ = 2^24 takes about 1.3 ns per input
-  in the `if` form and 1.6 ns in the arithmetic-select form outside V4, with ordered and shuffled
-  inputs within a few percent of each other.
+* On this CPU, inputs producing subnormal intermediates or results cost more, by a factor that
+  depends on the candidate: V4's time over the same candidate's time on N–V3 (same input order) is
+  about 18–26 for F (19.4–26.1 ns against about 1.0 ns), 18–23 for F2, 12–14 for P, 8–12 for D,
+  13–21 for CF at τ = 2^24, 10–12 for CP at τ = 2^10 and 6–9 for CD at τ = 2^10 (about 6 ordered,
+  9 shuffled). Outside V4, CF at τ = 2^24 takes 1.25–1.39 ns per input in the `if` form and
+  1.54–1.78 ns in the arithmetic-select form; shuffled inputs take between 7 % less and 5 % more
+  time than ordered ones, except the select form on V3, where shuffled inputs take 16 % more.
 
 ## Environment and versions
 
@@ -92,12 +98,20 @@ Done before any candidate was measured (`results/check.json`, `results/controls.
 |---|---|---|
 | A at `pg_body(9.350367546081543, 2.733606015681289e-05)` | `-0.0078125` | `-0.0078125` (numpy, Rust A and the generated `pg_body`) |
 | Max ULP of A, C, D on `[1, 16)` | 1,367, 3, 3 | 1,367, 3, 3 (before the sweep, and again from the sweep) |
-| Zero results of C on `[2^64, 2^126)` | all 520,093,696 | 520,093,696 of 520,093,696 |
+| Zero results of C on `[2^64, 2^126)` | all 520,093,696 | 520,093,696 of 520,093,696 (before the sweep, and again from the sweep's per-binade results; see below) |
 | NC fails K1 on N | fails | max 1,224,736,896 ULP |
 | Planted oracle error in the decimal cross-check | disagreement | detected |
 | Planted candidate errors on a copy of the oracle array, per domain T, N, V1–V4 | distance 1 at the input moved toward zero; maximum exactly 1 for the input moved away; exactly 1 monotonicity violation | all three hold in every domain (planted inputs in `results/assembled.json`, `negative_controls_sweep`) |
 | Assembled range-switched result against a directly evaluated one (CF, τ = 2^20) | equal | equal in every domain and the union |
-| Rust cross-check with one planted value (row 1234 of the vectors, C one ULP off) | that row reported | reported in C and in every range-switched column that selects C there, nothing else |
+
+The reproduction of C's zero count from the sweep was at first skipped without notice: `assemble`
+required 63 binades in `[2^64, 2^126)`, which has 62. With the count corrected, `assemble` was
+re-run on the existing per-binade results (no new sweep) and gives 520,093,696 zeros of 520,093,696
+inputs (`results/assembled.json`, `reproduction_from_sweep`; `results/measure-assemble.log`).
+
+The Rust cross-check has no recorded negative control. A planted value (one vector row with C moved
+one ULP) was tried once by hand during development; no code, log or output of it was kept, so it is
+not counted as an executed control.
 
 ## Per domain and base candidate (exhaustive)
 
@@ -133,9 +147,11 @@ failure, are `research/km-large-q/results/tables.md`.
 | P | 8388608 (`0x0d800000`) | 2^22 / 2^23 / 2^23 | 47139187,8242761,3049905,2739637,1523157,918772490 | 0.5 | 0.5 | 0 / 0 / 0 / 0 | 0 | fails K1 |
 | NC | 1224736896 (`0x48000000`) | 21 / 2^30 / 2^30 | 411041793,1,26214399,12058625,0,532152319 | 8.19e+03 | 3.36e+07 | 0 / 0 / 0 / 43666811 | 29478006 | fails K1, K4, K5 |
 
-Percentiles above 1023 are histogram bins `[2^k, 2^(k+1))`, written `2^k`. F's monotonicity
-violations in N start at `0x27000000` (`2^-49`); 16 of them lie in `[2^16, 2^17]`, the first of
-those at `0x4786d905` (about `6.9e4`) (from CF at τ = 2^16 below).
+Percentiles above 1023 are histogram bins `[2^k, 2^(k+1))`, written `2^k`. A monotonicity
+violation is a pair of consecutive binary32 inputs `(q_i, q_i+1)` with `y(q_i+1) > y(q_i)`; it is
+located by the pair's first element `q_i`, here and everywhere below. F's monotonicity violations in
+N start at `0x26ffffff` (the pair `0x26ffffff`, `0x27000000 = 2^-49`); 16 of them lie in
+`[2^16, 2^17]`, the first of those at `0x4786d905` (about `6.9e4`) (from CF at τ = 2^16 below).
 
 #### V1: `(2^17, 2^62)` (377,487,359 inputs)
 
@@ -317,7 +333,7 @@ ULP between `RN(R(q))` and `RN(R(q_real))` (245,239 inputs differ by 1).
 
 The E1 `q` never reaches `2^24`, so CF, CF2 and C coincide there.
 
-### E2 (extreme: `k` log-uniform over the positive normal range, `s` log-uniform over `[2^-149, max]`, 10^6 pairs, seed 2, plus `k = max` with `s` in `{2^-149, 1e-4, 1, max}`)
+### E2 (extreme: `k` log-uniform over the positive normal range, `s` log-uniform over `[2^-149, max]`, 10^6 pairs, seed 2, plus `k = max` with `s` in `{2^-149, 1e-4, 1, max}`: 1,000,004 pairs)
 
 The real quotient reaches `3.40e42` (above `2^141`). The `q` step: **26,620 inputs give `q = +inf`**
 although the real quotient is finite, and 76,599 give `q = 0` although it is positive (`RN(R)` is 1
@@ -336,8 +352,11 @@ quotients (up to 1,048,546 ULP), at most 1 ULP elsewhere.
 | CD at 2^10 | 2096271 | 709890,238147,21578,1598,0,28791 | 28791 / 0 / 0 | 2096271 | 778504,171192,21509,8,0,2171 | 2171 |
 | CP at 2^10 | 1048546 (at `q = +inf`) | 752463,211457,8589,587,247,26661 | 26620 / 0 / 0 | 4 | 842695,121981,7804,654,250,0 | 0 |
 
-For CF, CF2 and CP every end-to-end failure is an input whose `q` overflowed: the reflectance step
-itself stays within 3 (CF, CF2) or 4 (CP) ULP on every finite `q` of the sample. The listed input
+For CF and CF2 every end-to-end failure is an input whose `q` overflowed (26,620 of 26,620). CP has
+26,661 end-to-end failures: the 26,620 with `q = +inf`, and 41 with a finite `q` at 5 ULP end to
+end, of the same kind as E1's 461 (consistent with the reflectance step's maximum of 4 ULP plus the
+`q` step's at most 1 ULP on finite `q`). The reflectance step itself stays within 3 (CF, CF2) or 4
+(CP) ULP on every finite `q` of the sample. The listed input
 `k = max, s = 2^-149` (and `s = 1e-4`) has the real `RN(R) = 0x00000069` (subnormal) and every stable
 candidate returns `+0` from `q = +inf`. Rust: the generated `pg_body`, the quotient and A, C, D, F,
 F2, P equal numpy on all 2,000,004 pairs of E1 and E2.
@@ -389,12 +408,12 @@ per input (`results/cpu-time.tsv`, all τ):
 Reading (measured here; the generated machine code was not inspected):
 
 * For every range-switched candidate and τ, the shuffled and the ordered times in N and V1 (where τ
-  splits the inputs) are within about 10 % of each other, in either direction: no sign of branch
+  splits the inputs) are within 12 % of each other, in either direction: no sign of branch
   misprediction. The times (about 1 ns per input, below
   one division's latency) are consistent with the compiler having vectorised both forms, i.e. with
   the `if` form evaluated as a select. This is an inference from the timings.
-* The `if` form of CF and CF2 was 15–25 % faster than the arithmetic select (bit-mask) form; CD and
-  CP showed no difference.
+* Outside V4, the `if` form of CF and CF2 took 12–30 % less time than the arithmetic select
+  (bit-mask) form at every τ; for CD and CP the two forms were within 6 % of each other.
 * Subnormal operands cost much more on this CPU: V4 (subnormal `r = 1/q` in F and F2, subnormal
   results in D and P) takes 7–27 ns per input against under 1.1 ns (base forms) and under 1.8 ns
   (range-switched forms) elsewhere; A in N (subnormal
@@ -464,8 +483,10 @@ shows it cannot infer from the expression alone:
    CF, CF2 (τ = 2^24) and CP (τ ≥ 2^10) do among the candidates.
 3. **The error allowed per range**, in ULP of the result and with the unit stated for subnormal
    results (here 4 subnormal ULPs in V4). Whether a 0 for a true subnormal result is acceptable is a
-   requirement, not a numerical fact: C's and D's zeros at large `q` are 1 ULP from the true value in
-   absolute terms but fail a relative criterion completely.
+   requirement, not a numerical fact: C's and D's zeros at large `q` are small in absolute terms
+   (an absolute error of at most `R(2^64) ≈ 2.71e-20` for C, at most `R(2^127) ≈ 2.94e-39` for D)
+   but far off in ULP (up to 520,093,696 ULP for C, up to 2,097,152 subnormal ULP for D) and fail a
+   relative criterion completely.
 4. **Properties beyond the error**: positivity (fails for A), no zero (fails for C, D at large `q`),
    monotonicity, including across the switch (F alone breaks it 11.4 million times in N; CF breaks it
    for τ ≤ 2^20), `R(±0) = 1`, `R(+inf) = +0`, NaN for NaN and for negative input (needs the guard
@@ -476,8 +497,9 @@ shows it cannot infer from the expression alone:
    algebraic rewrites (lavapipe evaluated A's `q*q + 2*q` as `q*(q + 2)`). A requirement such as
    "evaluate exactly as written" has to be part of the contract for each target; WGSL has no such
    annotation, so on WGSL targets it cannot be required, only tested.
-6. **Cost**: operation counts are static; time depends on whether subnormal operands occur (10–30 times
-   on this CPU) more than on the formula, and on whether the branch is compiled as a select. A
+6. **Cost**: operation counts are static; time depends on whether subnormal operands occur (6 to
+   26 times as long on this CPU, depending on the candidate) more than on the formula, and on
+   whether the branch is compiled as a select. A
    selector would need the input distribution, not only the range, to compare costs.
 
 ## Deviations
@@ -513,7 +535,8 @@ shows it cannot infer from the expression alone:
 11. **Supplementary checks, not pre-registered**: F against F2 bitwise over every positive finite
     binary32 (0 differences, exhaustive; `results/f-vs-f2.json`), and lavapipe's A against the
     factored form on every vector row (`results/gpu-a-factored-*.json`). The Rust cross-check also
-    compares the generated `pg_body(q, 1)` with A, and has its own planted control.
+    compares the generated `pg_body(q, 1)` with A. It has no recorded planted control (see
+    [Negative controls](#negative-controls)).
 
 ## Limits
 
@@ -543,5 +566,7 @@ SCRATCH=/tmp/km-large-q bash research/km-large-q/run.sh time      # about 5 minu
 
 `python` writes `research/km-large-q/results/*.json` and `tables.md`; the sweep keeps per-binade
 statistics in `results/segs/`. The Rust tests are ignored by default and read the vectors named by
-`KM_LARGE_Q_VECTORS` (see the head of each test file). Times measured: sweep 1,341 s (T 209, N 552,
+`KM_LARGE_Q_VECTORS` (see the head of each test file). In the logs under `results/`, the absolute
+scratch paths were replaced by `$SCRATCH`, and `$SCRATCH/vec/` reflects the layout used during the
+run (`results/README.md`). Times measured: sweep 1,341 s (T 209, N 552,
 V1 211, V2 21, V3 319, V4 29), every other numpy phase under one minute.

@@ -79,8 +79,8 @@
 | A | 25338280 | 0x33800000, 0x34400000, 0x34a00000, 0x35100000, 0x35880000 |
 | C | 0 |  |
 | D | 0 |  |
-| F | 11427324 | 0x400001, 0x27000000, 0x27800000, 0x28638e3a, 0x28a3d709 |
-| F2 | 11427324 | 0x400001, 0x27000000, 0x27800000, 0x28638e3a, 0x28a3d709 |
+| F | 11427324 | 0x400001, 0x26ffffff, 0x27800000, 0x28638e3a, 0x28a3d709 |
+| F2 | 11427324 | 0x400001, 0x26ffffff, 0x27800000, 0x28638e3a, 0x28a3d709 |
 | P | 0 |  |
 | NC | 34586107 | 0x26000001, 0x28480002, 0x29220001, 0x29a90000, 0x2a108001 |
 
@@ -154,7 +154,7 @@ Selected by the rule: tau = 2^10
 * V4: tz: distance 1 at the planted input: True; away: maximum exactly 1: True; mono: exactly 1 violation: True; plants {"away": {"q": "0x7e800000", "oracle": "0x00400000", "planted": "0x00400001"}, "tz": {"q": "0x7ec00000", "oracle": "0x002aaaab", "planted": "0x002aaaaa"}, "mono": {"q": "0x7f000003", "pred": "0x00200000", "oracle": "0x001fffff", "planted": "0x00200001", "rule": "<"}}
 * NC fails K1 on N: True (max ULP 1224736896)
 * assembled CF@2^20 equals the directly evaluated one: {'T': True, 'N': True, 'V1': True, 'V2': True, 'V3': True, 'V4': True, 'union': True}
-* reproduction from the sweep: {"[1,16) max ulp A, C, D": [1367, 3, 3], "[1,16) expected": [1367, 3, 3]}
+* reproduction from the sweep: {"[1,16) max ulp A, C, D": [1367, 3, 3], "[1,16) expected": [1367, 3, 3], "C zeros on [2^64, 2^126)": 520093696, "C n on [2^64, 2^126)": 520093696, "expected": 520093696}
 * exact oracle resolutions per domain: {'T': 0, 'N': 1122, 'V1': 1267, 'V2': 184, 'V3': 2714, 'V4': 31}
 * binary64 approximation not finite or not positive: {'T': 0, 'N': 0, 'V1': 0, 'V2': 0, 'V3': 0, 'V4': 0}
 * sweep seconds: {'T': 209, 'N': 552, 'V1': 211, 'V2': 21, 'V3': 319, 'V4': 29}

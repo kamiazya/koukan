@@ -1,3 +1,7 @@
 == assemble  | numpy 2.5.3, python 3.13.18
    assembled
    assemble finished in 0s
+== assemble  | numpy 2.5.3, python 3.13.18
+   reproduction from the sweep: {'[1,16) max ulp A, C, D': [1367, 3, 3], '[1,16) expected': [1367, 3, 3], 'C zeros on [2^64, 2^126)': 520093696, 'C n on [2^64, 2^126)': 520093696, 'expected': 520093696}
+   assembled
+   assemble finished in 0s
