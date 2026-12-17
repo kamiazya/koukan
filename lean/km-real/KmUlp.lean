@@ -37,9 +37,16 @@ What is proven:
 
 What is assumed, and not proven here:
 
-* That `r` is within `u · R` of `R`. This is what `RN(R)` satisfies when `R` is in the normal
-  range, but rounding to nearest is not defined in this file, so it is a hypothesis.
+* That `r` is within `u · R` of `R`. Rounding to nearest gives this for
+  `R ∈ [2^-126, 2^128 - 2^103)`. It fails just below `2^-126` (ties to even can round up to
+  `2^-126`), and from `2^128 - 2^103` on, `R` rounds to infinity. Rounding to nearest is not
+  defined in this file, so this is a hypothesis. For the reflectance it does not bind:
+  `reflC q ≤ 1`, and wherever the rounding model holds (`q` below about `2^64`) it is above
+  about `2^-65`.
 * The per-operation rounding model of `KmRoundoff` (one correctly rounded operation per step).
+  Re-association (fast-math) breaks it, and so do WGSL's accuracy rules: division and `sqrt`
+  there are not correctly rounded. Contraction into an FMA cannot occur here, because no
+  multiplication is followed directly by an addition of its result.
 * That both values are normal: a subnormal or zero `y` or `r` is outside the representation, so
   the results say nothing about subnormal results or flush-to-zero targets.
 * That `ord` above agrees with the order of the binary32 encodings (no bit-level link).
@@ -193,7 +200,7 @@ theorem abs_ord_sub_le_four {x y : Normal32}
 end Normal32
 
 /-- **The main lemma.** For `R > 0`, a positive normal `r` within `u R` of `R` (as `RN(R)` is, for
-`R` in the normal range) and a positive normal `y` within `ρ R` of `R`, `ρ ≤ 3.5000005 u`,
+`R ∈ [2^-126, 2^128 - 2^103)`) and a positive normal `y` within `ρ R` of `R`, `ρ ≤ 3.5000005 u`,
 `u = 2^-24`: `y` and `r` are at most 4 apart in `ord`. -/
 theorem abs_ord_sub_le_four_of_rel {R ρ : ℝ} {r y : Normal32} (hR : 0 < R)
     (hr : |r.val - R| ≤ u32 * R) (hy : |y.val - R| ≤ ρ * R)
