@@ -76,6 +76,11 @@ example := @wgsl_noConstArith
 example := @gradingK_of_unordered
 example := @gradingIn_unordered
 example := @neg_literals_exact
+example := @vRadiusProgram_evalWith
+example := @vAspectProgram_evalWith
+example := @gradingIn_of_above
+example := @gradingIn_of_below
+example := @white_balance_zero
 
 def gradingClaims : List Claim := [
   ⟨"ir_programs_denote_f32_reading", .proven,
@@ -111,6 +116,9 @@ def gradingClaims : List Claim := [
   ⟨"not_ported", .unknown, "not ported",
     "vignette_at (real powers, GAPS.md 30) and LUMINANCE_REC2020; the original returns Mat3 and Vec4 and takes a Vignette, the generated functions return one entry each and take scalars (GAPS.md 31)"⟩
 ]
+
+-- No two claims share an id (evidentc's `claimsWellFormed`; no build-profile claims here).
+#guard claimsWellFormed gradingClaims []
 
 def gradingManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [

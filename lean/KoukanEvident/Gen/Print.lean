@@ -74,6 +74,9 @@ def printClaims : List Claim := [
   ⟨"real_error_bound", .unknown, "not proved", "no bound of the f32 result against the same formula over the real numbers; the test prints the measured largest difference only"⟩
 ]
 
+-- No two claims share an id (evidentc's `claimsWellFormed`; no build-profile claims here).
+#guard claimsWellFormed printClaims []
+
 def printManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
     ("model", Json.str "the tone steps of a woodblock print, from koukan-art's painting-style shaders (shin_hanga.wgsl): print_steps(l, steps, soft) = (floor(s) + smoothstep(0.5 - soft, 0.5 + soft, fract(s))) / steps with s = l * steps, over f32 with one rounding per literal and operation; fract(s) = s - floor(s), smoothstep and clamp by their WGSL definitions. steps and soft are arguments (in the original, fields of a parameter struct the library does not set)"),
