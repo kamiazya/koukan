@@ -12,7 +12,9 @@
 #            propext, Classical.choice and Quot.sound.
 #   gen      Regenerates the outputs into out/gen and fails if they differ from
 #            crates/generated, including cost.json (the static cost of the functions on words);
-#            negative control: a copy of cost.json with one count changed must differ.
+#            negative control: a copy of cost.json with one count changed must differ. The
+#            manifests record the evidentc commit of lean/lake-manifest.json; negative controls:
+#            the generator must record another commit there, and fail without the file.
 #   naga     Validates the WESL modules with naga, and the hand copies of the original sumi line,
 #            colour helpers, brush stroke, stroke marks, tone steps, pond reflection and pigment
 #            mixing (crates/generated/tests/sumi_original.wgsl, color_original.wgsl,
@@ -219,6 +221,33 @@ step_gen() {
     echo "cost negative control: a changed count was not detected" >&2; exit 1
   fi
   echo "cost negative control: detected"
+
+  echo "== evidentc commit in the manifests, negative controls"
+  # The generator records in each manifest the evidentc commit of lean/lake-manifest.json, read at
+  # run time from its working directory, so the comparison above fails when crates/generated names
+  # another commit than Lake resolved. Negative controls: run where lake-manifest.json names
+  # another commit, the generator must record that commit; without a readable one it must fail.
+  local gen="$PWD/lean/.lake/build/bin/generate" other=0123456789abcdef0123456789abcdef01234567
+  mkdir -p out/neg-rev
+  sed "0,/\"rev\": \"[0-9a-f]\{40\}\"/s//\"rev\": \"$other\"/" lean/lake-manifest.json > out/neg-rev/lake-manifest.json
+  grep -q "\"rev\": \"$other\"" out/neg-rev/lake-manifest.json \
+    || { echo "evidentc negative control: the change was not applied" >&2; exit 1; }
+  local m kinds="manifest sky-manifest water-manifest sumi-manifest color-manifest brush-manifest
+    grading-manifest marks-manifest print-manifest pond-manifest pigment-manifest"
+  for m in $kinds; do
+    (cd out/neg-rev && "$gen" "$m") > "out/neg-rev/$m.json"
+    grep -q "\"evidentc\": \"git $other\"" "out/neg-rev/$m.json" \
+      || { echo "evidentc negative control: $m does not record the commit of lake-manifest.json" >&2; exit 1; }
+  done
+  rm out/neg-rev/lake-manifest.json
+  for m in $kinds; do
+    if (cd out/neg-rev && "$gen" "$m") > /dev/null 2> out/neg-rev/err.txt; then
+      echo "evidentc negative control: the generator wrote $m without lake-manifest.json" >&2; exit 1
+    fi
+    grep -q "cannot read the evidentc commit from lake-manifest.json" out/neg-rev/err.txt \
+      || { echo "evidentc negative control: $m failed for another reason" >&2; cat out/neg-rev/err.txt >&2; exit 1; }
+  done
+  echo "evidentc negative controls: detected"
 }
 
 step_naga() {

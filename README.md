@@ -67,7 +67,10 @@ The steps:
 2. `energy`: builds `lean/energy` (fetching the mathlib build cache) and fails on any axiom other
    than `propext`, `Classical.choice` and `Quot.sound`.
 3. `gen`: regenerates every generated file, including `cost.json`, and fails on any difference.
-   Negative control: a `cost.json` with one count changed must differ.
+   Negative control: a `cost.json` with one count changed must differ. The manifests record the
+   evidentc commit that `lean/lake-manifest.json` resolves, read by the generator when it runs;
+   negative controls: with another commit in that file the generator must record it, and without
+   the file it must fail.
 4. `naga`: validates the WESL modules and the hand copies of the original sumi line, colour
    helpers, brush stroke, stroke marks (after the two files they import), tone steps, pond
    reflection (after the colour helpers) and pigment mixing; then
