@@ -1,5 +1,6 @@
 import KmReal
 import KmRoundoff
+import KmUlp
 #print axioms KmReal.one_le_den
 #print axioms KmReal.den_pos
 #print axioms KmReal.refl_eq_reflB
@@ -20,3 +21,16 @@ import KmRoundoff
 #print axioms KmReal.rho32_le
 #print axioms KmReal.rel_of_abs_le
 #print axioms KmReal.reflC_roundoff32_rel
+#print axioms KmReal.Normal32.spacing_pos
+#print axioms KmReal.Normal32.m_lo
+#print axioms KmReal.Normal32.m_hi
+#print axioms KmReal.Normal32.val_lt
+#print axioms KmReal.Normal32.succ_le_two_pow
+#print axioms KmReal.Normal32.spacing_of_e_le
+#print axioms KmReal.Normal32.ord_sub_mul_le
+#print axioms KmReal.Normal32.e_le_of_val_le
+#print axioms KmReal.Normal32.ord_le_of_val_le
+#print axioms KmReal.Normal32.ord_sub_le_four
+#print axioms KmReal.Normal32.abs_ord_sub_le_four
+#print axioms KmReal.abs_ord_sub_le_four_of_rel
+#print axioms KmReal.reflC_ord_le_four
