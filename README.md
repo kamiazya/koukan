@@ -424,7 +424,7 @@ R(q) = q < 0 ? sqrt(q) : 1 / ((1 + q) + sqrt(q (q + 2)))
 
 so `+inf` gives `+0`, `±0` give 1, a NaN gives a NaN, and every `q < 0` gives `sqrt(q)`, a NaN in
 IEEE 754. Above about `q = 1.84e19`, `q (q + 2)` overflows to `+inf` and the result is `+0`
-rather than the real value (about `1/(2q)`); the vectors pin `q = 2^100` to `+0`. For `q ≥ 0` it is the same real number as the original's expression (`((1 + q) - sqrt(q q + 2 q)) ((1 + q) + sqrt(q q + 2 q)) = 1`); that identity is an argument, not proven in this repository.
+rather than the real value (about `1/(2q)`); the vectors pin `q = 2^100` to `+0`. For `q ≥ 0` it is the same real number as the original's expression (`((1 + q) - sqrt(q q + 2 q)) ((1 + q) + sqrt(q q + 2 q)) = 1`), proven over the real numbers in `lean/km-real` (`refl_eq_reflB`, `reflC_eq_reflB`).
 The existing functions are unchanged and stay the default.
 
 | Claim | Status | Evidence |

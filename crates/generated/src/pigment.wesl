@@ -4,6 +4,9 @@
 // WGSL only; no WESL-only syntax.
 // pg_km_stable_r, _g, _b and pg_body_stable: the same with the reflectance written
 // q < 0 ? sqrt(q) : 1 / ((1 + q) + sqrt(q (q + 2))), without the cancellation at large q.
+// Accuracy (tested, not proven): for q in [0, 2^17], at most 4 ULP from the real reflectance
+// (measured maximum 2 ULP). Above about q = 1.84e19, q (q + 2) overflows and the result is +0
+// instead of about 1 / (2 q). The functions above them are unchanged and stay the default.
 
 fn pg_ks(r: f32) -> f32 {
     let c: f32 = select(select(r, 0.005, (r) < (0.005)), 0.995, (0.995) < (r));
