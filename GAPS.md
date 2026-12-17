@@ -1134,7 +1134,9 @@ WESL on the in-range inputs, which is consistent with the driver rewriting both 
 subtraction `1 + q - sqrt(q q + 2 q)` then cancels: the difference reaches 3.05e-5 for `pg_km` and
 7.81e-3 for `pg_body` (where `q` is near `10^5`), and a result near 0 can change sign. The test
 therefore asserts a distance of at most 2.1 (`pg_km`) and 2.0 (`pg_body`) ULP of `1 + q` (times
-`w` for `pg_km`), the measured maxima, instead of a ULP distance of the result.
+`w` for `pg_km`), the measured maxima, instead of a ULP distance of the result. `pg_body_stable`
+and `pg_km_stable_*` (README, "Stable reflectance") avoid the subtraction; the existing functions
+stay unchanged.
 
 ## 44. `max` of two variables has no form that keeps the original's value on a NaN
 

@@ -182,8 +182,8 @@ fn model_vectors_equal_generated() {
     println!("pigment model vectors: {n} equal; stable functions: {n_stable} equal");
 }
 
-/// Candidate C of the stable reflectance with its guard, written by hand as the research Draft
-/// measured it (`refl_c_stable`): `sqrt(q)` (a NaN) for `q < 0`, otherwise
+/// Candidate C of the stable reflectance with its guard, written by hand from the formula
+/// (`refl_c_stable`): `sqrt(q)` (a NaN) for `q < 0`, otherwise
 /// `1 / ((1 + q) + sqrt(q (q + 2)))`, in the order written, one rounding per operation.
 fn refl_c_stable(q: f32) -> f32 {
     if q < 0.0 {
@@ -266,8 +266,8 @@ fn stable_guard() {
 }
 
 /// The input where `pg_body` is negative: `pg_body` (and the CPU reading of the original) give
-/// `-0.0078125`; `pg_body_stable` is positive and within 4 ULP of `0x36b36d2e`, the correctly
-/// rounded value of the real `R(q)` at that `q` (the research's exact oracle).
+/// `-0.0078125`; `pg_body_stable` gives exactly `0x36b36d2e`, the correctly rounded value of the
+/// real `R(q)` at that `q`, as `stable_counterexample` in the Lean model proves.
 #[test]
 fn stable_counterexample() {
     let (k, s) = (9.350_367_546_081_543_f32, 2.733_606_015_681_289e-5_f32);
@@ -277,8 +277,7 @@ fn stable_counterexample() {
     assert_eq!(orig::pg_body([k; 3], [s; 3]), [-0.007_812_5; 3]);
     let y = pg_body_stable(k, s);
     println!("pigment stable counterexample: pg_body {:e}, pg_body_stable {y:e} ({:08x})", pg_body(k, s), y.to_bits());
-    assert!(y > 0.0);
-    assert!(y.to_bits().abs_diff(0x36b3_6d2e) <= 4, "{y:e}");
+    assert_eq!(y.to_bits(), 0x36b3_6d2e, "{y:e}");
 }
 
 /// The order of an f32 (`f32::total_cmp` order as an integer), for distances in ULP.
