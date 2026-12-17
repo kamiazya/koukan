@@ -172,7 +172,10 @@ step_lean() {
     KoukanEvident.Pigment.kmGProgram_evalWith KoukanEvident.Pigment.kmBProgram_evalWith \
     KoukanEvident.Pigment.bodyProgram_evalWith KoukanEvident.Pigment.rust_evalF32 \
     KoukanEvident.Pigment.wgsl_evalF32 KoukanEvident.Pigment.wgsl_noConstArith \
-    KoukanEvident.Pigment.scale_of_unordered_first KoukanEvident.Pigment.scale_of_unordered_last; do
+    KoukanEvident.Pigment.scale_of_unordered_first KoukanEvident.Pigment.scale_of_unordered_last \
+    KoukanEvident.Pigment.kmStableRProgram_evalWith KoukanEvident.Pigment.kmStableGProgram_evalWith \
+    KoukanEvident.Pigment.kmStableBProgram_evalWith KoukanEvident.Pigment.bodyStableProgram_evalWith \
+    KoukanEvident.Pigment.stable_edges KoukanEvident.Pigment.stable_counterexample; do
     grep -qE "'$t' (depends on axioms|does not depend on any axioms)" out/axioms.txt \
       || { echo "$t is not printed by Axioms.lean" >&2; exit 1; }
     # From Lean v4.36, native_decide prints an auxiliary axiom <theorem>._native.native_decide.ax_*
@@ -487,7 +490,9 @@ step_cpu_neg() {
     "pond-night-weight|pond.rs|/fn envelope_pond_b/,/^}/s/(0.6) \\* (night)/(0.6000001) * (night)/|(0.6000001) * (night)|pond|matches_reading_with_generated_cbrt model_vectors_equal_generated"
     "pigment-ks-clamp|pigment.rs|/fn pg_ks/,/^}/s/(r) < (0.005)/(r) < (0.0051)/|(r) < (0.0051)|pigment|ks_every_bit_pattern model_vectors_equal_generated"
     "pigment-km-scale|pigment.rs|/fn pg_km_g/,/^}/s/let m4: f32 = if (b_g) < (b_b) { b_b } else { b_g };/let m4: f32 = b_g;/|let m4: f32 = b_g;|pigment|km_matches_reading model_vectors_equal_generated"
-    "pigment-body-floor|pigment.rs|/fn pg_body/,/^}/s/(s) < (0.0001)/(s) < (0.0002)/|(s) < (0.0002)|pigment|body_matches_reading model_vectors_equal_generated"
+    "pigment-body-floor|pigment.rs|/fn pg_body(/,/^}/s/(s) < (0.0001)/(s) < (0.0002)/|(s) < (0.0002)|pigment|body_matches_reading model_vectors_equal_generated"
+    "pigment-body-stable-guard|pigment.rs|/fn pg_body_stable(/,/^}/s/if (q) < (0.) {/if (q) < (-3.) {/|if (q) < (-3.) {|pigment|model_vectors_equal_generated stable_guard stable_matches_candidate_c"
+    "pigment-km-stable-root|pigment.rs|/fn pg_km_stable_g(/,/^}/s/((k) + (2.))/((k) + (2.01))/|((k) + (2.01))|pigment|model_vectors_equal_generated stable_matches_candidate_c"
   )
   for m in "${bmutants[@]}"; do
     IFS='|' read -r name file expr mark test want <<< "$m"
@@ -519,7 +524,7 @@ step_gpu() {
   fi
   cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml --target-dir out/target \
     --features gpu-test --test gpu -- --nocapture 2>&1 | tee out/gpu.txt | grep -E '^adapter|^gpu |test result'
-  grep -q 'test result: ok. 11 passed' out/gpu.txt
+  grep -q 'test result: ok. 12 passed' out/gpu.txt
 }
 
 step_gpu_neg() {
@@ -671,7 +676,7 @@ step_gpu_neg() {
   # only one named by the failure
   pgmutants=(
     "pigment-km-ks|km|/fn pg_km_r/,/^}/s/((2.) \* (a_c))/((2.01) * (a_c))/|pg_km_r"
-    "pigment-body-floor|body|/fn pg_body/,/^}/s/(s) < (0.0001)/(s) < (0.0002)/|pg_body"
+    "pigment-body-floor|body|/fn pg_body(/,/^}/s/(s) < (0.0001)/(s) < (0.0002)/|pg_body"
   )
   for m in "${pgmutants[@]}"; do
     IFS='|' read -r name kernel expr bad <<< "$m"
