@@ -232,13 +232,21 @@ step_gen() {
   sed "0,/\"rev\": \"[0-9a-f]\{40\}\"/s//\"rev\": \"$other\"/" lean/lake-manifest.json > out/neg-rev/lake-manifest.json
   grep -q "\"rev\": \"$other\"" out/neg-rev/lake-manifest.json \
     || { echo "evidentc negative control: the change was not applied" >&2; exit 1; }
-  (cd out/neg-rev && "$gen" sky-manifest) > out/neg-rev/sky-manifest.json
-  grep -q "\"evidentc\": \"git $other\"" out/neg-rev/sky-manifest.json \
-    || { echo "evidentc negative control: the manifest does not record the commit of lake-manifest.json" >&2; exit 1; }
+  local m kinds="manifest sky-manifest water-manifest sumi-manifest color-manifest brush-manifest
+    grading-manifest marks-manifest print-manifest pond-manifest pigment-manifest"
+  for m in $kinds; do
+    (cd out/neg-rev && "$gen" "$m") > "out/neg-rev/$m.json"
+    grep -q "\"evidentc\": \"git $other\"" "out/neg-rev/$m.json" \
+      || { echo "evidentc negative control: $m does not record the commit of lake-manifest.json" >&2; exit 1; }
+  done
   rm out/neg-rev/lake-manifest.json
-  if (cd out/neg-rev && "$gen" sky-manifest) > /dev/null 2>&1; then
-    echo "evidentc negative control: the generator wrote a manifest without lake-manifest.json" >&2; exit 1
-  fi
+  for m in $kinds; do
+    if (cd out/neg-rev && "$gen" "$m") > /dev/null 2> out/neg-rev/err.txt; then
+      echo "evidentc negative control: the generator wrote $m without lake-manifest.json" >&2; exit 1
+    fi
+    grep -q "cannot read the evidentc commit from lake-manifest.json" out/neg-rev/err.txt \
+      || { echo "evidentc negative control: $m failed for another reason" >&2; cat out/neg-rev/err.txt >&2; exit 1; }
+  done
   echo "evidentc negative controls: detected"
 }
 
