@@ -1801,3 +1801,53 @@ fn pigment_on_gpu() {
     }
     assert!(failed.is_empty(), "GPU pigment beyond the tolerance from the generated Rust: {failed:?}");
 }
+
+const PIGMENT_KM_STABLE: &str = "    output[o] = bitcast<u32>(pg_km_stable_r(a[0], a[1], a[2], a[3], a[4], a[5], a[6]));
+    output[o + 1u] = bitcast<u32>(pg_km_stable_g(a[0], a[1], a[2], a[3], a[4], a[5], a[6]));
+    output[o + 2u] = bitcast<u32>(pg_km_stable_b(a[0], a[1], a[2], a[3], a[4], a[5], a[6]));";
+const PIGMENT_BODY_STABLE: &str = "    output[o] = bitcast<u32>(pg_body_stable(a[0], a[3]));
+    output[o + 1u] = bitcast<u32>(pg_body_stable(a[1], a[4]));
+    output[o + 2u] = bitcast<u32>(pg_body_stable(a[2], a[5]));";
+
+/// The stable pigment functions (src/pigment.wesl) on the GPU against the generated Rust, on the
+/// inputs of `pigment_on_gpu` for `pg_km` and `pg_body`, and for `pg_body_stable` also on `s = 1`
+/// with `k` every 256th f32 from 0 to 2^17 (in range) and every 1024th negative f32 (edges, the
+/// guard). Asserts that the in-range results equal the generated Rust bit for bit (the measurement
+/// on lavapipe; not a bound); prints the edge results. PIGMENT_WESL replaces src/pigment.wesl.
+#[test]
+fn pigment_stable_on_gpu() {
+    use koukan_evident_rng::pigment::*;
+    let module = match std::env::var("PIGMENT_WESL") {
+        Ok(path) => std::fs::read_to_string(&path).expect("cannot read PIGMENT_WESL"),
+        Err(_) => include_str!("../src/pigment.wesl").to_string(),
+    };
+    let gpu = Gpu::new();
+    let f = |w: Vec<u32>| -> Vec<f32> { w.into_iter().map(f32::from_bits).collect() };
+    let [(km, km_edge), _, (mut body, mut body_edge)] = pigment_inputs();
+    let with_s1 = |ks: Vec<f32>| -> Vec<f32> {
+        ks.chunks(3).flat_map(|c| [c[0], *c.get(1).unwrap_or(&1.0), *c.get(2).unwrap_or(&1.0), 1.0, 1.0, 1.0]).collect()
+    };
+    body.extend(with_s1((0..=0x4800_0000u32).step_by(256).map(f32::from_bits).collect()));
+    body_edge.extend(with_s1((0..0x7F80_0000u32 / 1024).map(|i| f32::from_bits(0x8000_0000 | (i * 1024))).collect()));
+    let km_cpu = |x: &[f32]| -> Vec<f32> {
+        x.chunks_exact(7).flat_map(|a| [pg_km_stable_r(a[0], a[1], a[2], a[3], a[4], a[5], a[6]), pg_km_stable_g(a[0], a[1], a[2], a[3], a[4], a[5], a[6]), pg_km_stable_b(a[0], a[1], a[2], a[3], a[4], a[5], a[6])]).collect()
+    };
+    let body_cpu = |x: &[f32]| -> Vec<f32> { x.chunks_exact(6).flat_map(|a| [pg_body_stable(a[0], a[3]), pg_body_stable(a[1], a[4]), pg_body_stable(a[2], a[5])]).collect() };
+    let kernels: [(&str, u32, &str, &[&str], Vec<f32>, Vec<f32>, &dyn Fn(&[f32]) -> Vec<f32>); 2] = [
+        ("km", 7, PIGMENT_KM_STABLE, &["pg_km_stable_r", "pg_km_stable_g", "pg_km_stable_b"], km, km_edge, &km_cpu),
+        ("body", 6, PIGMENT_BODY_STABLE, &["pg_body_stable"], body, body_edge, &body_cpu),
+    ];
+    let mut failed = Vec::new();
+    for (name, inw, call, names, inputs, edges, cpu) in kernels {
+        for (set, x) in [("in-range", inputs), ("edges", edges)] {
+            let input: Vec<u32> = x.iter().map(|v| v.to_bits()).collect();
+            let n = x.len() / inw as usize;
+            let gen_gpu = f(gpu.run(&format!("{module}\n{ENTRY_HEADER}\n{}", pigment_entry(inw, 3, call)), &input, n, n * 3));
+            let stats = report_named(&format!("pigment stable {name} {set} generated-gpu-vs-cpu"), names, &gen_gpu, &cpu(&x));
+            if set == "in-range" {
+                failed.extend(stats.iter().zip(names.iter()).filter(|(s, _)| s.0 != 0).map(|(_, j)| *j));
+            }
+        }
+    }
+    assert!(failed.is_empty(), "GPU stable pigment differs from the generated Rust: {failed:?}");
+}
