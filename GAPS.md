@@ -2,8 +2,11 @@
 
 Each item is written so that it can be filed as an issue on its own. The items were found
 at evidentc revision `e2985cd300890e2b8b2af74e71a0d29d5f0ad3f9`; the project now builds on
-`3dfc1786ea788b0611f8b2b0d598423e96be17b3` (takakazu main, Lean v4.36.0; mathlib v4.36.0 for
-the package `lean/energy`). The previous pin `3aeb137` was on Lean v4.19.0. From `7b452cb` to
+`6c33f2d2f3336d46f8a89e7b2ab00f24894b5dd3` (takakazu main, Lean v4.36.0; mathlib v4.36.0 for
+the package `lean/energy`). From `3dfc178` to `6c33f2d` no Lean source of this project changed,
+and of the generated files only the evidentc commit in the manifests changed; in that range the
+binary32 model moved into the library evident (the former evident-std) and keeps its `Evidentc`
+names as aliases. The pin `3aeb137` was on Lean v4.19.0. From `7b452cb` to
 `3aeb137` only a proof inside evidentc changed (a lemma now taken from Lean core). Since the pin `010a406`, the
 library has `FExpr.maxNum` and `FExpr.minNum` with the semantics of Rust's `f32::max` and
 `f32::min` (#479, refs #453; items 37 and 44), `FExpr.selectLe` and `FExpr.step` (#473; #456

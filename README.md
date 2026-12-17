@@ -5,7 +5,7 @@ checked against the original Rust they were ported from.
 
 Eleven kernels are modelled in Lean 4 and emitted as Rust and WESL (plain WGSL) by `evidentc`, the
 code generator of [takakazu](https://github.com/kamiazya/takakazu) (pinned to commit
-`3dfc1786ea788b0611f8b2b0d598423e96be17b3` in `lean/lakefile.toml`). evidentc proves that the
+`6c33f2d2f3336d46f8a89e7b2ab00f24894b5dd3` in `lean/lakefile.toml`). evidentc proves that the
 emitted Rust and WGSL syntax trees compute what the Lean program computes; this repository proves
 that the Lean programs equal the models, and tests the generated code against the original
 implementation (the original koukan sources, commit `7f08981e`) on the CPU and on the GPU
