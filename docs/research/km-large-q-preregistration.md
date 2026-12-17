@@ -98,7 +98,8 @@ subnormal and so carries fewer than 24 significant bits.
 Separately from feeding `q` directly:
 
 * `pg_body(k, s)` with `q = k / max(s, 1e-4)`, binary32, where `1e-4` is the binary32 constant
-  `0x38d1b717` that the generated code uses. Samples (seed 2, printed):
+  `0x38d1b717` that the generated code uses. The generated code writes the floor as a selection
+  (`s < 1e-4 ? 1e-4 : s`), which differs from `max` only for a NaN `s`; E1 and E2 have finite `s`. Samples (seed 2, printed):
   * E1 (physical): `k` uniform in `[0, 10]`, `s` log-uniform in `[1e-5, 10]`, `10^6` pairs (as in #21);
   * E2 (extreme): `k` log-uniform over the positive normal binary32 range, `s` log-uniform over
     `[2^-149, max]`, `10^6` pairs, plus `k = max` with `s` in `{2^-149, 1e-4, 1, max}`.
@@ -123,6 +124,9 @@ Applicability check, done before any candidate is measured:
    (`q^2 <= 2^256`, far inside binary64), and on every rational `q` of E2 (below `2^142`, so
    `q^2 < 2^284`). Its relative error bound of #21 (`< 2^-50`) assumes no binary64 underflow, which
    holds because the smallest `R(q)` is about `2^-129` for binary32 `q` and about `2^-143` for E2.
+   For E2, rounding the rational `q` to binary64 first adds a relative error of at most `2^-53` to
+   `R(q)`, because the relative condition number of `R` is `q / sqrt(q^2 + 2q) <= 1`; the total stays
+   below `2^-49`, inside the tolerance `2^-44`.
 2. The midpoint test uses the relative tolerance `2^-44 R(q)`, as in #21's code. Since the binary64
    approximation is within `2^-50 R(q)` of `R(q)`, every input whose real value and approximation
    lie on different sides of a binary32 midpoint is caught by the test and decided exactly, whatever
@@ -178,7 +182,8 @@ The thresholds of the range-switched candidates are fixed here, not fitted.
   result is the result of one of its two base candidates, so the full table over all `τ` is assembled
   from the base candidates' results plus the inputs across each threshold.
 * Selection rule, fixed here: the smallest `τ` for which the candidate is valid on every domain T, N
-  and V1–V4. Smallest, because above `τ` the second form costs more operations (F and F2 one or two
+  and V1–V4, and also has no monotonicity violation over their union (K4 over the union, which
+  includes the pairs across the domain boundaries and across `τ`). Smallest, because above `τ` the second form costs more operations (F and F2 one or two
   divisions and an extra `sqrt` argument) or is less accurate near its threshold (P), so the first
   form, C, should cover as much as it can. If no `τ` qualifies, the one with the fewest invalid
   domains, then the smallest maximum ULP distance, is reported, marked as failing.
@@ -221,8 +226,6 @@ expected, the error allowed per range, the properties required (positivity, mono
 `0` and `+inf`, NaN on negatives), and what may not be assumed of the target (gradual underflow,
 NaN and infinity). It is a written analysis, not an implementation.
 
-
-
 ## Cost
 
 * Static: the number of each operation (`+`, `*`, `/`, `sqrt`, comparisons and selections) per
@@ -242,11 +245,14 @@ NaN and infinity). It is a written analysis, not an implementation.
   A mismatch stops the study until it is explained.
 * Planted oracle error: one input of N is given a wrong oracle value, one ULP off. That input is
   included in the decimal cross-check, and must show as a disagreement.
-* Planted candidate error, per domain: at one input where C is correct (distance 0), its result is
-  moved one ULP toward zero, and that input's distance must be reported as 1. At the input where C's
-  distance is largest, its result is moved one ULP further from the oracle, and the domain's maximum
-  must rise by exactly one. At one input where `C(q) < C(previous q)`, the result is set to
-  `C(previous q)`'s next value up, and one monotonicity violation must be reported.
+* Planted candidate error, per domain, on a copy of the domain's oracle array `RN(R(q))` (distance 0
+  everywhere and monotone by construction), not on a candidate, so that the control exists in every
+  domain, including those where a candidate returns 0 throughout. At one input the value is moved one
+  ULP toward zero, and that input's distance must be reported as 1. At another input it is moved one
+  ULP away from the oracle, and the reported maximum must be exactly 1. At one input that is not the
+  first of its domain and whose value is below its predecessor's, the value is set to the next binary32
+  value above its predecessor's, and the monotonicity count must be exactly 1. Each control is run on
+  a fresh copy.
 
 ## Out of scope
 
