@@ -1,0 +1,8 @@
+{
+ "kind": "cpu",
+ "part": "x",
+ "rows": 2000000,
+ "value-difference records": 0,
+ "per column and domain": {},
+ "counts (value, NaN payload) per column and domain": []
+}

@@ -1,0 +1,282 @@
+{
+ "CF@2^10": {
+  "total_nonfinite": 1000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 1000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CF@2^16": {
+  "total_nonfinite": 1000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 1000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CF@2^20": {
+  "total_nonfinite": 1000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 1000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CF@2^24": {
+  "total_nonfinite": 1000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 1000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CF@2^32": {
+  "total_nonfinite": 1000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 1000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CF@2^48": {
+  "total_nonfinite": 1000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 1000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CF@2^60": {
+  "total_nonfinite": 1000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 1000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CF2@2^10": {
+  "total_nonfinite": 1000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 1000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CF2@2^16": {
+  "total_nonfinite": 1000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 1000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CF2@2^20": {
+  "total_nonfinite": 1000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 1000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CF2@2^24": {
+  "total_nonfinite": 1000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 1000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CF2@2^32": {
+  "total_nonfinite": 1000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 1000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CF2@2^48": {
+  "total_nonfinite": 1000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 1000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CF2@2^60": {
+  "total_nonfinite": 1000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 1000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CD@2^10": {
+  "total_nonfinite": 2000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 2000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CD@2^16": {
+  "total_nonfinite": 2000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 2000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CD@2^20": {
+  "total_nonfinite": 2000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 2000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CD@2^24": {
+  "total_nonfinite": 2000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 2000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CD@2^32": {
+  "total_nonfinite": 2000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 2000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CD@2^48": {
+  "total_nonfinite": 2000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 2000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CD@2^60": {
+  "total_nonfinite": 2000000,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 2000000,
+    "n": 2000000
+   }
+  }
+ },
+ "CP@2^10": {
+  "total_nonfinite": 0,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 0,
+    "n": 2000000
+   }
+  }
+ },
+ "CP@2^16": {
+  "total_nonfinite": 0,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 0,
+    "n": 2000000
+   }
+  }
+ },
+ "CP@2^20": {
+  "total_nonfinite": 0,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 0,
+    "n": 2000000
+   }
+  }
+ },
+ "CP@2^24": {
+  "total_nonfinite": 0,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 0,
+    "n": 2000000
+   }
+  }
+ },
+ "CP@2^32": {
+  "total_nonfinite": 0,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 0,
+    "n": 2000000
+   }
+  }
+ },
+ "CP@2^48": {
+  "total_nonfinite": 0,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 0,
+    "n": 2000000
+   }
+  }
+ },
+ "CP@2^60": {
+  "total_nonfinite": 0,
+  "per_domain": {
+   "X": {
+    "inf": 0,
+    "nan": 0,
+    "n": 2000000
+   }
+  }
+ }
+}

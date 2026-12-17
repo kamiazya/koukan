@@ -1,0 +1,8 @@
+== sweep V2 V4 N V1 V3 T | numpy 2.5.3, python 3.13.18
+   swept V2 in 21s, 184 exact resolutions, r not finite/positive: 0
+   swept V4 in 29s, 31 exact resolutions, r not finite/positive: 0
+   swept N in 552s, 1122 exact resolutions, r not finite/positive: 0
+   swept V1 in 211s, 1267 exact resolutions, r not finite/positive: 0
+   swept V3 in 319s, 2714 exact resolutions, r not finite/positive: 0
+   swept T in 209s, 0 exact resolutions, r not finite/positive: 0
+   sweep finished in 1341s
