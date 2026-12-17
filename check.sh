@@ -10,6 +10,8 @@
 #   energy   The package lean/energy (the stability of the exact water step, mathlib): fetches
 #            the mathlib build cache, builds it and prints its axioms; fails on any axiom but
 #            propext, Classical.choice and Quot.sound.
+#   km-real  The package lean/km-real (the Kubelka–Munk reflectance over the real numbers,
+#            mathlib): as energy, with every theorem that Axioms.lean prints.
 #   gen      Regenerates the outputs into out/gen and fails if they differ from
 #            crates/generated, including cost.json (the static cost of the functions on words);
 #            negative control: a copy of cost.json with one count changed must differ. The
@@ -38,7 +40,7 @@
 #
 # Needs: elan (the Lean of lean/lean-toolchain), Rust 1.97.1, naga-cli 30.0.2, the crates of
 # crates/generated/Cargo.lock in the cargo cache (cargo fetch --locked; cargo runs with
-# --offline), for energy the network (the mathlib cache), and for the GPU steps the Vulkan
+# --offline), for energy and km-real the network (the mathlib cache), and for the GPU steps the Vulkan
 # loader and lavapipe (LVP_ICD overrides the ICD path).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -49,12 +51,12 @@ steps=()
 for a in "$@"; do
   case "$a" in
     --no-gpu) gpu=0 ;;
-    lean|energy|gen|naga|cpu|cpu-neg|gpu|gpu-neg|speed) steps+=("$a") ;;
+    lean|energy|km-real|gen|naga|cpu|cpu-neg|gpu|gpu-neg|speed) steps+=("$a") ;;
     *) echo "unknown argument: $a" >&2; exit 2 ;;
   esac
 done
 if [ "${#steps[@]}" = 0 ]; then
-  steps=(lean energy gen naga cpu cpu-neg)
+  steps=(lean energy km-real gen naga cpu cpu-neg)
   [ "$gpu" = 1 ] && steps+=(gpu gpu-neg)
   steps+=(speed)
 fi
@@ -191,6 +193,23 @@ step_energy() {
   [ "$(grep -c 'depends on axioms' out/energy-axioms.txt)" = 6 ] || { echo "expected 6 energy theorems" >&2; exit 1; }
   if grep 'depends on axioms' out/energy-axioms.txt | grep -v 'axioms: \[propext, Classical.choice, Quot.sound\]$'; then
     echo "an energy theorem depends on another axiom" >&2; exit 1
+  fi
+}
+
+step_km_real() {
+  echo "== lean/km-real (mathlib): the Kubelka–Munk reflectance over the reals"
+  (cd lean/km-real && lake exe cache get > /dev/null && lake build && lake env lean Axioms.lean) \
+    > out/km-real-axioms.txt 2>&1 \
+    || { cat out/km-real-axioms.txt; echo "lean/km-real failed" >&2; exit 1; }
+  grep 'depends on axioms' out/km-real-axioms.txt
+  local n
+  n=$(grep -c '^#print axioms' lean/km-real/Axioms.lean)
+  [ "$(grep -cE 'depends on axioms|does not depend on any axioms' out/km-real-axioms.txt)" = "$n" ] \
+    || { echo "expected $n km-real theorems" >&2; exit 1; }
+  # Any subset of the three standard axioms is allowed; anything else (sorryAx included) fails.
+  if grep 'depends on axioms' out/km-real-axioms.txt | sed 's/.*depends on axioms: \[\(.*\)\]$/\1/' \
+      | tr ',' '\n' | tr -d ' ' | grep -vxE 'propext|Classical\.choice|Quot\.sound'; then
+    echo "a km-real theorem depends on another axiom" >&2; exit 1
   fi
 }
 
