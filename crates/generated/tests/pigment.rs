@@ -266,8 +266,9 @@ fn stable_guard() {
 }
 
 /// The input where `pg_body` is negative: `pg_body` (and the CPU reading of the original) give
-/// `-0.0078125`; `pg_body_stable` gives exactly `0x36b36d2e`, the correctly rounded value of the
-/// real `R(q)` at that `q`, as `stable_counterexample` in the Lean model proves.
+/// `-0.0078125`; `pg_body_stable` gives exactly `0x36b36d2e`, as `stable_counterexample` in the Lean
+/// model proves. That this is the correctly rounded value of the real `R(q)` at that `q` was
+/// computed with exact arithmetic outside this repository; it is not proven here.
 #[test]
 fn stable_counterexample() {
     let (k, s) = (9.350_367_546_081_543_f32, 2.733_606_015_681_289e-5_f32);

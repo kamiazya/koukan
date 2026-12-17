@@ -21,7 +21,10 @@ def pigmentRustModule : String :=
   "//! Lean model by koukan-evident through the shared IR of evidentc; do not edit. Claims:\n" ++
   "//! pigment-manifest.json.\n" ++
   "//! `pg_km_stable_r`, `_g`, `_b` and `pg_body_stable`: the same with the reflectance written\n" ++
-  "//! `q < 0 ? sqrt(q) : 1 / ((1 + q) + sqrt(q (q + 2)))`, without the cancellation at large `q`.\n\n" ++
+  "//! `q < 0 ? sqrt(q) : 1 / ((1 + q) + sqrt(q (q + 2)))`, without the cancellation at large `q`.\n" ++
+  "//! Accuracy (tested, not proven): for `q` in [0, 2^17], at most 4 ULP from the real reflectance\n" ++
+  "//! (measured maximum 2 ULP). Above about `q = 1.84e19`, `q (q + 2)` overflows and the result is\n" ++
+  "//! `+0` instead of about `1 / (2 q)`. The functions above them are unchanged and stay the default.\n\n" ++
   "\n\n".intercalate (programs.map fun (n, p) => "#[must_use]\n" ++ (rust n p).print) ++ "\n"
 
 def pigmentWeslModule : String :=
@@ -30,7 +33,10 @@ def pigmentWeslModule : String :=
   "// koukan-evident through the shared IR of evidentc; do not edit. Claims: pigment-manifest.json.\n" ++
   "// WGSL only; no WESL-only syntax.\n" ++
   "// pg_km_stable_r, _g, _b and pg_body_stable: the same with the reflectance written\n" ++
-  "// q < 0 ? sqrt(q) : 1 / ((1 + q) + sqrt(q (q + 2))), without the cancellation at large q.\n\n" ++
+  "// q < 0 ? sqrt(q) : 1 / ((1 + q) + sqrt(q (q + 2))), without the cancellation at large q.\n" ++
+  "// Accuracy (tested, not proven): for q in [0, 2^17], at most 4 ULP from the real reflectance\n" ++
+  "// (measured maximum 2 ULP). Above about q = 1.84e19, q (q + 2) overflows and the result is +0\n" ++
+  "// instead of about 1 / (2 q). The functions above them are unchanged and stay the default.\n\n" ++
   "\n\n".intercalate (programs.map fun (n, p) => (wgsl n p).print) ++ "\n"
 
 /-- The edge values of the vectors: NaN, `+inf`, `-inf`, `-0`. -/
@@ -146,7 +152,7 @@ def pigmentClaims : List Claim := [
   ⟨"stable_edges", .proven, "KoukanEvident.Pigment.stable_edges (decide +kernel, no Lean.ofReduceBool)",
     "under Binary32.rne the stable reflectance is +0 at q = +inf, 1 at q = +0 and q = -0, and a NaN at a NaN, at -1, at the negative number nearest zero and at -inf"⟩,
   ⟨"stable_counterexample", .proven, "KoukanEvident.Pigment.stable_counterexample (decide +kernel, no Lean.ofReduceBool)",
-    "under Binary32.rne, at k = 9.350367546081543 (0x41159B1B) and s = 2.733606015681289e-05 (0x37E54FBE), q = 93503.68 (0x47B69FD7), pg_body is -0.0078125 (0xBC000000) and pg_body_stable is 0x36B36D2E (5.347326e-06), which crate/tests/pigment.rs stable_counterexample takes, from the research measurement, as the correctly rounded real value (not proven here)"⟩,
+    "under Binary32.rne, at k = 9.350367546081543 (0x41159B1B) and s = 2.733606015681289e-05 (0x37E54FBE), q = 93503.68 (0x47B69FD7), pg_body is -0.0078125 (0xBC000000) and pg_body_stable is 0x36B36D2E (5.347326e-06), which crate/tests/pigment.rs stable_counterexample asserts bit for bit; that it is the correctly rounded real value was computed with exact arithmetic outside this repository (not proven here)"⟩,
   ⟨"stable_reading_cpu", .tested,
     "crate/tests/pigment.rs stable_matches_candidate_c, stable_guard, stable_counterexample, stable_error_on_a_grid (cargo test --release, rustc 1.97.1, x86_64-unknown-linux-gnu)",
     "pg_body_stable(q, 1) equals the hand-written f32 candidate C with its guard bit for bit on every f32 bit pattern q (NaN: both NaN); pg_body_stable and pg_km_stable_r, _g, _b equal it at the ratio of the CPU reading of the original on the in-range and edge inputs of reading_cpu; the guard values of stable_edges and NaN at the negative values tried; on every 64th f32 q in [0, 2^17] pg_body_stable(q, 1) is in (0, 1], never increases, and is at most 4 ULP from the real R(q) evaluated in f64 and rounded to f32 (an approximate oracle; a measurement on these inputs, not a bound)"⟩,
@@ -156,7 +162,9 @@ def pigmentClaims : List Claim := [
     "crate/tests/gpu.rs pigment_stable_on_gpu (cargo test --release --features gpu-test, wgpu 30.0.2, Vulkan) on Mesa lavapipe: mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter llvmpipe (LLVM 20.1.2, 256 bits); in-range inputs: pg_km_stable_r, _g, _b on the 1,095,451 in-range inputs of cpu_gpu_measured, pg_body_stable on its 1,481,253 values and on s = 1 with k every 256th f32 bit pattern from 0 to 2^17 (6,199,848 results in all); edge inputs: 279,936 for pg_km_stable, 2,089,011 results for pg_body_stable (the 49 pairs and every 1024th negative f32 bit pattern at s = 1)",
     "the generated WESL equals the generated Rust bit for bit on every one of these results, the edge inputs included (NaN: both NaN; asserted on the in-range inputs, printed on the edge inputs), so lavapipe returned a NaN for every negative q tried"⟩,
   ⟨"stable_sqrt_of_negative_on_gpu", .unknown, "not established beyond lavapipe",
-    "the guard returns sqrt(q) for q < 0, a NaN under IEEE 754 and in Rust; WGSL does not guarantee a NaN for sqrt outside its domain, so on another driver the WESL's value there may differ"⟩,
+    "the guard returns sqrt(q) for q < 0, a NaN under IEEE 754 and in Rust; WGSL does not guarantee a NaN for sqrt outside its domain and lets an implementation assume that no value is a NaN or an infinity, so on another driver the WESL's value for q < 0, q = +inf or a NaN may differ"⟩,
+  ⟨"stable_large_q", .unknown, "not established; pinned by the vectors at q = 2^100 only",
+    "above about q = 1.84e19 (the square root of the largest f32) q * (q + 2) overflows to +inf and pg_body_stable and pg_km_stable_r, _g, _b return +0, where the real reflectance is about 1 / (2 q); the distance from the real value for q in (2^17, 1.84e19] is not measured here"⟩,
   ⟨"stable_negative_controls", .tested, "check.sh, on copies of the generated files",
     "CPU: the guard q < 0 -> q < -3 in pg_body_stable fails exactly model_vectors_equal_generated, stable_guard and stable_matches_candidate_c; k + 2 -> k + 2.01 under the square root of pg_km_stable_g fails exactly model_vectors_equal_generated and stable_matches_candidate_c"⟩,
   ⟨"not_ported", .unknown, "not ported",

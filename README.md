@@ -430,7 +430,8 @@ The existing functions are unchanged and stay the default.
 | Positive, at most 1, never increasing, at most 4 ULP from the real `R(q)` | test | every 64th `f32` `q` in [0, 2^17] (`f64` oracle; measured maximum 2 ULP; not a bound) |
 | GPU (lavapipe) vs generated Rust | test | bit for bit on 6,199,848 in-range results of `pg_body_stable` and 1,095,451 in-range inputs of `pg_km_stable_*`; the 2,089,011 and 279,936 edge results are printed, not compared |
 | On other GPUs: `sqrt` of a negative value is a NaN, `+inf` gives `+0`, a NaN gives a NaN | unknown | WGSL lets an implementation assume no NaN or infinity |
-| The real value for `q` above about `1.84e19` | unknown | the result is `+0` there (overflow of `q (q + 2)`) |
+| Accuracy for `q` in (2^17, 1.84e19] | unknown | not measured in this repository |
+| The real value for `q` above about `1.84e19` | unknown | the result is `+0` there (overflow of `q (q + 2)`), where the real value is about `1 / (2 q)`; the vectors pin `q = 2^100` only |
 
 ## Measurements (printed, not asserted)
 
