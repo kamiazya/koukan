@@ -1,18 +1,21 @@
 # Pre-registration: the stable reflectance at large and extreme inputs, and range-switched realisations
 
-This file fixes the candidates, domains, oracle and acceptance criteria of the study for issue #28
+This file fixes the candidates, domains, oracle and acceptance criteria of the study for the issue "Stable reflectance for very large q: compare the C, D and F forms and range-switched realisations" (#28)
 before any of the new candidates is measured. It is not edited after the measurements start; a
 deviation is reported as a deviation in the results document,
-`docs/research/km-large-q.md`.
+`docs/research/km-large-q.md`. Revision 2 (before any measurement) applies the corrections of an
+independent review of revision 1.
 
 Baseline: `main` at `69622a0`. Nothing in `crates/generated`, the manifests, the vectors, the Lean
 models or any default changes. Every candidate is research code beside the existing functions.
 
-Earlier study: #21 measured A, B, C, D and a hybrid E exhaustively over `q` in `[0, 2^17]` (the
-domain N below) and over every finite `q > 2^17`, with an exact oracle. This study reuses that
-oracle after the applicability check below. The candidate code of A, C and D is unchanged, so the
-numbers of #21 for them are a reference: they are reproduced on fixed slices (negative controls,
-below), and a mismatch stops the study.
+Earlier study: the research Draft "Numerically stable Kubelka–Munk reflectance" (#21) measured
+A, B, C, D and a hybrid E exhaustively over `q` in `[0, 2^17]` and over every finite `q > 2^17`,
+with an exact oracle. This study reuses that oracle after the applicability check below, and
+extends it to rational `q` for the path from `k` and `s`. A, C and D are measured again on every
+domain, because the domains, the measures and the range-switched candidates are new, and running
+them in the same harness is cheaper than joining two harnesses; #21's numbers are reproduced on
+fixed slices (negative controls), and a mismatch stops the study.
 
 ## The function
 
@@ -44,7 +47,7 @@ against Rust `f32` on x86_64 on the vectors described below.
 | D | `1 / ((1 + q) + sqrt(q)*sqrt(q + 2))` | |
 | F | `r / ((1 + r) + sqrt(1 + u))` with `r = 1/q`, `u = 2/q` | as proposed, for `q > 0` |
 | F2 | `r / ((1 + r) + sqrt(1 + 2*r))` with `r = 1/q` | F with one division fewer |
-| P | `0.5 / (1 + q)` | an asymptotic form, only for large `q`; `R(q) = 1/(2(1+q)) + O(q^-3)` |
+| P | `0.5 / (1 + q)` | an asymptotic form, for large `q` only; `R(q) = 1/(2(1+q)) + O(q^-3)` (an argument, not proven) |
 
 Range-switched candidates, with a threshold `τ` (chosen as described under "Thresholds"):
 
@@ -60,6 +63,12 @@ Negative control candidate NC: C with the `+` before `sqrt` replaced by `-`.
 No other candidate is added after a measurement. A candidate proposed later is a new study with its
 own pre-registration.
 
+Every candidate is measured on every domain, and a failure is reported as a failure. Known in
+advance from the formulas, and stated here so that they are not read as findings: F and F2 are NaN
+at `q = ±0` (`1/0` is infinite) and lose `r = 1/q` to infinity for subnormal `q` and near
+`2^-128`; P is far from `R(q)` for small `q`, so it is only meaningful inside the range-switched
+candidates.
+
 ## Domains
 
 The domains are disjoint unless stated, and each is reported on its own. N, T and the V domains are
@@ -73,25 +82,32 @@ measured exhaustively, every binary32 value in them; the samples are named as sa
 | V1 | every `q` in `(2^17, 2^62)` | exhaustive |
 | V2 | every `q` in `[2^62, 2^66)` (the overflow boundary of `q*(q + 2)`, near `2^64`) | exhaustive |
 | V3 | every `q` in `[2^66, 2^125)` (`R(q)` normal) | exhaustive |
-| V4 | every finite `q` in `[2^125, max]` (`R(q)` subnormal; the overflow boundary of the denominator's sum near `2^127`) | exhaustive |
+| V4 | every finite `q` in `[2^125, max]` (`RN(R(q))` subnormal except at `q = 2^125` itself; the overflow boundary of the denominator's sum near `2^127`) | exhaustive |
 | X | `+inf`, `-inf`, NaN (5 payloads), negative values (the #21 sample: `10^6` in `(-2, 0)` and `10^6` in `[-2^17, -2]`, seed 1) | listed |
 
 Where intermediates leave the binary32 range, the boundary between "fine" and "overflowed" is
 located exactly by bisection over binary32 values and reported for each candidate (the smallest `q`
 at which each intermediate is infinite, and the smallest at which the result is wrong).
 
+Loss of information that is not an overflow is recorded too, per candidate and domain: the first `q`
+from which `1 + q == q` and `q + 2 == q` (absorption), and the range where `r = 1/q` (F, F2) is
+subnormal and so carries fewer than 24 significant bits.
+
 ### From the original inputs
 
 Separately from feeding `q` directly:
 
-* `pg_body(k, s)` with `q = k / max(s, 1e-4)`, binary32. Samples (seed 2, printed):
+* `pg_body(k, s)` with `q = k / max(s, 1e-4)`, binary32, where `1e-4` is the binary32 constant
+  `0x38d1b717` that the generated code uses. Samples (seed 2, printed):
   * E1 (physical): `k` uniform in `[0, 10]`, `s` log-uniform in `[1e-5, 10]`, `10^6` pairs (as in #21);
   * E2 (extreme): `k` log-uniform over the positive normal binary32 range, `s` log-uniform over
     `[2^-149, max]`, `10^6` pairs, plus `k = max` with `s` in `{2^-149, 1e-4, 1, max}`.
 * For E2 the loss in the `q` step is reported apart from the reflectance step: the inputs where
   `q` is infinite although `k / max(s, 1e-4)` is finite over the reals, and where it is zero
   although the real quotient is positive. For those inputs the oracle is still `RN(R(q_real))`,
-  computed from the exact rational quotient, so the loss is visible.
+  computed from the exact rational quotient `k / max(s, 1e-4)` (which can exceed the binary32
+  range, up to about `2^141`), so the loss is visible. The oracle is extended to rational `q` for
+  this (see the applicability check).
 * `pg_km`'s path is not repeated: its `k` stays in about `[1.26e-5, 99.0025]` (#21), inside N.
 
 ## Oracle
@@ -103,16 +119,22 @@ midpoint. The exact test: for a rational `m <= 1 + q`, `R(q) >= m` iff `(1 + q -
 
 Applicability check, done before any candidate is measured:
 
-1. The binary64 approximation is finite and nonzero on every finite binary32 `q >= 0` (`q^2 <= 2^256`,
-   far inside binary64). Its relative error bound of #21 (`< 2^-50`) assumes no binary64 underflow,
-   which holds because the smallest `R(q)` is about `2^-129`.
-2. A subnormal binary32 result has a coarser grid, so the midpoint test there uses the absolute
-   distance to the subnormal midpoints; `2^-44` relative to `R(q)` is finer than that grid, so the
-   test stays conservative. This is checked on every input of V4 and on `10^4` random inputs
-   by comparing against the decimal cross-check below.
-3. Independent cross-check: on `10^4` random inputs of each of N, T and V1–V4, and on every
-   input printed in a table, `R(q)` is evaluated with `decimal` from the ORIGINAL form, with
-   `100 + 2 log10(max(q, 1))` digits, rounded to binary32 with subnormals, and must agree.
+1. The binary64 approximation is finite and nonzero on every finite binary32 `q >= 0`
+   (`q^2 <= 2^256`, far inside binary64), and on every rational `q` of E2 (below `2^142`, so
+   `q^2 < 2^284`). Its relative error bound of #21 (`< 2^-50`) assumes no binary64 underflow, which
+   holds because the smallest `R(q)` is about `2^-129` for binary32 `q` and about `2^-143` for E2.
+2. The midpoint test uses the relative tolerance `2^-44 R(q)`, as in #21's code. Since the binary64
+   approximation is within `2^-50 R(q)` of `R(q)`, every input whose real value and approximation
+   lie on different sides of a binary32 midpoint is caught by the test and decided exactly, whatever
+   the spacing of the binary32 grid there, subnormal results included. The exact decision is
+   extended from binary32 `q` to rational `q` (the same comparison `(1 + q - m)^2 >= q^2 + 2q`,
+   with `q` a `Fraction`).
+3. Independent cross-check: on `10^4` random inputs of each of N, T, V1–V4 and E2, on every input
+   printed in a table, and on every input where a negative control plants an error, `R(q)` is
+   evaluated with `decimal` from the ORIGINAL form with `100 + 2 log10(max(q, 1))` digits, converted
+   to a `Fraction`, and rounded directly to the binary32 grid (subnormals on the `2^-149` grid, ties
+   to even), never through binary64, and must agree. Inputs where `R(q)` is exactly a binary32
+   value or a midpoint (for example `R(1/4) = 1/2`) are decided by the exact comparison and counted.
 
 ## Measures
 
@@ -136,30 +158,34 @@ The criteria are per candidate and per domain. Nothing is pooled across domains.
 |---|---|---|
 | K1 | maximum ULP distance `<= 4` | N (the existing criterion), T, V1, V2, V3 |
 | K1s | maximum ULP distance `<= 4` subnormal ULPs | V4 |
-| K2 | no negative result | every domain |
-| K3 | no zero result (`RN(R(q))` is positive for every finite `q >= 0`) | every domain |
+| K2 | no negative result | Z, T, N, V1–V4 |
+| K3 | no zero result (`RN(R(q))` is positive for every finite `q >= 0`) | Z, T, N, V1–V4 |
 | K4 | monotone: no violation between consecutive inputs, including across a threshold | each of N, T, V1–V4, and over their union |
 | K5 | no NaN or infinite result | Z, T, N, V1–V4 |
 | K6 | `+0` and `-0` give 1; `+inf` gives `+0`; NaN gives NaN; every negative input gives NaN (guarded forms) | Z, X |
 
-A candidate is "valid on a domain" when K1 (or K1s), K2, K3, K4 and K5 hold there. The result is
-the table of valid domains per candidate; no candidate is declared the winner by this file.
+A candidate is "valid on a domain" when every criterion listed for that domain holds there: K1 (or
+K1s), K2, K3, K4 and K5 on T, N and V1–V4; K2, K3, K5 and K6 on Z (both values must give exactly 1);
+K6 on X. The result is the table of valid domains per candidate; no candidate is declared the winner
+by this file.
 
 ## Thresholds
 
-The thresholds of the range-switched candidates are not set from the measurements of their own
-evaluation data.
+The thresholds of the range-switched candidates are fixed here, not fitted.
 
-* Candidate thresholds: `τ` in `{2^10, 2^16, 2^20, 2^24, 2^32, 2^48, 2^60}`. These are fixed here.
-* Exploration set: the binary32 values whose bit pattern has a least significant bit of 0, in N, V1,
-  V2, V3 and V4.
-* Selection rule, applied to the exploration set only: the smallest `τ` such that the candidate meets
-  K1 to K5 on every domain of the exploration set. If no `τ` qualifies, the one with the fewest
-  violated domains, and then the smallest maximum ULP distance, is selected and reported as
-  failing.
-* Evaluation: the selected `τ` is then evaluated on every input, including the odd bit patterns, and
-  across the threshold (the 2^16 consecutive inputs on each side). Both the exploration and the
-  evaluation results are reported.
+* Candidate thresholds: `τ` in `{2^10, 2^16, 2^20, 2^24, 2^32, 2^48, 2^60}`.
+* Every `τ` is evaluated on every input of every domain. This is cheap: a range-switched candidate's
+  result is the result of one of its two base candidates, so the full table over all `τ` is assembled
+  from the base candidates' results plus the inputs across each threshold.
+* Selection rule, fixed here: the smallest `τ` for which the candidate is valid on every domain T, N
+  and V1–V4. Smallest, because above `τ` the second form costs more operations (F and F2 one or two
+  divisions and an extra `sqrt` argument) or is less accurate near its threshold (P), so the first
+  form, C, should cover as much as it can. If no `τ` qualifies, the one with the fewest invalid
+  domains, then the smallest maximum ULP distance, is reported, marked as failing.
+* An exploration and evaluation split over neighbouring binary32 values would not be independent for
+  a deterministic, smooth function and is not used. The independent checks of the selected `τ` are
+  the paths and targets that did not take part in the selection: the `pg_body` samples E1 and E2, the
+  Rust `f32` run and the lavapipe run.
 
 ## CPU and GPU
 
@@ -177,6 +203,25 @@ evaluation data.
   for every input. For each input it is recorded whether the unselected branch produced an infinity
   or a NaN. That is harmless in IEEE arithmetic, but under the no-NaN/infinity assumption the
   compiler may use it.
+* Flush to zero, emulated on the CPU: every candidate is also run with subnormal inputs and
+  subnormal intermediate and final results replaced by zero of the same sign (numpy, after each
+  operation), on T, V4 and the E2 sample, and compared with the gradual-underflow results. This shows
+  what an FTZ target would do; it does not show that any target does it.
+* Branch and select on the CPU: each range-switched candidate is also written in Rust with `if` and
+  with an arithmetic select (both branches computed, then chosen), and timed on inputs in order and on
+  the same inputs shuffled (seed 3), to separate the cost of branch misprediction.
+* Pinned versions, recorded with the results: Python, numpy, rustc, wgpu, Mesa, LLVM, the lavapipe
+  adapter string, and the CPU model.
+
+## How the requirement is expressed
+
+The results document records, for each valid realisation, what a compiler (here: the generator)
+would need to be told to choose it: the mathematical function and its domain, the input range
+expected, the error allowed per range, the properties required (positivity, monotonicity, values at
+`0` and `+inf`, NaN on negatives), and what may not be assumed of the target (gradual underflow,
+NaN and infinity). It is a written analysis, not an implementation.
+
+
 
 ## Cost
 
@@ -190,16 +235,18 @@ evaluation data.
 
 ## Negative controls
 
-* NC must fail K1 on N.
+* NC must fail K1 on N. It fails grossly, so it only checks that the harness reports failures at all.
 * A must reproduce `pg_body(9.350367546081543, 2.733606015681289e-05) = -0.0078125`.
-* Reproduction of #21 on fixed slices: the maximum ULP distance of A, C and D on the band `[1, 16)` (#21:
-  1,367, 3, 3), and the number of zero results of C on `[2^64, 2^126)` (#21: all 520,093,696). A
-  mismatch stops the study until it is explained.
-* Planted oracle error: one input of N given a wrong oracle value, one ULP off, must show up as a
-  disagreement in the decimal cross-check.
-* One deliberately wrong candidate result per domain (the result `nextafter` toward zero at one input
-  that is otherwise correct) must raise the ULP maximum by one, and must show as a monotonicity
-  violation where it breaks the order.
+* Reproduction of #21 on fixed slices: the maximum ULP distance of A, C and D on the band `[1, 16)`
+  (#21: 1,367, 3, 3), and the number of zero results of C on `[2^64, 2^126)` (#21: all 520,093,696).
+  A mismatch stops the study until it is explained.
+* Planted oracle error: one input of N is given a wrong oracle value, one ULP off. That input is
+  included in the decimal cross-check, and must show as a disagreement.
+* Planted candidate error, per domain: at one input where C is correct (distance 0), its result is
+  moved one ULP toward zero, and that input's distance must be reported as 1. At the input where C's
+  distance is largest, its result is moved one ULP further from the oracle, and the domain's maximum
+  must rise by exactly one. At one input where `C(q) < C(previous q)`, the result is set to
+  `C(previous q)`'s next value up, and one monotonicity violation must be reported.
 
 ## Out of scope
 
