@@ -22,9 +22,10 @@ def pigmentRustModule : String :=
   "//! pigment-manifest.json.\n" ++
   "//! `pg_km_stable_r`, `_g`, `_b` and `pg_body_stable`: the same with the reflectance written\n" ++
   "//! `q < 0 ? sqrt(q) : 1 / ((1 + q) + sqrt(q (q + 2)))`, without the cancellation at large `q`.\n" ++
-  "//! Accuracy (tested, not proven): for `q` in [0, 2^17], at most 4 ULP from the real reflectance\n" ++
-  "//! (measured maximum 2 ULP). Above about `q = 1.84e19`, `q (q + 2)` overflows and the result is\n" ++
-  "//! `+0` instead of about `1 / (2 q)`. The functions above them are unchanged and stay the default.\n\n" ++
+  "//! Accuracy (tested, not proven): on every 64th `f32` `q` in [0, 2^17], at most 4 ULP from an `f64`\n" ++
+  "//! oracle of the real reflectance (measured maximum 2 ULP). Above about `q = 1.84e19`, `q (q + 2)`\n" ++
+  "//! overflows and the result is `+0` instead of about `1 / (2 q)`. The functions above them are\n" ++
+  "//! unchanged and stay the default.\n\n" ++
   "\n\n".intercalate (programs.map fun (n, p) => "#[must_use]\n" ++ (rust n p).print) ++ "\n"
 
 def pigmentWeslModule : String :=
@@ -34,9 +35,10 @@ def pigmentWeslModule : String :=
   "// WGSL only; no WESL-only syntax.\n" ++
   "// pg_km_stable_r, _g, _b and pg_body_stable: the same with the reflectance written\n" ++
   "// q < 0 ? sqrt(q) : 1 / ((1 + q) + sqrt(q (q + 2))), without the cancellation at large q.\n" ++
-  "// Accuracy (tested, not proven): for q in [0, 2^17], at most 4 ULP from the real reflectance\n" ++
-  "// (measured maximum 2 ULP). Above about q = 1.84e19, q (q + 2) overflows and the result is +0\n" ++
-  "// instead of about 1 / (2 q). The functions above them are unchanged and stay the default.\n\n" ++
+  "// Accuracy (tested, not proven): on every 64th f32 q in [0, 2^17], at most 4 ULP from an f64\n" ++
+  "// oracle of the real reflectance (measured maximum 2 ULP). Above about q = 1.84e19, q (q + 2)\n" ++
+  "// overflows and the result is +0 instead of about 1 / (2 q) (in IEEE 754; on other GPUs\n" ++
+  "// unknown). The functions above them are unchanged and stay the default.\n\n" ++
   "\n\n".intercalate (programs.map fun (n, p) => (wgsl n p).print) ++ "\n"
 
 /-- The edge values of the vectors: NaN, `+inf`, `-inf`, `-0`. -/
@@ -160,7 +162,7 @@ def pigmentClaims : List Claim := [
     "the model's bits equal the generated Rust's on the 2339 results of pg_km_stable_r, _g, _b and pg_body_stable (NaN: both NaN)"⟩,
   ⟨"stable_cpu_gpu_measured", .tested,
     "crate/tests/gpu.rs pigment_stable_on_gpu (cargo test --release --features gpu-test, wgpu 30.0.2, Vulkan) on Mesa lavapipe: mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter llvmpipe (LLVM 20.1.2, 256 bits); in-range inputs: pg_km_stable_r, _g, _b on the 1,095,451 in-range inputs of cpu_gpu_measured, pg_body_stable on its 1,481,253 values and on s = 1 with k every 256th f32 bit pattern from 0 to 2^17 (6,199,848 results in all); edge inputs: 279,936 for pg_km_stable, 2,089,011 results for pg_body_stable (the 49 pairs and every 1024th negative f32 bit pattern at s = 1)",
-    "the generated WESL equals the generated Rust bit for bit on every one of these results, the edge inputs included (NaN: both NaN; asserted on the in-range inputs, printed on the edge inputs), so lavapipe returned a NaN for every negative q tried"⟩,
+    "the generated WESL equals the generated Rust bit for bit on every in-range result (NaN: both NaN; asserted); the edge results are printed, not compared"⟩,
   ⟨"stable_sqrt_of_negative_on_gpu", .unknown, "not established beyond lavapipe",
     "the guard returns sqrt(q) for q < 0, a NaN under IEEE 754 and in Rust; WGSL does not guarantee a NaN for sqrt outside its domain and lets an implementation assume that no value is a NaN or an infinity, so on another driver the WESL's value for q < 0, q = +inf or a NaN may differ"⟩,
   ⟨"stable_large_q", .unknown, "not established; pinned by the vectors at q = 2^100 only",
