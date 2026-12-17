@@ -120,7 +120,9 @@ the maximum absolute and relative error against the binary64 approximation (fini
 counts of negative, zero, NaN and infinite results; monotonicity violations between consecutive
 binary32 inputs. A NaN result has no ULP distance: it is counted under NaN and makes K1 fail. In V4
 one ULP is the subnormal spacing `2^-149`. The full generated tables, with the first input of each
-failure, are `research/km-large-q/results/tables.md`.
+failure, are `research/km-large-q/results/tables.md`. Its monotonicity positions come from the
+stored segments and may name either element of a pair; `research/km-large-q/results/README.md`
+gives the rule that converts them to the pair's first element, the convention used in this text.
 
 #### T: subnormal `q` and `[2^-126, 2^-100)` (226,492,415 inputs)
 
