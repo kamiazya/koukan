@@ -25,14 +25,21 @@ operands times `1 + δ` with `|δ| ≤ u`. It proves, for `q ≥ 0`:
 * `rho32_le`: `7/2 u + 7 u² ≤ 3.5000005 u` for `u = 2^-24`;
 * `reflC_roundoff32_rel`: the bound in the shape `y = reflC q · (1 + δ)`, `|δ| ≤ 7/2 u + 7 u²`.
 
-**This is conditional on the per-operation model.** Nothing here is about the bits of `f32`.
-The model is what a correctly rounded operation gives when its exact result is a normal number
-(the magnitude is in `[2^-126, 2^127)`). It is not established here that a particular
-implementation (a CPU, a GPU, a compiler) computes each operation in that way, nor that the
-intermediates of a given `q` are normal: at `q = 0` and for subnormal or very small `q` the
-product `q * a` is zero or subnormal, and for `q` above about `2^63.4` it overflows, and the
-hypotheses then do not describe the computation. The bound is relative to `reflC q`, not in
-units in the last place.
+**This is conditional on the per-operation model.** Nothing here is about the bits of `f32`, and
+it is not established here that a particular implementation (a CPU, a GPU, a compiler) computes
+each operation with a correctly rounded result. It covers only the reflectance step from a `q`
+that is already a number `≥ 0`; how `q` itself was computed is outside it.
+
+Where the model holds for a correctly rounded binary32 implementation with gradual underflow:
+
+* For `q = 0` every operation is exact (`δ = 0`), and for a subnormal `q` the product `q * 2` is
+  exact and the other operations have normal results, so the model holds there too. A proof from
+  bit-level lemmas that require a normal exact result (magnitude in `[2^-126, 2^128)`) has to treat
+  these inputs separately. A target that flushes subnormals to zero is not covered.
+* At the top, `q * (q + 2)` overflows at about `q = 2^64`. Above that the model does not hold, and
+  the computed value is `+0`.
+
+The bound is relative to `reflC q`, not in units in the last place.
 
 The constant comes from `√(q (q + 2)) ≤ 1 + q`: the sum `d + c` weights the more accurate term
 `d` (one rounding) at least as much as `c` (three roundings), so it carries a relative error of
