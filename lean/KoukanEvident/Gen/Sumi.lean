@@ -108,6 +108,9 @@ def sumiClaims : List Claim := [
     "anything about the rest of fs_sumi (the ink density v, the wash, the paper fibre, the seal)"⟩
 ]
 
+-- No two claims share an id (evidentc's `claimsWellFormed`; no build-profile claims here).
+#guard claimsWellFormed sumiClaims []
+
 def sumiManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
     ("model", Json.str "the ink of koukan-art's sumi medium (fs_sumi): color = paper * wash * exp(-v * log(SUMI_PAPER / SUMI_INK)) per channel of linear RGB (Beer–Lambert), SUMI_PAPER = (0.90, 0.87, 0.80), SUMI_INK = (0.035, 0.037, 0.045); exp is evidentc's f32 program Evidentc.Ir.Exp.program and the constant log is a literal"),

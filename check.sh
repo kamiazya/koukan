@@ -14,7 +14,10 @@
 #            mathlib): as energy, with every theorem that Axioms.lean prints.
 #   gen      Regenerates the outputs into out/gen and fails if they differ from
 #            crates/generated, including cost.json (the static cost of the functions on words);
-#            negative control: a copy of cost.json with one count changed must differ. The
+#            compares, both ways, the generator's commands, lean/gen.sh, the generated files in
+#            crates/generated and this script's lists of them; negative controls: a copy of each
+#            with one row omitted, and a stray generated file, must fail that comparison.
+#            Negative control: a copy of cost.json with one count changed must differ. The
 #            manifests record the evidentc commit of lean/lake-manifest.json; negative controls:
 #            the generator must record another commit there, and fail without the file.
 #   naga     Validates the WESL modules with naga, and the hand copies of the original sumi line,
@@ -86,6 +89,9 @@ step_lean() {
     KoukanEvident.mix32Program_eval \
     Evidentc.Ir.U64.Pair.eval_add Evidentc.Ir.U64.Pair.eval_mul Evidentc.Ir.U64.Pair.eval_shr \
     Evidentc.Ir.U64.Pair.eval_shl KoukanEvident.xorShr_eq_zero KoukanEvident.eq_zero_of_lo_hi \
+    Evidentc.Ir.U64.Pair.eval_xor Evidentc.Ir.U64.Pair.eval_hi Evidentc.Ir.U64.Pair.eval_lo \
+    Evidentc.Ir.U64.execStmts_pairDecl KoukanEvident.hi_eq KoukanEvident.hi_xor_shr \
+    KoukanEvident.lo_xor_shl KoukanEvident.rawSeedState_ne_zero KoukanEvident.mix64_eq_zero \
     KoukanEvident.seedState_eq_raw KoukanEvident.mixBody_exec KoukanEvident.mixLo_tail \
     KoukanEvident.mixHi_tail KoukanEvident.unitOf_tail KoukanEvident.seedS0Program_eval \
     KoukanEvident.seedS1Program_eval KoukanEvident.seedS2Program_eval KoukanEvident.seedS3Program_eval \
@@ -136,6 +142,7 @@ step_lean() {
     KoukanEvident.Color.noiseProgram_evalWith KoukanEvident.Color.cbrtProgram_evalWith \
     KoukanEvident.Color.rust_evalF32 KoukanEvident.Color.wgsl_evalF32 KoukanEvident.Color.wgsl_noConstArith \
     KoukanEvident.Color.fromOklab_not_negative KoukanEvident.Color.cbrt_of_not_pos \
+    KoukanEvident.Color.maxZero_not_lt KoukanEvident.Color.rne_zero_not_lt \
     KoukanEvident.Brush.programs_checked KoukanEvident.Brush.program_checked \
     KoukanEvident.Brush.liftProgram_evalWith KoukanEvident.Brush.widthProgram_evalWith \
     KoukanEvident.Brush.rust_evalF32 KoukanEvident.Brush.wgsl_evalF32 KoukanEvident.Brush.wgsl_noConstArith \
@@ -216,22 +223,142 @@ step_km_real() {
   fi
 }
 
+# The generated files that step_gen compares, the manifest commands of its evidentc negative
+# controls, and the generated WESL modules that step_naga validates. step_gen checks each list
+# against the generator's command table, lean/gen.sh and crates/generated (lists_agree).
+gen_files="src/lib.rs src/rng.wesl manifest.json tests/vectors.txt cost.json
+  src/sky.rs src/sky.wesl sky-manifest.json tests/sky-vectors.txt
+  src/water.rs src/water.wesl water-manifest.json tests/water-vectors.txt
+  src/sumi.rs src/sumi.wesl sumi-manifest.json tests/sumi-vectors.txt
+  src/color.rs src/color.wesl color-manifest.json tests/color-vectors.txt
+  src/brush.rs src/brush.wesl brush-manifest.json tests/brush-vectors.txt
+  src/grading.rs src/grading.wesl grading-manifest.json tests/grading-vectors.txt
+  src/marks.rs src/marks.wesl marks-manifest.json tests/marks-vectors.txt
+  src/print.rs src/print.wesl print-manifest.json tests/print-vectors.txt
+  src/pond.rs src/pond.wesl pond-manifest.json tests/pond-vectors.txt
+  src/pigment.rs src/pigment.wesl pigment-manifest.json tests/pigment-vectors.txt"
+manifest_cmds="manifest sky-manifest water-manifest sumi-manifest color-manifest brush-manifest
+  grading-manifest marks-manifest print-manifest pond-manifest pigment-manifest"
+naga_wesl="src/rng.wesl src/sky.wesl src/water.wesl src/sumi.wesl src/color.wesl src/brush.wesl
+  src/grading.wesl src/marks.wesl src/print.wesl src/pond.wesl src/pigment.wesl"
+
+# same_set NAME_A FILE_A NAME_B FILE_B: prints each line that is in one file and not the other;
+# fails if there is one.
+same_set() {
+  local a b
+  a=$(LC_ALL=C comm -23 <(LC_ALL=C sort -u "$2") <(LC_ALL=C sort -u "$4"))
+  b=$(LC_ALL=C comm -13 <(LC_ALL=C sort -u "$2") <(LC_ALL=C sort -u "$4"))
+  if [ -n "$a" ]; then printf '%s\n' "$a" | sed "s|^|in $1, not in $3: |" >&2; fi
+  if [ -n "$b" ]; then printf '%s\n' "$b" | sed "s|^|in $3, not in $1: |" >&2; fi
+  [ -z "$a$b" ]
+}
+
+# lists_agree USAGE GEN_SH TREE GEN_FILES MANIFEST_CMDS NAGA_WESL: compares, in both directions,
+# the command names of the generator's usage message (file USAGE, printed from the table it
+# dispatches on) with the commands of GEN_SH; the files GEN_SH writes with the generated files
+# under TREE (src/*, *manifest.json, cost.json, tests/*vectors.txt) and with GEN_FILES; the
+# manifest commands of the usage message with MANIFEST_CMDS; and the WESL modules under TREE
+# with NAGA_WESL. Prints every difference and fails if there is one. Called in a condition by
+# the negative controls, so it does not rely on set -e.
+lists_agree() {
+  local d=out/lists ok=0
+  mkdir -p "$d"
+  sed -n 's/^usage: generate (\(.*\))$/\1/p' "$1" | tr '|' '\n' | tr -d ' ' | sed '/^$/d' > "$d/generator"
+  if [ ! -s "$d/generator" ]; then echo "lists: no usage message in $1" >&2; return 1; fi
+  grep 'lake exe generate' "$2" > "$d/gen-sh-lines"
+  sed -n 's/^lake exe generate \([^ ]*\) > "\$dir\/\([^"]*\)"$/\1 \2/p' "$d/gen-sh-lines" > "$d/gen-sh"
+  if [ "$(wc -l < "$d/gen-sh-lines")" != "$(wc -l < "$d/gen-sh")" ]; then
+    echo "lists: a generate line of gen.sh is not of the form: lake exe generate CMD > \"\$dir/PATH\"" >&2; ok=1
+  fi
+  cut -d' ' -f1 "$d/gen-sh" > "$d/gen-sh-commands"
+  cut -d' ' -f2 "$d/gen-sh" > "$d/gen-sh-files"
+  { (cd "$3" && find src -type f && find . -maxdepth 1 -type f \( -name '*manifest.json' -o -name cost.json \) \
+      && find tests -maxdepth 1 -type f -name '*vectors.txt') || echo "lists: cannot list $3" >&2; } \
+    | sed 's|^\./||' > "$d/tree"
+  printf '%s\n' $4 > "$d/gen-files"
+  grep 'manifest$' "$d/generator" > "$d/generator-manifests"
+  printf '%s\n' $5 > "$d/manifest-cmds"
+  grep '^src/.*\.wesl$' "$d/tree" > "$d/tree-wesl"
+  printf '%s\n' $6 > "$d/naga-wesl"
+  same_set "the generator's usage message" "$d/generator" "gen.sh" "$d/gen-sh-commands" || ok=1
+  same_set "gen.sh" "$d/gen-sh-files" "crates/generated" "$d/tree" || ok=1
+  same_set "gen.sh" "$d/gen-sh-files" "check.sh's gen_files" "$d/gen-files" || ok=1
+  same_set "the generator's manifest commands" "$d/generator-manifests" "check.sh's manifest_cmds" "$d/manifest-cmds" || ok=1
+  same_set "crates/generated's WESL" "$d/tree-wesl" "check.sh's naga_wesl" "$d/naga-wesl" || ok=1
+  return "$ok"
+}
+
+# lists_control NAME MESSAGE ARGS...: lists_agree ARGS... must fail and print MESSAGE.
+lists_control() {
+  local name="$1" want="$2"
+  shift 2
+  if lists_agree "$@" 2> out/lists/neg-err.txt; then
+    echo "lists negative control ($name): the omission was not detected" >&2; exit 1
+  fi
+  grep -qF "$want" out/lists/neg-err.txt \
+    || { echo "lists negative control ($name): failed for another reason" >&2; cat out/lists/neg-err.txt >&2; exit 1; }
+  echo "lists negative control ($name): detected"
+}
+
+# without WORD LIST: LIST without the word WORD. words LIST: the number of words of LIST.
+without() { printf '%s\n' $2 | grep -vxF "$1" | tr '\n' ' '; }
+words() { printf '%s\n' $1 | wc -l; }
+
 step_gen() {
   echo "== generated files are up to date"
   bash lean/gen.sh "$PWD/out/gen"
-  for f in src/lib.rs src/rng.wesl manifest.json tests/vectors.txt cost.json \
-    src/sky.rs src/sky.wesl sky-manifest.json tests/sky-vectors.txt \
-    src/water.rs src/water.wesl water-manifest.json tests/water-vectors.txt \
-    src/sumi.rs src/sumi.wesl sumi-manifest.json tests/sumi-vectors.txt \
-    src/color.rs src/color.wesl color-manifest.json tests/color-vectors.txt \
-    src/brush.rs src/brush.wesl brush-manifest.json tests/brush-vectors.txt \
-    src/grading.rs src/grading.wesl grading-manifest.json tests/grading-vectors.txt \
-    src/marks.rs src/marks.wesl marks-manifest.json tests/marks-vectors.txt \
-    src/print.rs src/print.wesl print-manifest.json tests/print-vectors.txt \
-    src/pond.rs src/pond.wesl pond-manifest.json tests/pond-vectors.txt \
-    src/pigment.rs src/pigment.wesl pigment-manifest.json tests/pigment-vectors.txt; do
+  local f
+  for f in $gen_files; do
     cmp "out/gen/$f" "crates/generated/$f" || { echo "crates/generated/$f differs from the generator output" >&2; exit 1; }
   done
+
+  echo "== the area lists agree"
+  # The generator's commands, gen.sh, crates/generated and the lists above are compared both
+  # ways, so a row dropped from one of them fails here instead of silently losing its check.
+  local gen="$PWD/lean/.lake/build/bin/generate" st=0
+  "$gen" > /dev/null 2> out/usage.txt || st=$?
+  [ "$st" = 2 ] || { echo "the generator without arguments exited $st, not 2" >&2; cat out/usage.txt >&2; exit 1; }
+  lists_agree out/usage.txt lean/gen.sh crates/generated "$gen_files" "$manifest_cmds" "$naga_wesl" \
+    || { echo "the area lists differ" >&2; exit 1; }
+  echo "area lists: $(wc -l < out/lists/generator) commands, $(wc -l < out/lists/gen-sh-files) files, $(wc -l < out/lists/manifest-cmds) manifests, $(wc -l < out/lists/naga-wesl) WESL modules"
+  # Negative controls: one omission of each kind, planted in a copy, must fail the comparison.
+  local neg=out/lists/neg
+  mkdir -p "$neg"
+  local less applied="lists negative control: the change was not applied"
+  sed 's/ | sky-wesl | / | /' out/usage.txt > "$neg/usage.txt"
+  cmp -s "$neg/usage.txt" out/usage.txt && { echo "$applied (usage)" >&2; exit 1; }
+  lists_control "command missing from the generator" "in gen.sh, not in the generator's usage message: sky-wesl" \
+    "$neg/usage.txt" lean/gen.sh crates/generated "$gen_files" "$manifest_cmds" "$naga_wesl"
+  grep -v 'generate water-manifest ' lean/gen.sh > "$neg/gen-row.sh"
+  [ "$(wc -l < "$neg/gen-row.sh")" = "$(( $(wc -l < lean/gen.sh) - 1 ))" ] || { echo "$applied (gen.sh row)" >&2; exit 1; }
+  lists_control "row missing from gen.sh" "in crates/generated, not in gen.sh: water-manifest.json" \
+    out/usage.txt "$neg/gen-row.sh" crates/generated "$gen_files" "$manifest_cmds" "$naga_wesl"
+  less=$(without src/pond.rs "$gen_files")
+  [ "$(words "$less")" = "$(( $(words "$gen_files") - 1 ))" ] || { echo "$applied (gen_files)" >&2; exit 1; }
+  lists_control "row missing from gen_files" "in gen.sh, not in check.sh's gen_files: src/pond.rs" \
+    out/usage.txt lean/gen.sh crates/generated "$less" "$manifest_cmds" "$naga_wesl"
+  # An area dropped from both gen.sh and gen_files leaves its committed files behind.
+  grep -v 'generate marks-' lean/gen.sh > "$neg/gen-area.sh"
+  less=$(printf '%s\n' $gen_files | grep -v '^src/marks\.\|marks-' | tr '\n' ' ')
+  [ "$(wc -l < "$neg/gen-area.sh")" = "$(( $(wc -l < lean/gen.sh) - 4 ))" ] \
+    && [ "$(words "$less")" = "$(( $(words "$gen_files") - 4 ))" ] || { echo "$applied (area)" >&2; exit 1; }
+  lists_control "area missing from gen.sh and gen_files" "in crates/generated, not in gen.sh: src/marks.rs" \
+    out/usage.txt "$neg/gen-area.sh" crates/generated "$less" "$manifest_cmds" "$naga_wesl"
+  rm -rf "$neg/tree"
+  cp -r crates/generated "$neg/tree"
+  : > "$neg/tree/src/zzz.rs"
+  lists_control "stray generated file" "in crates/generated, not in gen.sh: src/zzz.rs" \
+    out/usage.txt lean/gen.sh "$neg/tree" "$gen_files" "$manifest_cmds" "$naga_wesl"
+  rm -rf "$neg/tree"
+  less=$(without color-manifest "$manifest_cmds")
+  [ "$(words "$less")" = "$(( $(words "$manifest_cmds") - 1 ))" ] || { echo "$applied (manifest_cmds)" >&2; exit 1; }
+  lists_control "row missing from manifest_cmds" \
+    "in the generator's manifest commands, not in check.sh's manifest_cmds: color-manifest" \
+    out/usage.txt lean/gen.sh crates/generated "$gen_files" "$less" "$naga_wesl"
+  less=$(without src/print.wesl "$naga_wesl")
+  [ "$(words "$less")" = "$(( $(words "$naga_wesl") - 1 ))" ] || { echo "$applied (naga_wesl)" >&2; exit 1; }
+  lists_control "row missing from naga_wesl" "in crates/generated's WESL, not in check.sh's naga_wesl: src/print.wesl" \
+    out/usage.txt lean/gen.sh crates/generated "$gen_files" "$manifest_cmds" "$less"
 
   echo "== static cost (cost.json) drift check, negative control"
   # cost.json is compared with the generator output above, so a change of the emitted code that
@@ -249,20 +376,19 @@ step_gen() {
   # run time from its working directory, so the comparison above fails when crates/generated names
   # another commit than Lake resolved. Negative controls: run where lake-manifest.json names
   # another commit, the generator must record that commit; without a readable one it must fail.
-  local gen="$PWD/lean/.lake/build/bin/generate" other=0123456789abcdef0123456789abcdef01234567
+  local other=0123456789abcdef0123456789abcdef01234567
   mkdir -p out/neg-rev
   sed "0,/\"rev\": \"[0-9a-f]\{40\}\"/s//\"rev\": \"$other\"/" lean/lake-manifest.json > out/neg-rev/lake-manifest.json
   grep -q "\"rev\": \"$other\"" out/neg-rev/lake-manifest.json \
     || { echo "evidentc negative control: the change was not applied" >&2; exit 1; }
-  local m kinds="manifest sky-manifest water-manifest sumi-manifest color-manifest brush-manifest
-    grading-manifest marks-manifest print-manifest pond-manifest pigment-manifest"
-  for m in $kinds; do
+  local m
+  for m in $manifest_cmds; do
     (cd out/neg-rev && "$gen" "$m") > "out/neg-rev/$m.json"
     grep -q "\"evidentc\": \"git $other\"" "out/neg-rev/$m.json" \
       || { echo "evidentc negative control: $m does not record the commit of lake-manifest.json" >&2; exit 1; }
   done
   rm out/neg-rev/lake-manifest.json
-  for m in $kinds; do
+  for m in $manifest_cmds; do
     if (cd out/neg-rev && "$gen" "$m") > /dev/null 2> out/neg-rev/err.txt; then
       echo "evidentc negative control: the generator wrote $m without lake-manifest.json" >&2; exit 1
     fi
@@ -275,34 +401,27 @@ step_gen() {
 step_naga() {
   echo "== naga"
   naga --version
-  naga --input-kind wgsl crates/generated/src/rng.wesl
-  naga --input-kind wgsl crates/generated/src/sky.wesl
-  naga --input-kind wgsl crates/generated/src/water.wesl
-  naga --input-kind wgsl crates/generated/src/sumi.wesl
+  local f
+  for f in $naga_wesl; do
+    naga --input-kind wgsl "crates/generated/$f"
+  done
   # The original line of sumi.wgsl, copied by hand into a WGSL function (the GPU comparison uses it).
   naga --input-kind wgsl crates/generated/tests/sumi_original.wgsl
-  naga --input-kind wgsl crates/generated/src/color.wesl
   # The colour helpers of the original, copied by hand (the GPU comparison uses them).
   naga --input-kind wgsl crates/generated/tests/color_original.wgsl
-  naga --input-kind wgsl crates/generated/src/brush.wesl
   # The brush stroke of the original, copied by hand (the GPU comparison uses it).
   naga --input-kind wgsl crates/generated/tests/brush_original.wgsl
-  naga --input-kind wgsl crates/generated/src/grading.wesl
-  naga --input-kind wgsl crates/generated/src/marks.wesl
   # The stroke marks of the original, copied by hand, after the two files it imports (the GPU
   # comparison composes them the same way).
   cat crates/generated/tests/brush_original.wgsl crates/generated/tests/color_original.wgsl \
     crates/generated/tests/marks_original.wgsl > out/marks_original_full.wgsl
   naga --input-kind wgsl out/marks_original_full.wgsl
-  naga --input-kind wgsl crates/generated/src/print.wesl
   # The tone steps of the original, copied by hand (the GPU comparison uses it).
   naga --input-kind wgsl crates/generated/tests/print_original.wgsl
-  naga --input-kind wgsl crates/generated/src/pond.wesl
   # The pond reflection of the original, copied by hand, after the colour helpers it calls (the
   # GPU comparison composes them the same way).
   cat crates/generated/tests/color_original.wgsl crates/generated/tests/pond_original.wgsl > out/pond_original_full.wgsl
   naga --input-kind wgsl out/pond_original_full.wgsl
-  naga --input-kind wgsl crates/generated/src/pigment.wesl
   # The pigment mixing of the original, copied by hand (the GPU comparison uses it).
   naga --input-kind wgsl crates/generated/tests/pigment_original.wgsl
 

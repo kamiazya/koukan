@@ -423,6 +423,19 @@ example := @Evidentc.Ir.ArrayProgram.rewrite_checked
 example := @Evidentc.Ir.ArrayProgram.toRust_eval
 example := @Evidentc.Ir.ArrayProgram.toWgsl_eval
 example := @Evidentc.Ir.ArrayProgram.toWgsl_noConstArith
+example := @mixHiProgram_eval
+example := @nextPrograms_checked
+example := @xorshift32Program_eval
+example := @xorshift64LoProgram_eval
+example := @xorshiftPrograms_checked
+example := @mix32Rust_eval
+example := @outputWgsl_eval
+example := @unitOfWgsl_eval
+example := @xorshift32Wgsl_eval
+example := @F32.roundMag_int
+example := @Evidentc.Binary32.ofU32With_eq_of_exact
+example := @Evidentc.Binary32.ofDecimalWith_eq_of_exact
+example := @Evidentc.Binary32.subWith_eq_of_exact
 
 def claims : List Claim := [
   ⟨"seed_fallback_unreachable", .proven,
@@ -478,6 +491,9 @@ def claims : List Claim := [
   ⟨"other_gpus", .unknown, "not tested",
     "the WESL on any driver or GPU other than lavapipe, and with another wgpu or naga version"⟩
 ]
+
+-- No two claims share an id (evidentc's `claimsWellFormed`; no build-profile claims here).
+#guard claimsWellFormed claims []
 
 def manifest (evidentcRev : String) : String :=
   Json.objectLines 0 [

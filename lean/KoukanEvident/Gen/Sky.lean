@@ -91,6 +91,9 @@ def skyClaims : List Claim := [
     "read with exact real arithmetic in place of binary32, the ASTs return K / λ⁴. Only the band values are compared with K / λ⁴ (band_error_bound)"⟩
 ]
 
+-- No two claims share an id (evidentc's `claimsWellFormed`; no build-profile claims here).
+#guard claimsWellFormed skyClaims []
+
 def skyManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
     ("model", Json.str "Rayleigh scattering coefficient of air K / λ⁴ (1/km, λ in µm, K = 0.00124062), from koukan-nature sky::atmosphere (rayleigh_scatter): per band λ = (415 + 30 k) / 1000, k = 0 .. 9, and per wavelength in nm; evaluated as K / ((λ_nm / 1000)²)²"),

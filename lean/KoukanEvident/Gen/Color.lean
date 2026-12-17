@@ -84,6 +84,17 @@ example := @luma_white
 example := @oklab_white
 example := @black
 example := @noise_at_lattice
+example := @oklabAProgram_evalWith
+example := @oklabBProgram_evalWith
+example := @fromOklabRProgram_evalWith
+example := @fromOklabGProgram_evalWith
+example := @fromOklabBProgram_evalWith
+example := @lumaProgram_evalWith
+example := @hashProgram_evalWith
+example := @noiseProgram_evalWith
+example := @cbrtProgram_evalWith
+example := @maxZero_not_lt
+example := @rne_zero_not_lt
 
 def colorClaims : List Claim := [
   ⟨"ir_programs_denote_f32_reading", .proven,
@@ -140,6 +151,9 @@ def colorClaims : List Claim := [
   ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩,
   ⟨"not_ported", .unknown, "not ported", "the original returns vec3 and takes vec2 and vec3; the generated functions take and return scalars, one function per component, and recompute the shared parts (GAPS.md 31)"⟩
 ]
+
+-- No two claims share an id (evidentc's `claimsWellFormed`; no build-profile claims here).
+#guard claimsWellFormed colorClaims []
 
 def colorManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [

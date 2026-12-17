@@ -175,6 +175,9 @@ def pigmentClaims : List Claim := [
   ⟨"real_error_bound", .unknown, "not proved", "no bound of the f32 result against the same formula over the real numbers; the test prints the measured largest differences only"⟩
 ]
 
+-- No two claims share an id (evidentc's `claimsWellFormed`; no build-profile claims here).
+#guard claimsWellFormed pigmentClaims []
+
 def pigmentManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
     ("model", Json.str "Kubelka–Munk pigment mixing, from koukan-art's painting-style shaders (pigment.wgsl): pg_ks(r) = (1 - c) * (1 - c) / (2 * c) with c = clamp(r, 0.005, 0.995), per channel; pg_km(a, b, t) = (1 + k - sqrt(k * k + 2 * k)) * w with w = max(1, max(max(max(a.r, a.g), max(a.b, b.r)), max(b.g, b.b))) and k = mix(pg_ks(a / w), pg_ks(b / w), t), one function per output channel (pg_km_r, _g, _b); pg_body(k, s) = 1 + q - sqrt(q * q + 2 * q) with q = k / max(s, 1e-4), per channel (k and s of one channel of the original's Pigment struct); pg_km_stable_r, _g, _b and pg_body_stable, not in the original: the same with the reflectance written q < 0 ? sqrt(q) : 1 / ((1 + q) + sqrt(q * (q + 2))) (for q >= 0 the real number 1 + q - sqrt(q * q + 2 * q) by the identity (1 + q)^2 - (q^2 + 2 q) = 1, proven over the reals in lean/km-real: refl_eq_reflB and reflC_eq_reflB); over f32 with one rounding per literal and operation; max, clamp and mix by their WGSL definitions"),

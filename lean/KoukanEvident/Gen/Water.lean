@@ -108,6 +108,7 @@ example := @KoukanEvident.Water.stepRust_next
 example := @KoukanEvident.Water.stepWgsl_next
 example := @Evidentc.Ir.F32IndexedProgram.toWgsl?_noConstArith
 example := @Evidentc.Ir.F32IndexedProgram.runWith_eq_run
+example := @Evidentc.Ir.Expr.bound_sound
 
 def waterClaims : List Claim := [
   ⟨"indices_in_range", .proven,
@@ -156,6 +157,9 @@ def waterClaims : List Claim := [
     "GridWater::tick_fine (other Courant numbers, the viscous damping, the 9-point stencil, used by the current device tiers through koukan-nature's GPU shader water.wgsl) is not ported; nor poke, advance, slopes. water_tick is generated for 128 cells a side only (program_matches_original_step holds for every side up to 2048)"⟩,
   ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩
 ]
+
+-- No two claims share an id (evidentc's `claimsWellFormed`; no build-profile claims here).
+#guard claimsWellFormed waterClaims []
 
 def waterManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
