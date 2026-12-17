@@ -1,0 +1,90 @@
+numpy 2.5.3, python 3.13.18
+   decimal cross-check: 20000 inputs, 0 disagree, 0 undecided; planted wrong value detected: True
+   swept X
+   e2e pg_body done
+   e2e pg_km done
+   swept [0, 2^-20) (897581056 values) in 1251s
+   swept [2^-20, 1/64) (117440512 values) in 149s
+   swept [1/64, 1) (50331648 values) in 65s
+   swept [1, 16) (33554432 values) in 42s
+   swept [16, 128) (25165824 values) in 32s
+   swept [128, 2^17] (83886081 values) in 114s
+
+== N ==
+-- [0, 2^-20)
+  A   n=897581056  max_ulp=2  at_q=5.364e-07  p50='0'  p99='1'  max_abs=8.944e-08  max_rel=8.955e-08  neg=0  zero=0  nan=0  inf=0  mono=8  diff_vs_A=0  srgb_unclamped=3.934e-08  srgb_clamped=3.934e-08  code_vs_oracle=0  code_max=0  code_vs_A=0
+  B   n=897581056  max_ulp=2  at_q=1.493e-08  p50='0'  p99='1'  max_abs=1.341e-07  max_rel=1.342e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=153454405  srgb_unclamped=5.896e-08  srgb_clamped=5.896e-08  code_vs_oracle=0  code_max=0  code_vs_A=0
+  C   n=897581056  max_ulp=2  at_q=1.493e-08  p50='0'  p99='1'  max_abs=1.341e-07  max_rel=1.342e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=153453404  srgb_unclamped=5.896e-08  srgb_clamped=5.896e-08  code_vs_oracle=0  code_max=0  code_vs_A=0
+  D   n=897581056  max_ulp=2  at_q=1.493e-08  p50='0'  p99='1'  max_abs=1.341e-07  max_rel=1.342e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=153453538  srgb_unclamped=5.896e-08  srgb_clamped=5.896e-08  code_vs_oracle=0  code_max=0  code_vs_A=0
+  E   n=897581056  max_ulp=2  at_q=5.364e-07  p50='0'  p99='1'  max_abs=8.944e-08  max_rel=8.955e-08  neg=0  zero=0  nan=0  inf=0  mono=8  diff_vs_A=0  srgb_unclamped=3.934e-08  srgb_clamped=3.934e-08  code_vs_oracle=0  code_max=0  code_vs_A=0
+  NC  n=897581056  max_ulp=34747  at_q=9.536e-07  p50='0'  p99='[2^14, 2^15)'  max_abs=0.002762  max_rel=0.002766  neg=0  zero=0  nan=0  inf=0  mono=11605  diff_vs_A=260046846  srgb_unclamped=0.001214  srgb_clamped=0.0006069  code_vs_oracle=0  code_max=0  code_vs_A=0
+-- [2^-20, 1/64)
+  A   n=117440512  max_ulp=2  at_q=1.013e-06  p50='1'  p99='1'  max_abs=1.019e-07  max_rel=1.215e-07  neg=0  zero=0  nan=0  inf=0  mono=131064  diff_vs_A=0  srgb_unclamped=4.963e-08  srgb_clamped=4.963e-08  code_vs_oracle=483  code_max=1  code_vs_A=0
+  B   n=117440512  max_ulp=2  at_q=9.687e-07  p50='1'  p99='2'  max_abs=1.34e-07  max_rel=1.468e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=86998490  srgb_unclamped=6.126e-08  srgb_clamped=6.126e-08  code_vs_oracle=517  code_max=1  code_vs_A=986
+  C   n=117440512  max_ulp=2  at_q=9.687e-07  p50='1'  p99='2'  max_abs=1.34e-07  max_rel=1.494e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=86837139  srgb_unclamped=6.23e-08  srgb_clamped=6.23e-08  code_vs_oracle=512  code_max=1  code_vs_A=983
+  D   n=117440512  max_ulp=2  at_q=9.687e-07  p50='1'  p99='2'  max_abs=1.353e-07  max_rel=1.526e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=86836513  srgb_unclamped=6.37e-08  srgb_clamped=6.37e-08  code_vs_oracle=516  code_max=1  code_vs_A=985
+  E   n=117440512  max_ulp=2  at_q=1.013e-06  p50='1'  p99='1'  max_abs=1.019e-07  max_rel=1.215e-07  neg=0  zero=0  nan=0  inf=0  mono=131064  diff_vs_A=0  srgb_unclamped=4.963e-08  srgb_clamped=4.963e-08  code_vs_oracle=483  code_max=1  code_vs_A=0
+  NC  n=117440512  max_ulp=4335002  at_q=0.01562  p50='[2^18, 2^19)'  p99='[2^21, 2^22)'  max_abs=0.3549  max_rel=0.4235  neg=0  zero=0  nan=0  inf=0  mono=1787754  diff_vs_A=117440512  srgb_unclamped=0.1554  srgb_clamped=0.07482  code_vs_oracle=89704683  code_max=19  code_vs_A=89704397
+-- [1/64, 1)
+  A   n=50331648  max_ulp=6  at_q=0.7321  p50='1'  p99='4'  max_abs=1.712e-07  max_rel=6.031e-07  neg=0  zero=0  nan=0  inf=0  mono=5426847  diff_vs_A=0  srgb_unclamped=1.533e-07  srgb_clamped=1.533e-07  code_vs_oracle=323  code_max=1  code_vs_A=0
+  B   n=50331648  max_ulp=2  at_q=0.01563  p50='0'  p99='1'  max_abs=1.022e-07  max_rel=1.471e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=35688680  srgb_unclamped=5.191e-08  srgb_clamped=5.191e-08  code_vs_oracle=167  code_max=1  code_vs_A=374
+  C   n=50331648  max_ulp=2  at_q=0.01563  p50='0'  p99='1'  max_abs=1.037e-07  max_rel=1.472e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=35595084  srgb_unclamped=5.269e-08  srgb_clamped=5.269e-08  code_vs_oracle=163  code_max=1  code_vs_A=378
+  D   n=50331648  max_ulp=3  at_q=0.2521  p50='0'  p99='1'  max_abs=1.142e-07  max_rel=1.69e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=35664218  srgb_unclamped=6.197e-08  srgb_clamped=6.197e-08  code_vs_oracle=177  code_max=1  code_vs_A=398
+  E   n=50331648  max_ulp=2  at_q=0.01563  p50='0'  p99='1'  max_abs=1.022e-07  max_rel=1.471e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=35688680  srgb_unclamped=5.191e-08  srgb_clamped=5.191e-08  code_vs_oracle=167  code_max=1  code_vs_A=374
+  NC  n=50331648  max_ulp=31828301  at_q=1  p50='[2^23, 2^24)'  p99='[2^24, 2^25)'  max_abs=3.464  max_rel=12.93  neg=0  zero=0  nan=0  inf=0  mono=14663138  diff_vs_A=50331648  srgb_unclamped=1.217  srgb_clamped=0.4455  code_vs_oracle=50331648  code_max=114  code_vs_A=50331648
+-- [1, 16)
+  A   n=33554432  max_ulp=1367  at_q=15.03  p50='13'  p99='518'  max_abs=2.547e-06  max_rel=8.512e-05  neg=0  zero=0  nan=0  inf=0  mono=6538713  diff_vs_A=0  srgb_unclamped=8.642e-06  srgb_clamped=8.642e-06  code_vs_oracle=3613  code_max=1  code_vs_A=0
+  B   n=33554432  max_ulp=3  at_q=3.126  p50='0'  p99='2'  max_abs=3.884e-08  max_rel=1.606e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=32609310  srgb_unclamped=3.753e-08  srgb_clamped=3.753e-08  code_vs_oracle=52  code_max=1  code_vs_A=3605
+  C   n=33554432  max_ulp=3  at_q=1.236  p50='0'  p99='2'  max_abs=3.909e-08  max_rel=1.742e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=32614044  srgb_unclamped=3.934e-08  srgb_clamped=3.934e-08  code_vs_oracle=56  code_max=1  code_vs_A=3617
+  D   n=33554432  max_ulp=3  at_q=1.125  p50='0'  p99='2'  max_abs=4.753e-08  max_rel=1.994e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=32634625  srgb_unclamped=4.529e-08  srgb_clamped=4.529e-08  code_vs_oracle=59  code_max=1  code_vs_A=3618
+  E   n=33554432  max_ulp=3  at_q=3.126  p50='0'  p99='2'  max_abs=3.884e-08  max_rel=1.606e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=32609310  srgb_unclamped=3.753e-08  srgb_clamped=3.753e-08  code_vs_oracle=52  code_max=1  code_vs_A=3605
+  NC  n=33554432  max_ulp=85376205  at_q=16  p50='[2^25, 2^26)'  p99='[2^26, 2^27)'  max_abs=33.94  max_rel=1153  neg=0  zero=0  nan=0  inf=0  mono=7302482  diff_vs_A=33554432  srgb_unclamped=4.341  srgb_clamped=0.8122  code_vs_oracle=33554432  code_max=207  code_vs_A=33554432
+-- [16, 128)
+  A   n=25165824  max_ulp=88380  at_q=127.8  p50='950'  p99='[2^13, 2^14)'  max_abs=2.058e-05  max_rel=0.005302  neg=0  zero=0  nan=0  inf=0  mono=2818318  diff_vs_A=0  srgb_unclamped=0.000231  srgb_clamped=0.000231  code_vs_oracle=62686  code_max=1  code_vs_A=0
+  B   n=25165824  max_ulp=3  at_q=31.02  p50='0'  p99='1'  max_abs=3.961e-09  max_rel=1.662e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=25155747  srgb_unclamped=1.375e-08  srgb_clamped=1.375e-08  code_vs_oracle=16  code_max=1  code_vs_A=62672
+  C   n=25165824  max_ulp=3  at_q=31.02  p50='0'  p99='1'  max_abs=3.71e-09  max_rel=1.766e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=25155735  srgb_unclamped=1.37e-08  srgb_clamped=1.37e-08  code_vs_oracle=14  code_max=1  code_vs_A=62674
+  D   n=25165824  max_ulp=3  at_q=16.07  p50='0'  p99='2'  max_abs=4.852e-09  max_rel=2.003e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=25155766  srgb_unclamped=1.672e-08  srgb_clamped=1.672e-08  code_vs_oracle=18  code_max=1  code_vs_A=62680
+  E   n=25165824  max_ulp=3  at_q=31.02  p50='0'  p99='1'  max_abs=3.961e-09  max_rel=1.662e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=25155747  srgb_unclamped=1.375e-08  srgb_clamped=1.375e-08  code_vs_oracle=16  code_max=1  code_vs_A=62672
+  NC  n=25165824  max_ulp=134446997  at_q=128  p50='[2^26, 2^27)'  p99='[2^26, 2^27)'  max_abs=259  max_rel=6.683e+04  neg=0  zero=0  nan=0  inf=0  mono=2827450  diff_vs_A=25165824  srgb_unclamped=10.58  srgb_clamped=0.9507  code_vs_oracle=25165824  code_max=242  code_vs_A=25165824
+-- [128, 2^17]
+  A   n=83886081  max_ulp=1924465896  at_q=9.268e+04  p50='[2^29, 2^30)'  p99='[2^29, 2^30)'  max_abs=0.01562  max_rel=4095  neg=230347  zero=42690555  nan=0  inf=0  mono=5322759  diff_vs_A=0  srgb_unclamped=0.1315  srgb_clamped=0.1315  code_vs_oracle=4662445  code_max=34  code_vs_A=0
+  B   n=83886081  max_ulp=2  at_q=128  p50='0'  p99='1'  max_abs=5.517e-10  max_rel=1.489e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=83885920  srgb_unclamped=6.245e-09  srgb_clamped=6.245e-09  code_vs_oracle=6  code_max=1  code_vs_A=4662439
+  C   n=83886081  max_ulp=2  at_q=128.1  p50='0'  p99='1'  max_abs=5.109e-10  max_rel=1.49e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=83885920  srgb_unclamped=5.734e-09  srgb_clamped=5.734e-09  code_vs_oracle=5  code_max=1  code_vs_A=4662440
+  D   n=83886081  max_ulp=3  at_q=128  p50='0'  p99='2'  max_abs=5.949e-10  max_rel=1.733e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=83885924  srgb_unclamped=6.706e-09  srgb_clamped=6.706e-09  code_vs_oracle=6  code_max=1  code_vs_A=4662441
+  E   n=83886081  max_ulp=2  at_q=128  p50='0'  p99='1'  max_abs=5.517e-10  max_rel=1.489e-07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=83885920  srgb_unclamped=6.245e-09  srgb_clamped=6.245e-09  code_vs_oracle=6  code_max=1  code_vs_A=4662439
+  NC  n=83886081  max_ulp=2109012435  at_q=5793  p50='[2^27, 2^28)'  p99='[2^27, 2^28)'  max_abs=8192  max_rel=3.355e+07  neg=230347  zero=0  nan=0  inf=42690555  mono=5322628  diff_vs_A=83886081  srgb_unclamped=45.01  srgb_clamped=1  code_vs_oracle=40965179  code_max=255  code_vs_A=83655734
+   swept (2^17, 2^64) (394264575 values) in 220s
+   swept [2^64, 2^126) (520093696 values) in 265s
+   swept [2^126, max] (16777216 values) in 8s
+
+== V ==
+-- (2^17, 2^64)
+  A   n=394264575  max_ulp=1929375743  at_q=3.356e+07  neg=3661356  zero=387961786  nan=0  inf=0  mono=5100571  diff_vs_A=0
+  B   n=394264575  max_ulp=2  at_q=3.356e+07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=394264575
+  C   n=394264575  max_ulp=2  at_q=3.356e+07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=394264575
+  D   n=394264575  max_ulp=3  at_q=6.712e+07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=394264575
+  E   n=394264575  max_ulp=2  at_q=3.356e+07  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=394264575
+  NC  n=394264575  max_ulp=2025129192  at_q=1.854e+05  neg=3661356  zero=0  nan=0  inf=387961786  mono=5100377  diff_vs_A=393925302
+-- [2^64, 2^126)
+  A   n=520093696  max_ulp=0  at_q=None  neg=520093696  zero=0  nan=0  inf=520093696  mono=0  diff_vs_A=0
+  B   n=520093696  max_ulp=520093696  at_q=1.845e+19  neg=0  zero=520093696  nan=0  inf=0  mono=0  diff_vs_A=520093696
+  C   n=520093696  max_ulp=520093696  at_q=1.845e+19  neg=0  zero=520093696  nan=0  inf=0  mono=0  diff_vs_A=520093696
+  D   n=520093696  max_ulp=2  at_q=1.845e+19  neg=0  zero=0  nan=0  inf=0  mono=0  diff_vs_A=520093696
+  E   n=520093696  max_ulp=520093696  at_q=1.845e+19  neg=0  zero=520093696  nan=0  inf=0  mono=0  diff_vs_A=520093696
+  NC  n=520093696  max_ulp=520093696  at_q=1.845e+19  neg=0  zero=520093696  nan=0  inf=0  mono=0  diff_vs_A=520093696
+-- [2^126, max]
+  A   n=16777216  max_ulp=0  at_q=None  neg=16777216  zero=0  nan=0  inf=16777216  mono=0  diff_vs_A=0
+  B   n=16777216  max_ulp=4194304  at_q=8.507e+37  neg=0  zero=16777216  nan=0  inf=0  mono=0  diff_vs_A=16777216
+  C   n=16777216  max_ulp=4194304  at_q=8.507e+37  neg=0  zero=16777216  nan=0  inf=0  mono=0  diff_vs_A=16777216
+  D   n=16777216  max_ulp=2097152  at_q=1.701e+38  neg=0  zero=8388608  nan=0  inf=0  mono=0  diff_vs_A=16777216
+  E   n=16777216  max_ulp=4194304  at_q=8.507e+37  neg=0  zero=16777216  nan=0  inf=0  mono=0  diff_vs_A=16777216
+  NC  n=16777216  max_ulp=4194304  at_q=8.507e+37  neg=0  zero=16777216  nan=0  inf=0  mono=0  diff_vs_A=16777216
+
+== criteria ==
+  A: {'C1 max ulp <= 4 on N': (1924465896, False), 'C2 no negative on N': (230347, False), 'C3 no zero on N': (42690555, False), 'C4 monotone on N': (20237709, False), "C5 S max ulp <= A's + 1": ((2, 2), True), 'C6 no NaN/inf on N': (0, True), 'all': False}
+  B: {'C1 max ulp <= 4 on N': (3, True), 'C2 no negative on N': (0, True), 'C3 no zero on N': (0, True), 'C4 monotone on N': (0, True), "C5 S max ulp <= A's + 1": ((2, 2), True), 'C6 no NaN/inf on N': (0, True), 'all': True}
+  C: {'C1 max ulp <= 4 on N': (3, True), 'C2 no negative on N': (0, True), 'C3 no zero on N': (0, True), 'C4 monotone on N': (0, True), "C5 S max ulp <= A's + 1": ((2, 2), True), 'C6 no NaN/inf on N': (0, True), 'all': True}
+  D: {'C1 max ulp <= 4 on N': (3, True), 'C2 no negative on N': (0, True), 'C3 no zero on N': (0, True), 'C4 monotone on N': (0, True), "C5 S max ulp <= A's + 1": ((2, 2), True), 'C6 no NaN/inf on N': (0, True), 'all': True}
+  E: {'C1 max ulp <= 4 on N': (3, True), 'C2 no negative on N': (0, True), 'C3 no zero on N': (0, True), 'C4 monotone on N': (131072, False), "C5 S max ulp <= A's + 1": ((2, 2), True), 'C6 no NaN/inf on N': (0, True), 'all': False}
+  NC: {'C1 max ulp <= 4 on N': (2109012435, False), 'C2 no negative on N': (230347, False), 'C3 no zero on N': (0, True), 'C4 monotone on N': (31915057, False), "C5 S max ulp <= A's + 1": ((4335002, 2), False), 'C6 no NaN/inf on N': (42690555, False), 'all': False}
+done in 2147s
