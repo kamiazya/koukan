@@ -328,7 +328,7 @@ them with a Rust function returning a slice.
 
 Status: available at the pin: takakazu #122 (closes #79) checks the tested claims against what
 the checks observe. This project does not use it yet; its tested claims are still written in
-`Main.lean` by hand.
+the generator (`Main.lean`, `KoukanEvident/Gen/*.lean`) by hand.
 
 The claims of a manifest are written in the generator, so the environment of a test run
 (compiler, driver, counts) is copied into the generator by hand after running the checks,
