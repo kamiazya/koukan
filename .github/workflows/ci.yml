@@ -60,7 +60,7 @@ jobs:
         run: bash check.sh energy
 
   km-real:
-    name: km-real (mathlib, stable Kubelka–Munk reflectance over the reals)
+    name: km-real (mathlib, Kubelka–Munk reflectance over the reals)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:

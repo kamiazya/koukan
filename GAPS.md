@@ -3,7 +3,7 @@
 Each item is written so that it can be filed as an issue on its own. The items were found
 at evidentc revision `e2985cd300890e2b8b2af74e71a0d29d5f0ad3f9`; the project now builds on
 `6c33f2d2f3336d46f8a89e7b2ab00f24894b5dd3` (takakazu main, Lean v4.36.0; mathlib v4.36.0 for
-the package `lean/energy`). From `3dfc178` to `6c33f2d` no Lean source of this project changed,
+the packages `lean/energy` and `lean/km-real`). From `3dfc178` to `6c33f2d` no Lean source of this project changed,
 and of the generated files only the evidentc commit in the manifests changed; in that range the
 binary32 model moved into the library evident (the former evident-std) and keeps its `Evidentc`
 names as aliases. The pin `3aeb137` was on Lean v4.19.0. From `7b452cb` to

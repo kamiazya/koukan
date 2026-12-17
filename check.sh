@@ -197,7 +197,7 @@ step_energy() {
 }
 
 step_km_real() {
-  echo "== lean/km-real (mathlib): the stable Kubelka–Munk reflectance over the reals"
+  echo "== lean/km-real (mathlib): the Kubelka–Munk reflectance over the reals"
   (cd lean/km-real && lake exe cache get > /dev/null && lake build && lake env lean Axioms.lean) \
     > out/km-real-axioms.txt 2>&1 \
     || { cat out/km-real-axioms.txt; echo "lean/km-real failed" >&2; exit 1; }

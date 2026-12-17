@@ -27,8 +27,7 @@ Proven here, for `q ≥ 0`:
 * `den_pos`, `one_le_den`: the denominator is at least `1`, so it is never zero;
 * `refl_eq_reflB`, `reflC_eq_reflB`, `reflD_eq_reflB`: the four are the same real number;
 * `refl_pos`, `refl_le_one`: `0 < refl q ≤ 1`;
-* `refl_le_inv`: `refl q ≤ 1 / (1 + q)`, so `refl q` goes to `0` as `q` grows (the reason the
-  stable functions return `0` at `q = +∞`);
+* `refl_le_inv`: `refl q ≤ 1 / (1 + q)`, so `refl q` goes to `0` as `q` grows;
 * `refl_strictAntiOn`, `refl_antitoneOn`: `refl` is strictly decreasing on `[0, ∞)`.
 
 Nothing here is about `f32`: how each form rounds is a matter of tests, not of this package.
@@ -44,16 +43,16 @@ noncomputable def rad (q : ℝ) : ℝ := q * q + 2 * q
 /-- The denominator of the rationalised form, `(1 + q) + √(q q + 2 q)`. -/
 noncomputable def den (q : ℝ) : ℝ := (1 + q) + Real.sqrt (rad q)
 
-/-- The current expression, `(1 + q) - √(q q + 2 q)`. -/
+/-- The reflectance as the original writes it, `(1 + q) - √(q q + 2 q)`. -/
 noncomputable def refl (q : ℝ) : ℝ := (1 + q) - Real.sqrt (rad q)
 
-/-- Candidate B. -/
+/-- The rationalised form, `1 / ((1 + q) + √(q q + 2 q))`. -/
 noncomputable def reflB (q : ℝ) : ℝ := 1 / den q
 
-/-- Candidate C: the radicand factored. -/
+/-- The rationalised form with the radicand factored. -/
 noncomputable def reflC (q : ℝ) : ℝ := 1 / ((1 + q) + Real.sqrt (q * (q + 2)))
 
-/-- Candidate D: the root split. -/
+/-- The rationalised form with the square root split. -/
 noncomputable def reflD (q : ℝ) : ℝ := 1 / ((1 + q) + Real.sqrt q * Real.sqrt (q + 2))
 
 theorem rad_nonneg {q : ℝ} (hq : 0 ≤ q) : 0 ≤ rad q := by

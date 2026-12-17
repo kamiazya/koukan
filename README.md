@@ -94,7 +94,7 @@ Needs: elan (Lean `v4.36.0`, from `lean/lean-toolchain`), Rust 1.97.1, naga-cli 
 of `crates/generated/Cargo.lock` in the cargo cache (`cargo fetch --locked`; the checks run cargo
 with `--offline --locked`), network access for the mathlib cache, and for the GPU steps the
 Vulkan loader and lavapipe (`mesa-vulkan-drivers`). CI (`.github/workflows/ci.yml`) runs the same
-steps in five jobs: `lean` (`lean gen`), `energy`, `cpu` (`naga cpu cpu-neg speed`), `gpu`
+steps in six jobs: `lean` (`lean gen`), `energy`, `km-real`, `cpu` (`naga cpu cpu-neg speed`), `gpu`
 (`gpu speed`) and `gpu-neg`, and writes the speed table to the job summary.
 
 ## What is proved, what is tested, what is assumed
@@ -160,7 +160,6 @@ for a 128 × 128 grid; the caller swaps.
 |---|---|---|
 | The loop computes the original expression on every inner cell and writes no border cell; the Rust and WGSL trees do the same | proof | `program_runWith`, `stepRust_next`, `stepWgsl_next` (for any side from 3 to 2048) |
 | Real-number energy stability: `E_d(a, b) = d · E_d(b, c)` per step; bounds for `d = q²`, `0 ≤ q ≤ 1`; decay for `0 ≤ d < 1` | proof (mathlib) | `lean/energy`: `energy_step`, `energy_lower`, `energy_nonneg`, `energy_decay`, `energy_decay_sqrt`; axioms `propext`, `Classical.choice`, `Quot.sound` only. Covers one damping factor for every updated cell and zero borders only; the heights are not shown to shrink at every step |
-| Real-number Kubelka–Munk reflectance `R(q) = 1 + q - √(q q + 2 q)`, `q ≥ 0`: equal to `1 / ((1 + q) + √(q q + 2 q))` and its two other spellings; `0 < R(q) ≤ 1`; `R(q) ≤ 1 / (1 + q)`; strictly decreasing | proof (mathlib) | `lean/km-real`: `refl_eq_reflB`, `reflC_eq_reflB`, `reflD_eq_reflB`, `refl_pos`, `refl_le_one`, `refl_le_inv`, `refl_strictAntiOn`; axioms `propext`, `Classical.choice`, `Quot.sound` only. About the real numbers only; says nothing about how `f32` rounds any of the forms |
 | Per-cell damping (leaves, stones), f32 rounding error, and that the program read over the reals is the stepped equation | unknown | not proved |
 | Generated vs the original type itself (`GridWater::new(0.99)` with leaves and a stone, `GridWater::physical(1.0, Ripples::new(0.225), 128)`) | test | 1200 steps each with drops: 2 × 19,660,800 heights bit-identical (release and debug) |
 | Generated vs the copy of the private `tick` | test | 1000 grids and 4 runs of 200 steps (58,982,400 cells): equal on every result that is not NaN in both; on finite inputs equal everywhere; where both are NaN the payload or sign may differ (counts below) |
@@ -410,6 +409,7 @@ and NaN, ±0 and ±inf in separate edge sets.
 | Generated vs the CPU reading of the original | test | bit for bit on every `f32` (`pg_ks`), on 12,657,205 in-range and 423,296 edge inputs (`pg_km`) and on 13,447,171 in-range and 41,009 edge inputs (`pg_body`); no NaN in range |
 | GPU (lavapipe) vs generated Rust, in range | test | `pg_ks` bit for bit on 6,417,483 values; `pg_km` and `pg_body` within 2.1 and 2.0 ULP of `1 + k` (times `w`) on 1,095,451 and 1,481,253 results, no NaN on one side alone (the measured maxima, rounded up; not a bound) |
 | The original WGSL on lavapipe gives the bits of its CPU reading | disproved (observed, not asserted) | it equals the generated WESL in range, and both differ from the CPU (below) |
+| Real-number Kubelka–Munk reflectance `R(q) = 1 + q - √(q q + 2 q)`, `q ≥ 0`: equal to `1 / ((1 + q) + √(q q + 2 q))` and its two other spellings; `0 < R(q) ≤ 1`; `R(q) ≤ 1 / (1 + q)`; strictly decreasing | proof (mathlib) | `lean/km-real`: `refl_eq_reflB`, `reflC_eq_reflB`, `reflD_eq_reflB`, `refl_pos`, `refl_le_one`, `refl_le_inv`, `refl_strictAntiOn`; axioms `propext`, `Classical.choice`, `Quot.sound` only. About the real numbers only; says nothing about how `f32` rounds any of the forms |
 | An error bound against the real numbers; other GPUs | unknown | measured only (below) |
 
 ## Measurements (printed, not asserted)
