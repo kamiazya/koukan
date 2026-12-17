@@ -1,4 +1,5 @@
 import KoukanEvident.Sky
+import KoukanEvident.Gen.Support
 import Evidentc
 
 /-!
@@ -97,3 +98,7 @@ def skyManifest (evidentcRev : String) : String :=
     ("claims", claimsJson 1 skyClaims)]
 
 end SkyGen
+
+/-- The commands `sky-rust`, `sky-wesl`, `sky-manifest` and `sky-vectors`. -/
+def skyCommands : List (String × IO UInt32) :=
+  areaCommands "sky" skyRustModule skyWeslModule skyManifest skyVectorLines

@@ -43,13 +43,9 @@ marks module (`KoukanEvident.Marks`, four stroke marks), the print module
 (`KoukanEvident.Pigment`, Kubelka–Munk pigment mixing) are printed the same way, each with its own
 manifest and vectors.
 
-Usage: `lake exe generate (rust | wesl | manifest | vectors | cost | sky-rust | sky-wesl |
-sky-manifest | sky-vectors | water-rust | water-wesl | water-manifest | water-vectors |
-sumi-rust | sumi-wesl | sumi-manifest | sumi-vectors | color-rust | color-wesl | color-manifest |
-color-vectors | brush-rust | brush-wesl | brush-manifest | brush-vectors | grading-rust |
-grading-wesl | grading-manifest | grading-vectors | marks-rust | marks-wesl | marks-manifest |
-marks-vectors | print-rust | print-wesl | print-manifest | print-vectors | pond-rust | pond-wesl |
-pond-manifest | pond-vectors | pigment-rust | pigment-wesl | pigment-manifest | pigment-vectors)`.
+Usage: `lake exe generate <command>`, one of the names in `commands` (`rust`, `wesl`, `manifest`,
+`vectors`, `cost`, and `<area>-rust`, `-wesl`, `-manifest`, `-vectors` for each area). Without a
+known command it prints the names, from the same table, and exits with 2.
 -/
 
 open KoukanEvident Evidentc
@@ -1343,96 +1339,48 @@ def pondManifest (evidentcRev : String) : String :=
 
 end PondGen
 
-/-- The commit of evidentc that Lake resolved: the `rev` of the package `evidentc` in
-`lake-manifest.json` of the working directory (`gen.sh` runs from `lean/`). The manifests record
-it, so that they name the evidentc the code was generated with; there is no fallback. -/
-def resolvedEvidentcRev : IO String := do
-  let fail (why : String) : IO.Error :=
-    IO.userError s!"cannot read the evidentc commit from lake-manifest.json: {why}"
-  let text ← try IO.FS.readFile "lake-manifest.json" catch e => throw (fail (toString e))
-  let pkgs ← match Lean.Json.parse text >>= (·.getObjValAs? (Array Lean.Json) "packages") with
-    | .ok pkgs => pure pkgs
-    | .error e => throw (fail e)
-  let isEvidentc (p : Lean.Json) : Bool :=
-    match p.getObjValAs? String "name" with
-    | .ok n => n == "evidentc"
-    | .error _ => false
-  match pkgs.toList.filter isEvidentc with
-  | [p] =>
-    match p.getObjValAs? String "rev" with
-    | .ok rev =>
-      if rev.length == 40 && rev.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) then pure rev
-      else throw (fail s!"rev is not a commit hash: {rev}")
-    | .error e => throw (fail e)
-  | ps => throw (fail s!"{ps.length} packages named evidentc")
-
-def main (args : List String) : IO UInt32 := do
-  match args with
-  | ["rust"] => IO.print rustModule; pure 0
-  | ["wesl"] => IO.print weslModule; pure 0
-  | ["manifest"] => IO.println (manifest (← resolvedEvidentcRev)); pure 0
-  | ["vectors"] => for l in vectorLines do IO.println l
-                   pure 0
-  | ["cost"] => IO.println costJson; pure 0
-  | ["sky-rust"] => IO.print skyRustModule; pure 0
-  | ["sky-wesl"] => IO.print skyWeslModule; pure 0
-  | ["sky-manifest"] => IO.println (skyManifest (← resolvedEvidentcRev)); pure 0
-  | ["sky-vectors"] => for l in skyVectorLines do IO.println l
-                       pure 0
-  | ["sumi-rust"] => IO.print sumiRustModule; pure 0
-  | ["sumi-wesl"] => IO.print sumiWeslModule; pure 0
-  | ["sumi-manifest"] => IO.println (sumiManifest (← resolvedEvidentcRev)); pure 0
-  | ["sumi-vectors"] => for l in sumiVectorLines do IO.println l
-                        pure 0
-  | ["color-rust"] => IO.print colorRustModule; pure 0
-  | ["color-wesl"] => IO.print colorWeslModule; pure 0
-  | ["color-manifest"] => IO.println (colorManifest (← resolvedEvidentcRev)); pure 0
-  | ["color-vectors"] => for l in colorVectorLines do IO.println l
-                         pure 0
-  | ["brush-rust"] => IO.print brushRustModule; pure 0
-  | ["brush-wesl"] => IO.print brushWeslModule; pure 0
-  | ["brush-manifest"] => IO.println (brushManifest (← resolvedEvidentcRev)); pure 0
-  | ["brush-vectors"] => for l in brushVectorLines do IO.println l
-                         pure 0
-  | ["grading-rust"] => IO.print gradingRustModule; pure 0
-  | ["grading-wesl"] => IO.print gradingWeslModule; pure 0
-  | ["grading-manifest"] => IO.println (gradingManifest (← resolvedEvidentcRev)); pure 0
-  | ["grading-vectors"] => for l in gradingVectorLines do IO.println l
-                           pure 0
-  | ["marks-rust"] => IO.print marksRustModule; pure 0
-  | ["marks-wesl"] => IO.print marksWeslModule; pure 0
-  | ["marks-manifest"] => IO.println (marksManifest (← resolvedEvidentcRev)); pure 0
-  | ["marks-vectors"] => for l in marksVectorLines do IO.println l
-                         pure 0
-  | ["print-rust"] => IO.print printRustModule; pure 0
-  | ["print-wesl"] => IO.print printWeslModule; pure 0
-  | ["print-manifest"] => IO.println (printManifest (← resolvedEvidentcRev)); pure 0
-  | ["print-vectors"] => for l in printVectorLines do IO.println l
-                         pure 0
-  | ["pond-rust"] => IO.print pondRustModule; pure 0
-  | ["pond-wesl"] => IO.print pondWeslModule; pure 0
-  | ["pond-manifest"] => IO.println (pondManifest (← resolvedEvidentcRev)); pure 0
-  | ["pond-vectors"] => for l in pondVectorLines do IO.println l
-                        pure 0
-  | ["pigment-rust"] => IO.print pigmentRustModule; pure 0
-  | ["pigment-wesl"] => IO.print pigmentWeslModule; pure 0
-  | ["pigment-manifest"] => IO.println (pigmentManifest (← resolvedEvidentcRev)); pure 0
-  | ["pigment-vectors"] => for l in pigmentVectorLines do IO.println l
-                           pure 0
-  | ["water-rust"] | ["water-wesl"] | ["water-manifest"] | ["water-vectors"] =>
+/-- The commands of the water area. Each refuses, with exit code 1, when the checked lowering
+refused the water program; `water-vectors` also when the program gives no value on an input. -/
+def waterCommands : List (String × IO UInt32) :=
+  let checked (act : IO UInt32) : IO UInt32 := do
     unless waterLowered do
       IO.eprintln "the checked lowering refused the water program"
       return 1
-    match args with
-    | ["water-rust"] => IO.print waterRustModule
-    | ["water-wesl"] => IO.print waterWeslModule
-    | ["water-manifest"] => IO.println (waterManifest (← resolvedEvidentcRev))
-    | _ =>
+    act
+  [("water-rust", checked do IO.print waterRustModule; pure 0),
+   ("water-wesl", checked do IO.print waterWeslModule; pure 0),
+   ("water-manifest", checked do IO.println (waterManifest (← resolvedEvidentcRev)); pure 0),
+   ("water-vectors", checked do
       for (name, now, before, keep) in waterInputs do
         match (KoukanEvident.Water.program KoukanEvident.Water.side).run [now, before, keep] with
         | some [_, next, _] => IO.println s!"water {name} {next.length} {hex16 (fnv1a next)}"
         | _ => IO.eprintln s!"the program gave no value on {name}"; return 1
-    pure 0
-  | _ =>
-    IO.eprintln "usage: generate (rust | wesl | manifest | vectors | cost | sky-rust | sky-wesl | sky-manifest | sky-vectors | water-rust | water-wesl | water-manifest | water-vectors | sumi-rust | sumi-wesl | sumi-manifest | sumi-vectors | color-rust | color-wesl | color-manifest | color-vectors | brush-rust | brush-wesl | brush-manifest | brush-vectors | grading-rust | grading-wesl | grading-manifest | grading-vectors | marks-rust | marks-wesl | marks-manifest | marks-vectors | print-rust | print-wesl | print-manifest | print-vectors | pond-rust | pond-wesl | pond-manifest | pond-vectors | pigment-rust | pigment-wesl | pigment-manifest | pigment-vectors)"
-    pure 2
+      pure 0)]
+
+/-- Every command, in the order of the usage message: the name `generate` dispatches on, and the
+action that prints its output and returns the exit code. -/
+def commands : List (String × IO UInt32) :=
+  [("rust", do IO.print rustModule; pure 0),
+   ("wesl", do IO.print weslModule; pure 0),
+   ("manifest", do IO.println (manifest (← resolvedEvidentcRev)); pure 0),
+   ("vectors", do
+      for l in vectorLines do IO.println l
+      pure 0),
+   ("cost", do IO.println costJson; pure 0)] ++
+  skyCommands ++
+  waterCommands ++
+  areaCommands "sumi" sumiRustModule sumiWeslModule sumiManifest sumiVectorLines ++
+  areaCommands "color" colorRustModule colorWeslModule colorManifest colorVectorLines ++
+  brushCommands ++
+  areaCommands "grading" gradingRustModule gradingWeslModule gradingManifest gradingVectorLines ++
+  areaCommands "marks" marksRustModule marksWeslModule marksManifest marksVectorLines ++
+  areaCommands "print" printRustModule printWeslModule printManifest printVectorLines ++
+  areaCommands "pond" pondRustModule pondWeslModule pondManifest pondVectorLines ++
+  pigmentCommands
+
+def main (args : List String) : IO UInt32 := do
+  if let [c] := args then
+    if let some act := List.lookup c commands then
+      return ← act
+  IO.eprintln s!"usage: generate ({" | ".intercalate (commands.map (·.1))})"
+  pure 2

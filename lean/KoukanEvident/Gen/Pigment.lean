@@ -125,3 +125,7 @@ def pigmentManifest (evidentcRev : String) : String :=
     ("claims", claimsJson 1 pigmentClaims)]
 
 end PigmentGen
+
+/-- The commands `pigment-rust`, `pigment-wesl`, `pigment-manifest` and `pigment-vectors`. -/
+def pigmentCommands : List (String × IO UInt32) :=
+  areaCommands "pigment" pigmentRustModule pigmentWeslModule pigmentManifest pigmentVectorLines

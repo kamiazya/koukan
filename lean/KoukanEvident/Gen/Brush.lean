@@ -97,3 +97,7 @@ def brushManifest (evidentcRev : String) : String :=
     ("claims", claimsJson 1 brushClaims)]
 
 end BrushGen
+
+/-- The commands `brush-rust`, `brush-wesl`, `brush-manifest` and `brush-vectors`. -/
+def brushCommands : List (String × IO UInt32) :=
+  areaCommands "brush" brushRustModule brushWeslModule brushManifest brushVectorLines
