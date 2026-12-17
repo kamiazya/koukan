@@ -33,6 +33,8 @@ implementation (the original koukan sources, commit `7f08981e`) on the CPU and o
   `gen.sh` (builds the proofs and writes the generated files into `crates/generated`).
 - `lean/energy/`: a separate Lean package with mathlib: the energy stability of the exact
   real-number water step.
+- `lean/km-real/`: a separate Lean package with mathlib: the Kubelka–Munk reflectance of a thick
+  layer over the real numbers.
 - `crates/generated/`: the generated crate. `Cargo.toml`, `tests/*.rs`,
   `tests/common/color_reading.rs`, `tests/common/brush_reading.rs`,
   `tests/common/marks_reading.rs`, `tests/common/print_reading.rs`,
@@ -57,7 +59,7 @@ implementation (the original koukan sources, commit `7f08981e`) on the CPU and o
 bash lean/gen.sh            # build the proofs and regenerate crates/generated
 bash check.sh               # every check (needs lavapipe)
 bash check.sh --no-gpu      # without the GPU steps
-bash check.sh cpu cpu-neg   # selected steps: lean energy gen naga cpu cpu-neg gpu gpu-neg speed
+bash check.sh cpu cpu-neg   # selected steps: lean energy km-real gen naga cpu cpu-neg gpu gpu-neg speed
 ```
 
 The steps:
@@ -66,7 +68,9 @@ The steps:
    `Lean.ofReduceBool` in any theorem listed in `check.sh` as not using `bv_decide` or
    `native_decide`.
 2. `energy`: builds `lean/energy` (fetching the mathlib build cache) and fails on any axiom other
-   than `propext`, `Classical.choice` and `Quot.sound`.
+   than `propext`, `Classical.choice` and `Quot.sound`. `km-real` does the same for
+   `lean/km-real`, and also fails when a theorem that `lean/km-real/Axioms.lean` names prints no
+   axioms line.
 3. `gen`: regenerates every generated file, including `cost.json`, and fails on any difference.
    Negative control: a `cost.json` with one count changed must differ. The manifests record the
    evidentc commit that `lean/lake-manifest.json` resolves, read by the generator when it runs;
@@ -156,6 +160,7 @@ for a 128 × 128 grid; the caller swaps.
 |---|---|---|
 | The loop computes the original expression on every inner cell and writes no border cell; the Rust and WGSL trees do the same | proof | `program_runWith`, `stepRust_next`, `stepWgsl_next` (for any side from 3 to 2048) |
 | Real-number energy stability: `E_d(a, b) = d · E_d(b, c)` per step; bounds for `d = q²`, `0 ≤ q ≤ 1`; decay for `0 ≤ d < 1` | proof (mathlib) | `lean/energy`: `energy_step`, `energy_lower`, `energy_nonneg`, `energy_decay`, `energy_decay_sqrt`; axioms `propext`, `Classical.choice`, `Quot.sound` only. Covers one damping factor for every updated cell and zero borders only; the heights are not shown to shrink at every step |
+| Real-number Kubelka–Munk reflectance `R(q) = 1 + q - √(q q + 2 q)`, `q ≥ 0`: equal to `1 / ((1 + q) + √(q q + 2 q))` and its two other spellings; `0 < R(q) ≤ 1`; `R(q) ≤ 1 / (1 + q)`; strictly decreasing | proof (mathlib) | `lean/km-real`: `refl_eq_reflB`, `reflC_eq_reflB`, `reflD_eq_reflB`, `refl_pos`, `refl_le_one`, `refl_le_inv`, `refl_strictAntiOn`; axioms `propext`, `Classical.choice`, `Quot.sound` only. About the real numbers only; says nothing about how `f32` rounds any of the forms |
 | Per-cell damping (leaves, stones), f32 rounding error, and that the program read over the reals is the stepped equation | unknown | not proved |
 | Generated vs the original type itself (`GridWater::new(0.99)` with leaves and a stone, `GridWater::physical(1.0, Ripples::new(0.225), 128)`) | test | 1200 steps each with drops: 2 × 19,660,800 heights bit-identical (release and debug) |
 | Generated vs the copy of the private `tick` | test | 1000 grids and 4 runs of 200 steps (58,982,400 cells): equal on every result that is not NaN in both; on finite inputs equal everywhere; where both are NaN the payload or sign may differ (counts below) |
