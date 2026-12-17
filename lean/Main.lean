@@ -472,10 +472,10 @@ def claims : List Claim := [
     "the WESL on any driver or GPU other than lavapipe, and with another wgpu or naga version"⟩
 ]
 
-def manifest : String :=
+def manifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
     ("model", Json.str "xoshiro128++ (output rotl(s0 + s3, 7) + s0), seeded by two SplitMix64 outputs split into four words; next_f32 = (u >> 8) * 2^-24; signed = next_f32 * 2 - 1; free functions mix64, unit_of, mix32, xorshift32, xorshift64"),
-    ("evidentc", Json.str "git 3dfc1786ea788b0611f8b2b0d598423e96be17b3"),
+    ("evidentc", Json.str s!"git {evidentcRev}"),
     ("claims", claimsJson 1 claims),
     ("rewrites", Ir.Log.manifestMember 1
       [("xoshiro128pp_seed_words", seedWordsSource.rewrite.2), ("splitmix64_mix", mixWordsSource.rewrite.2),
@@ -603,10 +603,10 @@ def skyClaims : List Claim := [
     "read with exact real arithmetic in place of binary32, the ASTs return K / λ⁴. Only the band values are compared with K / λ⁴ (band_error_bound)"⟩
 ]
 
-def skyManifest : String :=
+def skyManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
     ("model", Json.str "Rayleigh scattering coefficient of air K / λ⁴ (1/km, λ in µm, K = 0.00124062), from koukan-nature sky::atmosphere (rayleigh_scatter): per band λ = (415 + 30 k) / 1000, k = 0 .. 9, and per wavelength in nm; evaluated as K / ((λ_nm / 1000)²)²"),
-    ("evidentc", Json.str "git 3dfc1786ea788b0611f8b2b0d598423e96be17b3"),
+    ("evidentc", Json.str s!"git {evidentcRev}"),
     ("claims", claimsJson 1 skyClaims)]
 
 end SkyGen
@@ -770,11 +770,11 @@ def waterClaims : List Claim := [
   ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩
 ]
 
-def waterManifest : String :=
+def waterManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
     ("model", Json.str "one step of koukan-nature water::grid::GridWater::tick (device branch: Hugo Elias's 2-D water, C^2 = 1/2, cross stencil, damping factor on the whole new height) on 128 x 128 f32 cells; border cells not written; the caller swaps now and before"),
     ("original", Json.str "original koukan sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-nature/src/water/grid.rs"),
-    ("evidentc", Json.str "git 3dfc1786ea788b0611f8b2b0d598423e96be17b3"),
+    ("evidentc", Json.str s!"git {evidentcRev}"),
     ("claims", claimsJson 1 waterClaims)]
 
 end WaterGen
@@ -881,11 +881,11 @@ def sumiClaims : List Claim := [
     "anything about the rest of fs_sumi (the ink density v, the wash, the paper fibre, the seal)"⟩
 ]
 
-def sumiManifest : String :=
+def sumiManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
     ("model", Json.str "the ink of koukan-art's sumi medium (fs_sumi): color = paper * wash * exp(-v * log(SUMI_PAPER / SUMI_INK)) per channel of linear RGB (Beer–Lambert), SUMI_PAPER = (0.90, 0.87, 0.80), SUMI_INK = (0.035, 0.037, 0.045); exp is evidentc's f32 program Evidentc.Ir.Exp.program and the constant log is a literal"),
     ("original", Json.str "original koukan sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-art/shaders/sumi.wgsl (line 470)"),
-    ("evidentc", Json.str "git 3dfc1786ea788b0611f8b2b0d598423e96be17b3"),
+    ("evidentc", Json.str s!"git {evidentcRev}"),
     ("claims", claimsJson 1 sumiClaims)]
 
 end SumiGen
@@ -1026,11 +1026,11 @@ def colorClaims : List Claim := [
   ⟨"not_ported", .unknown, "not ported", "the original returns vec3 and takes vec2 and vec3; the generated functions take and return scalars, one function per component, and recompute the shared parts (GAPS.md 31)"⟩
 ]
 
-def colorManifest : String :=
+def colorManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
     ("model", Json.str "the colour and noise helpers of koukan-art's painting-style shaders (color.wgsl): oklab and from_oklab (OKLab, Björn Ottosson 2020; one function per component), luma (Rec. 709), hash21 and value_noise, over f32 with one rounding per literal and operation; dot left to right, mix as a * (1 - t) + b * t, fract(x) = x - floor(x), and pow(x, 1/3) replaced by a cube root from exact scaling, a cubic and Newton steps (KoukanEvident.Color.cbrtR)"),
     ("original", Json.str "original koukan-art sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-art/shaders/color.wgsl (all five functions; a hand copy is crate/tests/color_original.wgsl)"),
-    ("evidentc", Json.str "git 3dfc1786ea788b0611f8b2b0d598423e96be17b3"),
+    ("evidentc", Json.str s!"git {evidentcRev}"),
     ("claims", claimsJson 1 colorClaims)]
 
 end ColorGen
@@ -1114,11 +1114,11 @@ def brushClaims : List Claim := [
   ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩
 ]
 
-def brushManifest : String :=
+def brushManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
     ("model", Json.str "the width shape of one brush stroke of koukan-art's painting-style shaders (brush.wgsl): cv_stroke_lift(speed) = mix(0.5, 0.05, speed) and cv_stroke_width(t, speed, wide, half_len), over f32 with one rounding per literal and operation; mix, smoothstep, clamp and max by their WGSL definitions, and pow(w, 2.0) as w * w"),
     ("original", Json.str "original koukan-art sources, koukan-art/shaders/brush.wgsl (git blob bb3bef853ab110349114935d0cd362b42cf100f5; both functions; a hand copy is crate/tests/brush_original.wgsl)"),
-    ("evidentc", Json.str "git 3dfc1786ea788b0611f8b2b0d598423e96be17b3"),
+    ("evidentc", Json.str s!"git {evidentcRev}"),
     ("claims", claimsJson 1 brushClaims)]
 
 end BrushGen
@@ -1225,11 +1225,11 @@ def gradingClaims : List Claim := [
     "vignette_at (real powers, GAPS.md 30) and LUMINANCE_REC2020; the original returns Mat3 and Vec4 and takes a Vignette, the generated functions return one entry each and take scalars (GAPS.md 31)"⟩
 ]
 
-def gradingManifest : String :=
+def gradingManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
     ("model", Json.str "colour grading of koukan-art (grading.rs, derived from Google Filament 1.77: ColorGrading.cpp and ColorSpaceUtils.h, Copyright (C) 2020 The Android Open Source Project; PostProcessManager.cpp, Copyright (C) 2016 The Android Open Source Project; inline_vignette.fs; Apache License 2.0): grading_in, grading_out and white_balance (CIECAT16 white balance through linear Rec. 2020) entry by entry, and the vignette parameters mid point, radius and aspect, over f32 with one rounding per literal and operation in glam 0.33's order"),
     ("original", Json.str "original koukan-art sources, koukan-art/src/grading.rs (git blob 6aeb96daddacfbb636fc8019f988ea77155244e9; a hand copy is crates/original/koukan-art/src/grading.rs)"),
-    ("evidentc", Json.str "git 3dfc1786ea788b0611f8b2b0d598423e96be17b3"),
+    ("evidentc", Json.str s!"git {evidentcRev}"),
     ("claims", claimsJson 1 gradingClaims)]
 
 end GradingGen
@@ -1360,11 +1360,11 @@ def marksClaims : List Claim := [
   ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩
 ]
 
-def marksManifest : String :=
+def marksManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
     ("model", Json.str "four stroke marks of koukan-art's painting-style shaders (marks.wgsl): cv_stroke_bend, cv_stroke_split and cv_stroke_outline, and cv_stroke_paint as six generated parts that a caller composes with its own pow and sin, over f32 with one rounding per literal and operation; mix, smoothstep, clamp, max, min, abs, step and length by their WGSL definitions, pow(w, 2.0) as w * w and exp as evidentc's Exp.program"),
     ("original", Json.str "original koukan-art sources, koukan-art marks.wgsl (the four functions cv_stroke_bend, cv_stroke_split, cv_stroke_paint and cv_stroke_outline, with the edge wobble of the outline as the argument ragged; a hand copy is crate/tests/marks_original.wgsl)"),
-    ("evidentc", Json.str "git 3dfc1786ea788b0611f8b2b0d598423e96be17b3"),
+    ("evidentc", Json.str s!"git {evidentcRev}"),
     ("claims", claimsJson 1 marksClaims)]
 
 end MarksGen
@@ -1433,11 +1433,11 @@ def printClaims : List Claim := [
   ⟨"real_error_bound", .unknown, "not proved", "no bound of the f32 result against the same formula over the real numbers; the test prints the measured largest difference only"⟩
 ]
 
-def printManifest : String :=
+def printManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
     ("model", Json.str "the tone steps of a woodblock print, from koukan-art's painting-style shaders (shin_hanga.wgsl): print_steps(l, steps, soft) = (floor(s) + smoothstep(0.5 - soft, 0.5 + soft, fract(s))) / steps with s = l * steps, over f32 with one rounding per literal and operation; fract(s) = s - floor(s), smoothstep and clamp by their WGSL definitions. steps and soft are arguments (in the original, fields of a parameter struct the library does not set)"),
     ("original", Json.str "original koukan-art sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-art/shaders/shin_hanga.wgsl (git blob c9d92f4cd0ba1820fdcb565fb320e35ef71c51cc; the tone-step function only, with its two parameters as arguments; a hand copy is crate/tests/print_original.wgsl)"),
-    ("evidentc", Json.str "git 3dfc1786ea788b0611f8b2b0d598423e96be17b3"),
+    ("evidentc", Json.str s!"git {evidentcRev}"),
     ("claims", claimsJson 1 printClaims)]
 
 end PrintGen
@@ -1528,11 +1528,11 @@ def pondClaims : List Claim := [
   ⟨"real_error_bound", .unknown, "not proved", "no bound of the f32 result against the same formula over the real numbers; the test prints the measured largest difference only"⟩
 ]
 
-def pondManifest : String :=
+def pondManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
     ("model", Json.str "the reflection of sky and cloud on still water seen from above, of the envelope technique of koukan-art's impressionist painting-style shaders (impression.wgsl, the arithmetic of the reflection branch of its pond function): with lab = oklab(max(c, 0)), cloud = smoothstep(0.45, 0.75, value_noise(p / (pond_y, 0.45 * pond_y) + 911)), water = (clamp(lab.L + 0.12, 0.35, 0.7), 0.012, -0.07), sky = (0.86, 0.025, 0.012), refl = mix(water, sky, cloud), the result is max(from_oklab(mix(lab, refl, pond_x * (1 - 0.6 * night))), 0), one function per component (envelope_pond_r, _g, _b), over f32 with one rounding per literal and operation; oklab, from_oklab and value_noise are those of the colour helpers (KoukanEvident.Color: the cube root cbrtR in place of pow(x, 1/3), dot left to right, negative coefficients as subtractions, fract(x) = x - floor(x)), smoothstep, clamp and mix by their WGSL definitions. The texture reads of the original, and the decision whether to apply the reflection, are not modelled: the caller makes it. p, pond_x, pond_y (fields of a parameter struct the library does not set) and night (a uniform in the original) are arguments"),
     ("original", Json.str "original koukan-art sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-art/shaders/impression.wgsl (git blob ec1883573f2cfb8efbf79edce6a994f7e19b2e7b; the reflection branch of its pond function after its texture reads, with p, pond and night as arguments; a hand copy is crate/tests/pond_original.wgsl, which needs crate/tests/color_original.wgsl)"),
-    ("evidentc", Json.str "git 3dfc1786ea788b0611f8b2b0d598423e96be17b3"),
+    ("evidentc", Json.str s!"git {evidentcRev}"),
     ("claims", claimsJson 1 pondClaims)]
 
 end PondGen
@@ -1644,66 +1644,89 @@ def pigmentClaims : List Claim := [
   ⟨"real_error_bound", .unknown, "not proved", "no bound of the f32 result against the same formula over the real numbers; the test prints the measured largest differences only"⟩
 ]
 
-def pigmentManifest : String :=
+def pigmentManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
     ("model", Json.str "Kubelka–Munk pigment mixing, from koukan-art's painting-style shaders (pigment.wgsl): pg_ks(r) = (1 - c) * (1 - c) / (2 * c) with c = clamp(r, 0.005, 0.995), per channel; pg_km(a, b, t) = (1 + k - sqrt(k * k + 2 * k)) * w with w = max(1, max(max(max(a.r, a.g), max(a.b, b.r)), max(b.g, b.b))) and k = mix(pg_ks(a / w), pg_ks(b / w), t), one function per output channel (pg_km_r, _g, _b); pg_body(k, s) = 1 + q - sqrt(q * q + 2 * q) with q = k / max(s, 1e-4), per channel (k and s of one channel of the original's Pigment struct); over f32 with one rounding per literal and operation; max, clamp and mix by their WGSL definitions"),
     ("original", Json.str "original koukan-art sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-art/shaders/pigment.wgsl (git blob 9b0534832b7e92f18e8a851b2ee6b4fd1e00fb33; pg_ks, pg_km and pg_body with the struct Pigment; a hand copy is crate/tests/pigment_original.wgsl)"),
-    ("evidentc", Json.str "git 3dfc1786ea788b0611f8b2b0d598423e96be17b3"),
+    ("evidentc", Json.str s!"git {evidentcRev}"),
     ("claims", claimsJson 1 pigmentClaims)]
 
 end PigmentGen
+
+/-- The commit of evidentc that Lake resolved: the `rev` of the package `evidentc` in
+`lake-manifest.json` of the working directory (`gen.sh` runs from `lean/`). The manifests record
+it, so that they name the evidentc the code was generated with; there is no fallback. -/
+def resolvedEvidentcRev : IO String := do
+  let fail (why : String) : IO.Error :=
+    IO.userError s!"cannot read the evidentc commit from lake-manifest.json: {why}"
+  let text ← try IO.FS.readFile "lake-manifest.json" catch e => throw (fail (toString e))
+  let pkgs ← match Lean.Json.parse text >>= (·.getObjValAs? (Array Lean.Json) "packages") with
+    | .ok pkgs => pure pkgs
+    | .error e => throw (fail e)
+  let isEvidentc (p : Lean.Json) : Bool :=
+    match p.getObjValAs? String "name" with
+    | .ok n => n == "evidentc"
+    | .error _ => false
+  match pkgs.toList.filter isEvidentc with
+  | [p] =>
+    match p.getObjValAs? String "rev" with
+    | .ok rev =>
+      if rev.length == 40 && rev.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) then pure rev
+      else throw (fail s!"rev is not a commit hash: {rev}")
+    | .error e => throw (fail e)
+  | ps => throw (fail s!"{ps.length} packages named evidentc")
 
 def main (args : List String) : IO UInt32 := do
   match args with
   | ["rust"] => IO.print rustModule; pure 0
   | ["wesl"] => IO.print weslModule; pure 0
-  | ["manifest"] => IO.println manifest; pure 0
+  | ["manifest"] => IO.println (manifest (← resolvedEvidentcRev)); pure 0
   | ["vectors"] => for l in vectorLines do IO.println l
                    pure 0
   | ["cost"] => IO.println costJson; pure 0
   | ["sky-rust"] => IO.print skyRustModule; pure 0
   | ["sky-wesl"] => IO.print skyWeslModule; pure 0
-  | ["sky-manifest"] => IO.println skyManifest; pure 0
+  | ["sky-manifest"] => IO.println (skyManifest (← resolvedEvidentcRev)); pure 0
   | ["sky-vectors"] => for l in skyVectorLines do IO.println l
                        pure 0
   | ["sumi-rust"] => IO.print sumiRustModule; pure 0
   | ["sumi-wesl"] => IO.print sumiWeslModule; pure 0
-  | ["sumi-manifest"] => IO.println sumiManifest; pure 0
+  | ["sumi-manifest"] => IO.println (sumiManifest (← resolvedEvidentcRev)); pure 0
   | ["sumi-vectors"] => for l in sumiVectorLines do IO.println l
                         pure 0
   | ["color-rust"] => IO.print colorRustModule; pure 0
   | ["color-wesl"] => IO.print colorWeslModule; pure 0
-  | ["color-manifest"] => IO.println colorManifest; pure 0
+  | ["color-manifest"] => IO.println (colorManifest (← resolvedEvidentcRev)); pure 0
   | ["color-vectors"] => for l in colorVectorLines do IO.println l
                          pure 0
   | ["brush-rust"] => IO.print brushRustModule; pure 0
   | ["brush-wesl"] => IO.print brushWeslModule; pure 0
-  | ["brush-manifest"] => IO.println brushManifest; pure 0
+  | ["brush-manifest"] => IO.println (brushManifest (← resolvedEvidentcRev)); pure 0
   | ["brush-vectors"] => for l in brushVectorLines do IO.println l
                          pure 0
   | ["grading-rust"] => IO.print gradingRustModule; pure 0
   | ["grading-wesl"] => IO.print gradingWeslModule; pure 0
-  | ["grading-manifest"] => IO.println gradingManifest; pure 0
+  | ["grading-manifest"] => IO.println (gradingManifest (← resolvedEvidentcRev)); pure 0
   | ["grading-vectors"] => for l in gradingVectorLines do IO.println l
                            pure 0
   | ["marks-rust"] => IO.print marksRustModule; pure 0
   | ["marks-wesl"] => IO.print marksWeslModule; pure 0
-  | ["marks-manifest"] => IO.println marksManifest; pure 0
+  | ["marks-manifest"] => IO.println (marksManifest (← resolvedEvidentcRev)); pure 0
   | ["marks-vectors"] => for l in marksVectorLines do IO.println l
                          pure 0
   | ["print-rust"] => IO.print printRustModule; pure 0
   | ["print-wesl"] => IO.print printWeslModule; pure 0
-  | ["print-manifest"] => IO.println printManifest; pure 0
+  | ["print-manifest"] => IO.println (printManifest (← resolvedEvidentcRev)); pure 0
   | ["print-vectors"] => for l in printVectorLines do IO.println l
                          pure 0
   | ["pond-rust"] => IO.print pondRustModule; pure 0
   | ["pond-wesl"] => IO.print pondWeslModule; pure 0
-  | ["pond-manifest"] => IO.println pondManifest; pure 0
+  | ["pond-manifest"] => IO.println (pondManifest (← resolvedEvidentcRev)); pure 0
   | ["pond-vectors"] => for l in pondVectorLines do IO.println l
                         pure 0
   | ["pigment-rust"] => IO.print pigmentRustModule; pure 0
   | ["pigment-wesl"] => IO.print pigmentWeslModule; pure 0
-  | ["pigment-manifest"] => IO.println pigmentManifest; pure 0
+  | ["pigment-manifest"] => IO.println (pigmentManifest (← resolvedEvidentcRev)); pure 0
   | ["pigment-vectors"] => for l in pigmentVectorLines do IO.println l
                            pure 0
   | ["water-rust"] | ["water-wesl"] | ["water-manifest"] | ["water-vectors"] =>
@@ -1713,7 +1736,7 @@ def main (args : List String) : IO UInt32 := do
     match args with
     | ["water-rust"] => IO.print waterRustModule
     | ["water-wesl"] => IO.print waterWeslModule
-    | ["water-manifest"] => IO.println waterManifest
+    | ["water-manifest"] => IO.println (waterManifest (← resolvedEvidentcRev))
     | _ =>
       for (name, now, before, keep) in waterInputs do
         match (KoukanEvident.Water.program KoukanEvident.Water.side).run [now, before, keep] with
