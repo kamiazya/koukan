@@ -1,5 +1,7 @@
 import KoukanEvident
 import KoukanEvident.Gen.Support
+import KoukanEvident.Gen.Sky
+import KoukanEvident.Gen.Brush
 import KoukanEvident.Gen.Pigment
 import Evidentc
 
@@ -41,13 +43,9 @@ marks module (`KoukanEvident.Marks`, four stroke marks), the print module
 (`KoukanEvident.Pigment`, Kubelka–Munk pigment mixing) are printed the same way, each with its own
 manifest and vectors.
 
-Usage: `lake exe generate (rust | wesl | manifest | vectors | cost | sky-rust | sky-wesl |
-sky-manifest | sky-vectors | water-rust | water-wesl | water-manifest | water-vectors |
-sumi-rust | sumi-wesl | sumi-manifest | sumi-vectors | color-rust | color-wesl | color-manifest |
-color-vectors | brush-rust | brush-wesl | brush-manifest | brush-vectors | grading-rust |
-grading-wesl | grading-manifest | grading-vectors | marks-rust | marks-wesl | marks-manifest |
-marks-vectors | print-rust | print-wesl | print-manifest | print-vectors | pond-rust | pond-wesl |
-pond-manifest | pond-vectors | pigment-rust | pigment-wesl | pigment-manifest | pigment-vectors)`.
+Usage: `lake exe generate <command>`, one of the names in `commands` (`rust`, `wesl`, `manifest`,
+`vectors`, `cost`, and `<area>-rust`, `-wesl`, `-manifest`, `-vectors` for each area). Without a
+known command it prints the names, from the same table, and exits with 2.
 -/
 
 open KoukanEvident Evidentc
@@ -524,95 +522,6 @@ def costJson : String :=
     ("emitted", Cost.manifestMember 1 rustFnCosts wgslFnCosts),
     ("before_after", costComparison 1)]
 
-/-! ## The sky module -/
-
-section SkyGen
-open KoukanEvident.Sky
-
-def skyRustModule : String :=
-  "//! The Rayleigh scattering coefficient of air, `K / λ⁴` (1/km, λ in µm, K = 0.00124062),\n" ++
-  "//! per band of koukan-nature's clear-sky model (`rayleigh_band`, λ = (415 + 30 k) / 1000)\n" ++
-  "//! and per wavelength in nm (`rayleigh_nm`). Generated from a Lean model by koukan-evident\n" ++
-  "//! through the shared IR of evidentc; do not edit. Claims: sky-manifest.json.\n\n" ++
-  "#[must_use]\n" ++ bandRust.print ++ "\n\n#[must_use]\n" ++ nmRust.print ++ "\n"
-
-def skyWeslModule : String :=
-  "// The Rayleigh scattering coefficient of air, K / λ⁴ (1/km, λ in µm, K = 0.00124062), per\n" ++
-  "// band (rayleigh_band, λ = (415 + 30 k) / 1000) and per wavelength in nm (rayleigh_nm).\n" ++
-  "// Generated from a Lean model by koukan-evident through the shared IR of evidentc; do not\n" ++
-  "// edit. Claims: sky-manifest.json. WGSL only; no WESL-only syntax.\n\n" ++
-  bandWgsl.print ++ "\n\n" ++ nmWgsl.print ++ "\n"
-
-/-- `band k bits`: the model's binary32 bits (round to nearest even) of each band. -/
-def skyVectorLines : List String :=
-  (List.range 10).map fun k => s!"band {k} {(bandBits k).toNat}"
-
-example := @skyPrograms_checked
-example := @bandProgram_eval
-example := @nmProgram_eval
-example := @bandRust_evalF32
-example := @bandWgsl_evalF32
-example := @nmRust_evalF32
-example := @nmWgsl_evalF32
-example := @skyWgsl_noConstArith
-example := @band_error_bound
-example := @band_error_bound_tight
-example := @Evidentc.Ir.F32Program.toRust_evalF32
-example := @Evidentc.Ir.F32Program.toWgsl_evalF32
-
-def skyClaims : List Claim := [
-  ⟨"ir_programs_denote_f32_reading", .proven,
-    "KoukanEvident.Sky.bandProgram_eval, nmProgram_eval (and _evalWith for every Evidentc.Binary32Ops); skyPrograms_checked (decide)",
-    "the Evidentc.Ir.F32Program programs rayleigh_band(k: u32) and rayleigh_nm(wavelength_nm: f32) return the model's f32 reading K / ((λ / 1000)²)² (λ = 415 + 30 k for the band) with one rounding per literal and per operation, on every input; under the IR's semantics that is IEEE 754 binary32 with round to nearest, ties to even (Evidentc.Binary32.rne)"⟩,
-  ⟨"ir_lowering_exact", .proven,
-    "Evidentc.Ir.F32Program.toRust_evalF32, toWgsl_evalF32, toWgsl_noConstArith; instances KoukanEvident.Sky.bandRust_evalF32, bandWgsl_evalF32, nmRust_evalF32, nmWgsl_evalF32, skyWgsl_noConstArith",
-    "the Rust and WGSL ASTs return the f32 reading on every input for every binary32 interface (so in particular for every rounding, as long as each operation is a function of its operands), and no WGSL +, * or / is a const-expression"⟩,
-  ⟨"rust_f32_is_rne", .assumed, "Rust reference (f32 arithmetic and decimal literals are IEEE 754 binary32, round to nearest even)",
-    "the Rust AST's binary32 semantics with Evidentc.Binary32.rne is what rustc computes; so the proven statements about Binary32.rne apply to the generated Rust"⟩,
-  ⟨"wgsl_f32_is_rne", .unknown, "WGSL § 15.7.4: + and * may round up or down, / is accurate to 2.5 ULP, literals go through AbstractFloat",
-    "the WGSL code computes the binary32 round-to-nearest-even reading. Not guaranteed by the specification; see cpu_gpu_tolerance"⟩,
-  ⟨"ir_printers_faithful", .assumed, "none: the evidentc printers are not proven to print text that parses back to the same AST",
-    "the printed rayleigh_band and rayleigh_nm are the ASTs the proofs are about"⟩,
-  ⟨"band_error_bound", .proven,
-    "KoukanEvident.Sky.band_error_bound (native_decide: trusts the Lean compiler, Lean.ofReduceBool); band_error_bound_tight",
-    "for k = 0 .. 9 (every band of the original), the binary32 round-to-nearest-even result is finite, positive and within 4 · 2^-24 (2.4e-7) of the real number K / λ⁴ (λ = (415 + 30 k) / 1000 µm), relative; 3 · 2^-24 does not hold for k = 8. Stated by cross-multiplication in Nat (every quantity is rational); applies to the generated Rust under rust_f32_is_rne"⟩,
-  ⟨"nm_error_bound_cpu", .assumed,
-    "argument, not proven: the standard model of floating point arithmetic (each correctly rounded operation and literal is x (1 + δ), |δ| ≤ u = 2^-24, when no intermediate is subnormal or overflows; true for 1 ≤ λ ≤ 10^6 nm): one literal and one division in the numerator, four divisions and three multiplications in the denominator give |result / (K / λ⁴) - 1| ≤ (1 + u)² / (1 - u)⁷ - 1 < 9.0001 u (5.4e-7). Needs a theorem relating Evidentc.Binary32.rne to ℝ (takakazu #73)",
-    "for every f32 wavelength_nm in [1, 10^6], the generated rayleigh_nm in Rust is within 9.0001 · 2^-24 of K / λ⁴, relative"⟩,
-  ⟨"nm_error_measured_cpu", .tested,
-    "crate/tests/sky.rs (cargo test --release, rustc 1.97.1, x86_64-unknown-linux-gnu): every f32 in [360, 830] against K / λ⁴ in f64 (the f64 reference itself is within 1e-15 relative)",
-    "over all 10190849 f32 in [360, 830] nm, the generated rayleigh_nm is within 7.9534 · 2^-24 of K / λ⁴, relative, and within 6.9529 ULP of it: the measured maxima (7.9533 and 6.9528) rounded up at the fourth decimal, a margin the f64 reference (1e-15) cannot use up. Where the maxima occur and how many results are the f32 nearest to K / λ⁴ are printed, not asserted (README)"⟩,
-  ⟨"rust_matches_original_debug", .tested,
-    "crate/tests/sky.rs in the debug profile (cargo test, rustc 1.97.1, x86_64-unknown-linux-gnu): koukan-nature (path dependency, feature sky) Atmosphere::new(..) Debug output, field rayleigh (the private coefficients, printed with Rust's shortest round-trip formatting and parsed back)",
-    "built without optimizations, the original's coefficient of every band k = 0 .. 9 (its whole input range) equals rayleigh_band(k) and rayleigh_nm(415 + 30 k) bit for bit: the original's powi(4) squares twice in f32, as the model does. The original has no per-wavelength function, so rayleigh_nm is not compared with it at other wavelengths"⟩,
-  ⟨"rust_matches_original_release", .tested,
-    "crate/tests/sky.rs in the release profile (cargo test --release, same toolchain), same reading of the original",
-    "built with optimizations, the original's coefficient of every band k = 0 .. 9 is within 1 ULP of rayleigh_band(k). Which bands differ, and the errors of both against K / λ⁴, are printed, not asserted (README): LLVM may fold powi(x, 4) of the constant x to one rounding of x⁴ computed in f64, which the IR cannot express (no pow, no f64), and whether it does is a choice of the optimizer, so an assert of the pattern would fail on a correct compiler that folds differently. The generated code's bits are the model's in both profiles (model_matches_generated runs in both)"⟩,
-  ⟨"model_matches_generated", .tested, "crate/tests/sky.rs against `lake exe generate sky-vectors` (compiled Lean evaluation of the f32 reading under Binary32.rne)",
-    "the model's bits of the 10 bands equal the generated Rust's, in the release and debug profiles, which tests rust_f32_is_rne on these inputs"⟩,
-  ⟨"cpu_gpu_tolerance", .assumed,
-    "argument, not proven: the WGSL accuracies (§ 15.7.4: + and * rounded up or down, |δ| ≤ 2^-23; / within 2.5 ULP, |δ| ≤ 2.5 · 2^-23; a literal through AbstractFloat to one of the two nearest f32) in the same standard-model bound give a GPU relative error below (1 + 2^-23)(1 + 2.5 · 2^-23) / ((1 - 2.5 · 2^-23)⁴ (1 - 2^-23)³) - 1 < 33.0001 · 2^-24; with nm_error_bound_cpu the two results differ by less than 42.0001 · 2^-24 of the real value, and since every positive f32 y has ulp(y) > y · 2^-24, by at most 42 ULP (bit distance). Also assumes no reassociation that changes the operation count, no fusion (none applies: the only + adds exact integers), and normal intermediates. Needs takakazu #73 and a model of the WGSL accuracies",
-    "for every f32 wavelength_nm in [1, 10^6] and every band k = 0 .. 9, the WGSL result on any conforming implementation is within 42 ULP (bit distance) of the generated Rust result"⟩,
-  ⟨"cpu_gpu_measured", .tested,
-    "crate/tests/gpu.rs sky_on_gpu_within_tolerance (cargo test --release --features gpu-test, wgpu 30.0.2, Vulkan) on Mesa lavapipe: mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter llvmpipe (LLVM 20.1.2, 256 bits); check.sh, the GPU sky negative control",
-    "on lavapipe only, the WESL rayleigh_nm is within 42 ULP (bit distance, the tolerance of cpu_gpu_tolerance) of the generated Rust on all 10190849 f32 in [360, 830] nm, and so is rayleigh_band on k = 0 .. 9; the GPU sky negative control of check.sh, whose rayleigh_band is unchanged, also requires rayleigh_band at 0 ULP. The largest distance of rayleigh_nm is printed, not asserted (README): WGSL does not fix the rounding, so the specification justifies no tolerance below 42 ULP, and a smaller one would fail on a conforming driver"⟩,
-  ⟨"outputs_parse", .tested, "check.sh: cargo build with RUSTFLAGS=-D warnings (rustc 1.97.1); naga-cli 30.0.2 on src/sky.wesl",
-    "the emitted Rust compiles without warnings and the emitted WESL validates as a WGSL module with this naga"⟩,
-  ⟨"negative_controls", .tested, "check.sh, on copies of the generated files",
-    "CPU: changing K from 0.00124062 to 0.00124063 in rayleigh_band of src/sky.rs fails exactly bands_against_original and model_vectors_equal_generated of crate/tests/sky.rs; changing one 1000. to 999. in rayleigh_nm fails exactly bands_against_original and nm_error_against_real (check.sh compares the names of the failing tests). GPU (lavapipe): changing one 1000. to 999. in rayleigh_nm of src/sky.wesl fails crate/tests/gpu.rs (beyond 42 ULP). Says nothing about other changes"⟩,
-  ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩,
-  ⟨"exact_reading_is_formula", .unknown, "not stated: koukan-evident has no real-number library (no mathlib); takakazu's derive-rayleigh proves it for the same expression over ℝ",
-    "read with exact real arithmetic in place of binary32, the ASTs return K / λ⁴. Only the band values are compared with K / λ⁴ (band_error_bound)"⟩
-]
-
-def skyManifest (evidentcRev : String) : String :=
-  Json.objectLines 0 [
-    ("model", Json.str "Rayleigh scattering coefficient of air K / λ⁴ (1/km, λ in µm, K = 0.00124062), from koukan-nature sky::atmosphere (rayleigh_scatter): per band λ = (415 + 30 k) / 1000, k = 0 .. 9, and per wavelength in nm; evaluated as K / ((λ_nm / 1000)²)²"),
-    ("evidentc", Json.str s!"git {evidentcRev}"),
-    ("claims", claimsJson 1 skyClaims)]
-
-end SkyGen
-
 /-! ## The water surface grid -/
 
 section WaterGen
@@ -1015,94 +924,6 @@ def colorManifest (evidentcRev : String) : String :=
     ("claims", claimsJson 1 colorClaims)]
 
 end ColorGen
-
-/-! ## The width shape of one brush stroke -/
-
-section BrushGen
-open KoukanEvident.Brush
-
-def brushRustModule : String :=
-  "//! The width shape of one brush stroke of koukan-art's painting-style shaders (`brush.wgsl`):\n" ++
-  "//! `cv_stroke_lift` and `cv_stroke_width`. Generated from a Lean model by koukan-evident through\n" ++
-  "//! the shared IR of evidentc; do not edit. Claims: brush-manifest.json.\n\n" ++
-  "\n\n".intercalate (programs.map fun (n, p) => "#[must_use]\n" ++ (rust n p).print) ++ "\n"
-
-def brushWeslModule : String :=
-  "// The width shape of one brush stroke of koukan-art's painting-style shaders (brush.wgsl):\n" ++
-  "// cv_stroke_lift and cv_stroke_width. Generated from a Lean model by koukan-evident through the\n" ++
-  "// shared IR of evidentc; do not edit. Claims: brush-manifest.json. WGSL only; no WESL-only\n" ++
-  "// syntax.\n\n" ++
-  "\n\n".intercalate (programs.map fun (n, p) => (wgsl n p).print) ++ "\n"
-
-/-- `brush <function> <arguments> <result>` in hex bits: the model's results under
-`Binary32.rne` (`liftR`, `widthR`) on grids (see `crate/tests/brush.rs`). -/
-def brushVectorLines : List String :=
-  let line (n : String) (args : List (BitVec 32)) (r : BitVec 32) : String :=
-    s!"brush {n} {" ".intercalate (args.map hex32)} {hex32 r}"
-  let speeds := (List.range 33).map fun i => colorArg i 5
-  let ts := (List.range 25).map fun i => if i ≥ 12 then colorArg (i - 12) 3 else colorArg (12 - i) 3 true
-  let sp := (List.range 5).map fun i => colorArg i 2
-  let wides := [colorArg 0 0, colorArg 1 3, colorArg 1 0, colorArg 4 0]
-  let halves := [colorArg 0 0, colorArg 1 10, colorArg 1 0, colorArg 8 0]
-  let edges : List (BitVec 32) := [0x80000000, 0x7F800000, 0xFF800000, 0x7FC00000]
-  (speeds ++ edges).map (fun s => line "cv_stroke_lift" [s] (liftR Binary32.rne s)) ++
-  (ts ++ edges).flatMap fun t => sp.flatMap fun s => wides.flatMap fun w => halves.map fun h =>
-    line "cv_stroke_width" [t, s, w, h] (widthR Binary32.rne t s w h)
-
-example := @programs_checked
-example := @liftProgram_evalWith
-example := @widthProgram_evalWith
-example := @rust_evalF32
-example := @wgsl_evalF32
-example := @wgsl_noConstArith
-example := @clamp01_cases
-example := @lift_ends
-example := @width_at_entry
-
-def brushClaims : List Claim := [
-  ⟨"ir_programs_denote_f32_reading", .proven,
-    "KoukanEvident.Brush.liftProgram_evalWith, widthProgram_evalWith (rfl, every Evidentc.Binary32Ops); programs_checked (decide +kernel)",
-    "the Evidentc.Ir.F32Program programs cv_stroke_lift and cv_stroke_width return the f32 readings liftR and widthR of KoukanEvident.Brush on every input, with one rounding per literal and operation: mix(a, b, t) = a * (1 - t) + b * t, smoothstep(lo, hi, x) = (u * u) * (3 - 2 * u) with u = clamp((x - lo) / (hi - lo), 0, 1), clamp and max by their WGSL definitions with <, t - (-1) as t + 1, (-0.6) - (-1) as 1 - 0.6, and pow(w, 2.0) as w * w"⟩,
-  ⟨"ir_lowering_exact", .proven,
-    "Evidentc.Ir.F32Program.toRust_evalF32, toWgsl_evalF32, toWgsl_noConstArith; instances KoukanEvident.Brush.rust_evalF32, wgsl_evalF32, wgsl_noConstArith",
-    "the Rust and WGSL ASTs of the two functions return what the programs return on every input for every binary32 interface, and no WGSL +, -, * or / of them is a const-expression"⟩,
-  ⟨"clamp_cases", .proven, "KoukanEvident.Brush.clamp01_cases (every Evidentc.Binary32Ops)",
-    "each clamp of cv_stroke_width returns 1, 0, or its argument when that is neither above 1 nor below 0 by the interface's <"⟩,
-  ⟨"lift_ends", .proven, "KoukanEvident.Brush.lift_ends (native_decide: trusts the Lean compiler, Lean.ofReduceBool)",
-    "under Binary32.rne, cv_stroke_lift(0) is the f32 0.5 and cv_stroke_lift(1) the f32 0.05"⟩,
-  ⟨"width_at_entry", .proven, "KoukanEvident.Brush.width_at_entry (native_decide)",
-    "under Binary32.rne, cv_stroke_width(-1, speed, wide, half_len) = 0x3F25E355 (about 0.648, the f32 product 1.08 * 0.6) for speed in {0, 1/8, ..., 1} and wide, half_len in {1/8, ..., 4} (9216 points)"⟩,
-  ⟨"negated_operands_rewritten", .assumed,
-    "argument, not proven: IEEE 754 defines a - b as a + (-b), and Rust and WGSL read the literal -c as the negated f32 of c",
-    "t - (-1.0) equals t + 1.0 and (-0.6) - (-1.0) equals 1.0 - 0.6 under round to nearest even, bit for bit. Tested through cv_stroke_width against the reading of the original (width_rewrite_cpu)"⟩,
-  ⟨"pow_two_as_square", .assumed,
-    "a modelling choice, not a claim about the original: WGSL bounds pow(x, y) only through exp2(y * log2(x)); the IR has no real power (GAPS.md 30)",
-    "the generated code computes pow(w, 2.0) as the correctly rounded w * w; the original's pow is whatever the target's pow gives"⟩,
-  ⟨"width_rewrite_cpu", .tested, "crate/tests/brush.rs width_rewrite_matches_reading (cargo test --release, rustc 1.97.1, x86_64-unknown-linux-gnu): the grid of the test and 10^7 random inputs (xorshift64*) and every f32 bit pattern t with (speed, wide, half_len) = (0.5, 1, 2)",
-    "cv_stroke_lift and cv_stroke_width equal the CPU reading of the original (crate/tests/common/brush_reading.rs) with pow(w, 2.0) read as w * w, bit for bit on every input (NaN: both NaN)"⟩,
-  ⟨"width_measured_cpu", .tested, "crate/tests/brush.rs width_matches_original_reading (same toolchain; the grid of the test and 10^7 random inputs; and every f32 w in [0, 1] for powf(w, 2) against w * w)",
-    "cv_stroke_width equals the CPU reading of the original with pow as Rust's powf bit for bit on these inputs (the test asserts at most MAX_POWF_ULP = 0 ULP), and powf(w, 2) equals w * w on every f32 w in [0, 1] (asserted). Both are properties of this libm's powf, not of the WGSL pow"⟩,
-  ⟨"model_matches_generated", .tested, "crate/tests/brush.rs model_vectors_equal_generated against `lake exe generate brush-vectors` (compiled Lean evaluation under Binary32.rne)",
-    "the model's bits equal the generated Rust's on these inputs (NaN: both NaN), which tests rust_f32_is_rne there"⟩,
-  ⟨"rust_f32_is_rne", .assumed, "Rust reference (f32 arithmetic, sqrt and decimal literals are IEEE 754 binary32, round to nearest even)",
-    "the Rust AST's binary32 semantics with Evidentc.Binary32.rne is what rustc computes"⟩,
-  ⟨"cpu_gpu_measured", .tested,
-    "crate/tests/gpu.rs brush_on_gpu (cargo test --release --features gpu-test, wgpu 30.0.2, Vulkan) on Mesa lavapipe: mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter llvmpipe (LLVM 20.1.2, 256 bits); inputs: t in [-1.5, 1.5] by 1/64 x speed in {0, 1/8, ..., 1} x 5 widths x 5 half lengths (43,425), 2^20 random (t, speed, wide, half_len) in [-1.5, 1.5) x [0, 1) x [0, 4)^2, and every 1024th f32 bit pattern of t with (speed, wide, half_len) = (0.5, 1, 2): 5,286,305 inputs",
-    "the generated WESL equals the generated Rust bit for bit for both functions on every one of these inputs (NaN: both NaN; the test asserts 0 ULP). Printed, not asserted: the hand copy of the original on lavapipe differs from its CPU reading (pow as Rust powf) on 316,991 results of cv_stroke_lift (at most 6 ULP) and 143,107 of cv_stroke_width, 16,382 of them a NaN t, where lavapipe gives 0.648 and the CPU reading NaN"⟩,
-  ⟨"outputs_parse", .tested, "check.sh: cargo build with RUSTFLAGS=-D warnings (rustc 1.97.1); naga-cli 30.0.2 on src/brush.wesl and on crate/tests/brush_original.wgsl",
-    "the emitted Rust compiles without warnings, and the emitted WESL and the copy of the original validate as WGSL modules with this naga"⟩,
-  ⟨"negative_controls", .tested, "check.sh, on copies of the generated files", "CPU: 0.08 -> 0.09 in cv_stroke_width of src/brush.rs fails exactly model_vectors_equal_generated, width_matches_original_reading and width_rewrite_matches_reading; 0.05 -> 0.06 in cv_stroke_lift fails exactly model_vectors_equal_generated and width_rewrite_matches_reading. GPU: 0.08 -> 0.09 in cv_stroke_width of src/brush.wesl fails brush_on_gpu naming cv_stroke_width alone, with no mismatch in cv_stroke_lift"⟩,
-  ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩
-]
-
-def brushManifest (evidentcRev : String) : String :=
-  Json.objectLines 0 [
-    ("model", Json.str "the width shape of one brush stroke of koukan-art's painting-style shaders (brush.wgsl): cv_stroke_lift(speed) = mix(0.5, 0.05, speed) and cv_stroke_width(t, speed, wide, half_len), over f32 with one rounding per literal and operation; mix, smoothstep, clamp and max by their WGSL definitions, and pow(w, 2.0) as w * w"),
-    ("original", Json.str "original koukan-art sources, koukan-art/shaders/brush.wgsl (git blob bb3bef853ab110349114935d0cd362b42cf100f5; both functions; a hand copy is crate/tests/brush_original.wgsl)"),
-    ("evidentc", Json.str s!"git {evidentcRev}"),
-    ("claims", claimsJson 1 brushClaims)]
-
-end BrushGen
 
 /-! ## Colour grading: white balance and vignette parameters -/
 
@@ -1518,96 +1339,48 @@ def pondManifest (evidentcRev : String) : String :=
 
 end PondGen
 
-/-- The commit of evidentc that Lake resolved: the `rev` of the package `evidentc` in
-`lake-manifest.json` of the working directory (`gen.sh` runs from `lean/`). The manifests record
-it, so that they name the evidentc the code was generated with; there is no fallback. -/
-def resolvedEvidentcRev : IO String := do
-  let fail (why : String) : IO.Error :=
-    IO.userError s!"cannot read the evidentc commit from lake-manifest.json: {why}"
-  let text ← try IO.FS.readFile "lake-manifest.json" catch e => throw (fail (toString e))
-  let pkgs ← match Lean.Json.parse text >>= (·.getObjValAs? (Array Lean.Json) "packages") with
-    | .ok pkgs => pure pkgs
-    | .error e => throw (fail e)
-  let isEvidentc (p : Lean.Json) : Bool :=
-    match p.getObjValAs? String "name" with
-    | .ok n => n == "evidentc"
-    | .error _ => false
-  match pkgs.toList.filter isEvidentc with
-  | [p] =>
-    match p.getObjValAs? String "rev" with
-    | .ok rev =>
-      if rev.length == 40 && rev.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) then pure rev
-      else throw (fail s!"rev is not a commit hash: {rev}")
-    | .error e => throw (fail e)
-  | ps => throw (fail s!"{ps.length} packages named evidentc")
-
-def main (args : List String) : IO UInt32 := do
-  match args with
-  | ["rust"] => IO.print rustModule; pure 0
-  | ["wesl"] => IO.print weslModule; pure 0
-  | ["manifest"] => IO.println (manifest (← resolvedEvidentcRev)); pure 0
-  | ["vectors"] => for l in vectorLines do IO.println l
-                   pure 0
-  | ["cost"] => IO.println costJson; pure 0
-  | ["sky-rust"] => IO.print skyRustModule; pure 0
-  | ["sky-wesl"] => IO.print skyWeslModule; pure 0
-  | ["sky-manifest"] => IO.println (skyManifest (← resolvedEvidentcRev)); pure 0
-  | ["sky-vectors"] => for l in skyVectorLines do IO.println l
-                       pure 0
-  | ["sumi-rust"] => IO.print sumiRustModule; pure 0
-  | ["sumi-wesl"] => IO.print sumiWeslModule; pure 0
-  | ["sumi-manifest"] => IO.println (sumiManifest (← resolvedEvidentcRev)); pure 0
-  | ["sumi-vectors"] => for l in sumiVectorLines do IO.println l
-                        pure 0
-  | ["color-rust"] => IO.print colorRustModule; pure 0
-  | ["color-wesl"] => IO.print colorWeslModule; pure 0
-  | ["color-manifest"] => IO.println (colorManifest (← resolvedEvidentcRev)); pure 0
-  | ["color-vectors"] => for l in colorVectorLines do IO.println l
-                         pure 0
-  | ["brush-rust"] => IO.print brushRustModule; pure 0
-  | ["brush-wesl"] => IO.print brushWeslModule; pure 0
-  | ["brush-manifest"] => IO.println (brushManifest (← resolvedEvidentcRev)); pure 0
-  | ["brush-vectors"] => for l in brushVectorLines do IO.println l
-                         pure 0
-  | ["grading-rust"] => IO.print gradingRustModule; pure 0
-  | ["grading-wesl"] => IO.print gradingWeslModule; pure 0
-  | ["grading-manifest"] => IO.println (gradingManifest (← resolvedEvidentcRev)); pure 0
-  | ["grading-vectors"] => for l in gradingVectorLines do IO.println l
-                           pure 0
-  | ["marks-rust"] => IO.print marksRustModule; pure 0
-  | ["marks-wesl"] => IO.print marksWeslModule; pure 0
-  | ["marks-manifest"] => IO.println (marksManifest (← resolvedEvidentcRev)); pure 0
-  | ["marks-vectors"] => for l in marksVectorLines do IO.println l
-                         pure 0
-  | ["print-rust"] => IO.print printRustModule; pure 0
-  | ["print-wesl"] => IO.print printWeslModule; pure 0
-  | ["print-manifest"] => IO.println (printManifest (← resolvedEvidentcRev)); pure 0
-  | ["print-vectors"] => for l in printVectorLines do IO.println l
-                         pure 0
-  | ["pond-rust"] => IO.print pondRustModule; pure 0
-  | ["pond-wesl"] => IO.print pondWeslModule; pure 0
-  | ["pond-manifest"] => IO.println (pondManifest (← resolvedEvidentcRev)); pure 0
-  | ["pond-vectors"] => for l in pondVectorLines do IO.println l
-                        pure 0
-  | ["pigment-rust"] => IO.print pigmentRustModule; pure 0
-  | ["pigment-wesl"] => IO.print pigmentWeslModule; pure 0
-  | ["pigment-manifest"] => IO.println (pigmentManifest (← resolvedEvidentcRev)); pure 0
-  | ["pigment-vectors"] => for l in pigmentVectorLines do IO.println l
-                           pure 0
-  | ["water-rust"] | ["water-wesl"] | ["water-manifest"] | ["water-vectors"] =>
+/-- The commands of the water area. Each refuses, with exit code 1, when the checked lowering
+refused the water program; `water-vectors` also when the program gives no value on an input. -/
+def waterCommands : List (String × IO UInt32) :=
+  let checked (act : IO UInt32) : IO UInt32 := do
     unless waterLowered do
       IO.eprintln "the checked lowering refused the water program"
       return 1
-    match args with
-    | ["water-rust"] => IO.print waterRustModule
-    | ["water-wesl"] => IO.print waterWeslModule
-    | ["water-manifest"] => IO.println (waterManifest (← resolvedEvidentcRev))
-    | _ =>
+    act
+  [("water-rust", checked do IO.print waterRustModule; pure 0),
+   ("water-wesl", checked do IO.print waterWeslModule; pure 0),
+   ("water-manifest", checked do IO.println (waterManifest (← resolvedEvidentcRev)); pure 0),
+   ("water-vectors", checked do
       for (name, now, before, keep) in waterInputs do
         match (KoukanEvident.Water.program KoukanEvident.Water.side).run [now, before, keep] with
         | some [_, next, _] => IO.println s!"water {name} {next.length} {hex16 (fnv1a next)}"
         | _ => IO.eprintln s!"the program gave no value on {name}"; return 1
-    pure 0
-  | _ =>
-    IO.eprintln "usage: generate (rust | wesl | manifest | vectors | cost | sky-rust | sky-wesl | sky-manifest | sky-vectors | water-rust | water-wesl | water-manifest | water-vectors | sumi-rust | sumi-wesl | sumi-manifest | sumi-vectors | color-rust | color-wesl | color-manifest | color-vectors | brush-rust | brush-wesl | brush-manifest | brush-vectors | grading-rust | grading-wesl | grading-manifest | grading-vectors | marks-rust | marks-wesl | marks-manifest | marks-vectors | print-rust | print-wesl | print-manifest | print-vectors | pond-rust | pond-wesl | pond-manifest | pond-vectors | pigment-rust | pigment-wesl | pigment-manifest | pigment-vectors)"
-    pure 2
+      pure 0)]
+
+/-- Every command, in the order of the usage message: the name `generate` dispatches on, and the
+action that prints its output and returns the exit code. -/
+def commands : List (String × IO UInt32) :=
+  [("rust", do IO.print rustModule; pure 0),
+   ("wesl", do IO.print weslModule; pure 0),
+   ("manifest", do IO.println (manifest (← resolvedEvidentcRev)); pure 0),
+   ("vectors", do
+      for l in vectorLines do IO.println l
+      pure 0),
+   ("cost", do IO.println costJson; pure 0)] ++
+  skyCommands ++
+  waterCommands ++
+  areaCommands "sumi" sumiRustModule sumiWeslModule sumiManifest sumiVectorLines ++
+  areaCommands "color" colorRustModule colorWeslModule colorManifest colorVectorLines ++
+  brushCommands ++
+  areaCommands "grading" gradingRustModule gradingWeslModule gradingManifest gradingVectorLines ++
+  areaCommands "marks" marksRustModule marksWeslModule marksManifest marksVectorLines ++
+  areaCommands "print" printRustModule printWeslModule printManifest printVectorLines ++
+  areaCommands "pond" pondRustModule pondWeslModule pondManifest pondVectorLines ++
+  pigmentCommands
+
+def main (args : List String) : IO UInt32 := do
+  if let [c] := args then
+    if let some act := List.lookup c commands then
+      return ← act
+  IO.eprintln s!"usage: generate ({" | ".intercalate (commands.map (·.1))})"
+  pure 2
