@@ -32,7 +32,8 @@
 #            (crates/original) and the vectors of the Lean model; the sky and water tests also in
 #            the debug profile (the original's sky coefficients depend on the optimization level).
 #   cpu-neg  CPU negative controls: copies of the crate, each with one change to a generated
-#            file, must fail the CPU test.
+#            file (or, for the smoothstep precondition controls, to a test file), must fail the
+#            CPU test.
 #   gpu      The GPU test on Mesa lavapipe.
 #   gpu-neg  GPU negative controls on Mesa lavapipe: copies of the WESL modules, each with one
 #            change, must make the GPU test fail, with mismatches only in the expected kernels.
@@ -595,7 +596,11 @@ step_cpu_neg() {
 
   echo "== CPU brush, grading, marks, print, pond and pigment negative controls"
   # name | file under src/ | sed expression on it | text that must appear after the change | the
-  # test file | the failing tests
+  # test file | the failing tests. A file under ../tests/ changes a test instead: the
+  # boundary-region controls drop the soft values where the rounded smoothstep edges coincide
+  # (print) or where 0 + soft > 0 fails (marks), and the boundary and coverage tests must fail; the
+  # precondition controls replace the f32 precondition of the tests by the real-number one (print)
+  # or drop it (marks), and the tests that state it must fail.
   bmutants=(
     "brush-entry|brush.rs|/fn cv_stroke_width/,/^}/s/(0.08)/(0.09)/|(0.09)|brush|model_vectors_equal_generated width_matches_original_reading width_rewrite_matches_reading"
     "brush-lift|brush.rs|/fn cv_stroke_lift/,/^}/s/(0.05)/(0.06)/|(0.06)|brush|model_vectors_equal_generated width_rewrite_matches_reading"
@@ -604,7 +609,11 @@ step_cpu_neg() {
     "marks-split-tip|marks.rs|/fn cv_stroke_split/,/^}/s/((0.7) \\* (speed))/((0.71) * (speed))/|((0.71) * (speed))|marks|marks_match_reading model_vectors_equal_generated"
     "marks-outline|marks.rs|/fn cv_stroke_outline/,/^}/s/(41.)/(42.)/|(42.)|marks|marks_match_reading model_vectors_equal_generated"
     "marks-compose|marks.rs|/fn cv_stroke_paint_compose/,/^}/s/(0.14)/(0.15)/|(0.15)|marks|model_vectors_equal_generated paint_matches_reading"
-    "print-lower-edge|print.rs|/fn print_steps/,/^}/s/(0.5) - (soft)/(0.51) - (soft)/|(0.51) - (soft)|print|matches_reading model_vectors_equal_generated"
+    "marks-outline-soft-region|../tests/marks.rs|s/OUTLINE_SOFT_FAILS.iter().chain(&OUTLINE_SOFT_HOLDS)/OUTLINE_SOFT_HOLDS.iter()/|let softs = OUTLINE_SOFT_HOLDS.iter();|marks|outline_soft_boundary"
+    "marks-outline-precondition-dropped|../tests/marks.rs|/fn outline_edges_differ/,/^}/s/0.0 + soft > 0.0/true/|    true|marks|outline_soft_boundary"
+    "print-lower-edge|print.rs|/fn print_steps/,/^}/s/(0.5) - (soft)/(0.51) - (soft)/|(0.51) - (soft)|print|boundary_matches_reading matches_reading model_vectors_equal_generated rounded_edges_threshold"
+    "print-boundary-region|../tests/print.rs|s/SOFT_COINCIDE.iter().chain(&SOFT_DIFFER)/SOFT_DIFFER.iter()/|let softs = SOFT_DIFFER.iter();|print|boundary_matches_reading cpu_inputs_reach_threshold"
+    "print-real-precondition|../tests/print.rs|/fn edges_coincide/,/^}/s/!((0.5 + soft) - (0.5 - soft) > 0.0)/!(soft > 0.0)/|    !(soft > 0.0)|print|boundary_matches_reading cpu_inputs_reach_threshold rounded_edges_threshold"
     "pond-noise-point|pond.rs|/fn envelope_pond_g/,/^}/s/(911.)/(912.)/|(912.)|pond|against_reading matches_reading_with_generated_cbrt model_vectors_equal_generated"
     "pond-night-weight|pond.rs|/fn envelope_pond_b/,/^}/s/(0.6) \\* (night)/(0.6000001) * (night)/|(0.6000001) * (night)|pond|matches_reading_with_generated_cbrt model_vectors_equal_generated"
     "pigment-ks-clamp|pigment.rs|/fn pg_ks/,/^}/s/(r) < (0.005)/(r) < (0.0051)/|(r) < (0.0051)|pigment|ks_every_bit_pattern model_vectors_equal_generated"
