@@ -75,10 +75,11 @@ lavapipe() {
 
 step_lean() {
   echo "== proofs and axioms"
-  # Grading (about 10 GiB), EnvelopePond (about 10 GiB) and Marks (about 7 GiB) are the heaviest
-  # modules, all from the kernel checking evidentc's F32Program.checked. Lake builds independent
-  # modules in parallel and has no job limit, so any two of them together exceed a 16 GiB
-  # runner; build Grading, then EnvelopePond, first so that no two of them run at once.
+  # Grading (about 10 GiB), EnvelopePond (about 10 GiB) and Marks (about 7 GiB), measured when the
+  # project built on Lean v4.19.0 and not since, are the heaviest modules, all from the kernel
+  # checking evidentc's F32Program.checked. Lake builds independent modules in parallel and has
+  # no job limit, so any two of them together exceed a 16 GiB runner; build Grading, then
+  # EnvelopePond, first so that no two of them run at once.
   (cd lean && lake build KoukanEvident.Grading && lake build KoukanEvident.EnvelopePond && lake build)
   (cd lean && lake env lean Axioms.lean) > out/axioms.txt 2>&1
   cat out/axioms.txt
