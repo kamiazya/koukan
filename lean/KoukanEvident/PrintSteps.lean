@@ -119,7 +119,8 @@ theorem ends :
 
 /-- Claim `nan_at_half`: at `soft = 0` the formula is NaN where `fract(s) = 1/2`, here
 `print_steps(1/8, 4, 0)` (`s = 1/2`, `0 / 0` in the `smoothstep`). About `soft = 0` only: the same
-NaN occurs wherever the rounded edges coincide (claim `edges_f32_precondition`). -/
+NaN occurs wherever the rounded edges coincide and `fract(s) = 1/2`, and the formula gives 0 or 1
+elsewhere (claim `edges_f32_precondition`). -/
 theorem nan_at_half :
     Binary32.isNaN (stepsR Binary32.rne (Brush.frac 1 3) (Binary32.rne.ofDecimal 4 0)
       (Binary32.rne.ofDecimal 0 0)) = true := by

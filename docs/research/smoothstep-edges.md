@@ -152,7 +152,7 @@ tail equals `cv_stroke_outline` at five `u` and seven `soft`.
 |---|---|---|---|
 | `cur` | 2 (`soft = 0`, `sd = ±0`) | — | — |
 | `a1` | 0 | 0 | 0 |
-| `a2` | 0 | **11,583** (subnormal `soft` with `sd = ±2^-149`; up to a flip between 0 and 1) | 0 |
+| `a2` | 0 | **11,583** (subnormal `soft` with `sd = -2^-149`, none at `+2^-149`; up to a flip between 0 and 1) | 0 |
 | `b` | 0 | 0 | 0 |
 | `c` | 0 | 0 | 1 |
 
