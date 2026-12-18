@@ -1116,7 +1116,11 @@ declaration (item 36); `-0.07` as the IR's negation (item 32). The texture reads
 
 ## 43. The kernel check of `F32Program.checked` grows to about 10 GB for a spliced program
 
-Status: open: takakazu #460 (related: items 28 and 31).
+Status: closed: takakazu #460, by #468 and #477, which compare names through their codes (related:
+items 28 and 31). The measurements below are from Lean v4.19.0, before those changes; this
+module's memory at the current pin is not measured, so whether it now fits in less is not known,
+and the module is still built alone. Neither change checks declarations shared by several programs
+once (the second request below).
 
 Each of the three programs splices three cube roots (37 declarations each), the value noise (44
 declarations) and the rest of the formula, about 200 declarations in all. Deciding
