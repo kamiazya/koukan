@@ -84,6 +84,10 @@ theorem reflC_near_one {q : ℝ} (hq0 : 0 ≤ q) (hq : q ≤ 1 / 2 ^ 127) :
   rw [abs_of_nonneg (show (0 : ℝ) ≤ 1 - reflC q by linarith)]
   linarith
 
+-- The style linter `constructorNameAsVariable` walks the proof term and reaches the maximum
+-- recursion depth on the numerals `norm_num` leaves for `2 ^ 62` and `2 ^ 24`; it checks
+-- variable names only, so turning it off here affects no proof.
+set_option linter.constructorNameAsVariable false in
 /-- For `0 ≤ q ≤ 2^-127`, `reflC q` is within `u32 / 2 · reflC q` of `1`, strictly. -/
 theorem reflC_near_one_rel {q : ℝ} (hq0 : 0 ≤ q) (hq : q ≤ 1 / 2 ^ 127) :
     |1 - reflC q| < u32 / 2 * reflC q := by
@@ -95,6 +99,7 @@ theorem reflC_near_one_rel {q : ℝ} (hq0 : 0 ≤ q) (hq : q ≤ 1 / 2 ^ 127) :
   have h4 := reflC_near_one hq0 hq
   linarith
 
+set_option linter.constructorNameAsVariable false in
 /-- For `0 ≤ q ≤ 2^-127`, `1` is strictly nearer to `reflC q` than every real `f` with
 `f ≤ 1 - 2^-24` or `1 + 2^-23 ≤ f`. With the binary32 neighbours of `1` being `1 - 2^-24` and
 `1 + 2^-23` (not proven here), every binary32 value other than `1` is such an `f`. -/
