@@ -1,0 +1,18 @@
+
+running 1 test
+test full_path_cpu_time ... q>=2^24 set: 4194304 of 4194304 pairs have q >= 2^24
+ns per pair, 11 runs interleaved, 4194304 pairs per set, measurement repeated twice
+rep	form	R1 median	R1 min	R1 max	R2 median	R2 min	R2 max	q>=2^24 median	q>=2^24 min	q>=2^24 max	R1 sorted by q median	R1 sorted by q min	R1 sorted by q max
+0	A (pg_body)	1.312	1.228	2.740	5.986	5.964	7.849	1.314	1.241	1.834	1.301	1.232	1.958
+0	C	1.314	1.231	1.384	4.317	4.170	4.854	1.319	1.254	1.349	1.297	1.235	1.387
+0	CF if	1.738	1.572	1.798	7.823	7.783	7.857	1.725	1.580	1.794	1.708	1.560	1.802
+0	CF select	2.022	1.926	2.064	8.255	8.204	8.319	2.004	1.878	2.061	1.998	1.920	2.094
+1	A (pg_body)	1.241	1.218	1.962	5.990	5.958	9.938	1.288	1.252	2.292	1.249	1.225	1.720
+1	C	1.262	1.244	1.321	4.312	4.257	4.411	1.288	1.248	2.127	1.268	1.241	1.361
+1	CF if	1.665	1.529	2.890	7.815	7.665	8.036	1.695	1.588	1.841	1.640	1.585	1.797
+1	CF select	1.965	1.904	2.763	8.263	8.123	10.240	1.983	1.879	2.038	1.957	1.876	2.119
+
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.81s
+

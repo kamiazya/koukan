@@ -1,0 +1,12 @@
+== crosscheck $SCRATCH/vec/v-dom.bin $SCRATCH/vec/cpu-dom.diff cpu dom | numpy 2.5.3, python 3.13.18
+   crosscheck cpu dom: 0 value-difference records
+   crosscheck finished in 0s
+== crosscheck $SCRATCH/vec/v-dom.bin $SCRATCH/vec/gpu-dom.diff gpu dom | numpy 2.5.3, python 3.13.18
+   crosscheck gpu dom: 4518 value-difference records
+   crosscheck finished in 2s
+== crosscheck $SCRATCH/vec/v-x.bin $SCRATCH/vec/cpu-x.diff cpu x | numpy 2.5.3, python 3.13.18
+   crosscheck cpu x: 0 value-difference records
+   crosscheck finished in 0s
+== crosscheck $SCRATCH/vec/v-x.bin $SCRATCH/vec/gpu-x.diff gpu x | numpy 2.5.3, python 3.13.18
+   crosscheck gpu x: 64890 value-difference records
+   crosscheck finished in 2s

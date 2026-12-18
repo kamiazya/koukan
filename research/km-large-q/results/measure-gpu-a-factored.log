@@ -1,0 +1,6 @@
+== gpu-a-factored $SCRATCH/vec/v-x.bin $SCRATCH/vec/gpu-x.diff x | numpy 2.5.3, python 3.13.18
+   GPU A vs factored form (x): {'rows': 2000000, 'gpu A differs from numpy A': 64890, 'gpu A equals the factored form': 2000000, 'gpu A differs from the factored form': 0}
+   gpu-a-factored finished in 0s
+== gpu-a-factored $SCRATCH/vec/v-dom.bin $SCRATCH/vec/gpu-dom.diff dom | numpy 2.5.3, python 3.13.18
+   GPU A vs factored form (dom): {'rows': 645114, 'gpu A differs from numpy A': 4518, 'gpu A equals the factored form': 645114, 'gpu A differs from the factored form': 0}
+   gpu-a-factored finished in 0s
