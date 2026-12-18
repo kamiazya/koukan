@@ -595,7 +595,8 @@ Facts (exhaustive over the stated walks, sampled on R1 and R2):
   return `+0` (absolute error at most `R(max) = 1.47e-39`, up to 1,048,576 subnormal ULPs) and A
   returns NaN.
 * **NaN:** C and CF (both forms) never NaN on the domain; the unselected F arm of the select form is
-  NaN exactly when `|q_f32| <= 2^-128`.
+  NaN exactly when `|q_f32| <= 2^-128` on the domain (`q >= 0` and `-0`; outside it, F is also NaN
+  for `-2 < q < -2^-128`).
 * **Monotonicity:** C and CF are non-increasing in `k` and non-decreasing in `s` along every line;
   A violates it on every line except those where `q` stays at or below `10^-26` or is constant.
 * **Lavapipe** (Mesa 25.2.8, LLVM 20.1.2; 22,372,385 pairs): `q`, C and CF in both forms equal Rust
@@ -603,8 +604,10 @@ Facts (exhaustive over the stated walks, sampled on R1 and R2):
 * **Compatibility:** on E1, C and CF change 977,259 of 10^6 outputs of A (up to 7.8e-3 in absolute
   terms); 959,606 move closer to the reference, 10,004 farther, all of the latter where A was within
   4 ULP.
-* **Cost** (this CPU): C is not distinguished from A on the physical inputs; CF `if` costs about
-  0.4 ns (about 30 %) more per pair, the select form 0.2–0.5 ns more again.
+* **Cost** (this CPU, one virtual CPU, medians of 11 runs): C is not distinguished from A on the
+  physical inputs; CF `if` costs about 0.4 ns (about 30 %) more per pair outside R2 and 3.5 ns more
+  on R2, distinguished from C in 12 of 16 cells; the select form costs 0.2–0.5 ns more again,
+  distinguished from `if` in only 7 of 16 cells.
 
 Refuted against the pre-registration: its inference that the relative change of `R` is strictly
 smaller than that of `q`; the measured ratio reaches 1.000000060 (second order at large `q`). The
@@ -612,7 +615,7 @@ pre-registered bound with its `2^-20` slack holds.
 
 Inferences (argued, not proven): since every finite `q_f32` is a binary32 `q`, the exhaustive
 sweep in `q` gives CF's reflectance step at most 3 ULP for every `(k, s)` with a finite `q_f32`;
-with the rounding of `q` at most 1 ULP, the end-to-end distance is at most 4 there. Nothing is
+with the rounding of `q` at most 1 ULP (itself measured and sketched, not proven), the end-to-end distance is at most 4 there. Nothing is
 claimed for other GPUs or drivers. The Rust tests are ignored by default and read the vectors named by
 `KM_LARGE_Q_VECTORS` (see the head of each test file). In the logs under `results/`, the absolute
 scratch paths were replaced by `$SCRATCH`, and `$SCRATCH/vec/` reflects the layout used during the

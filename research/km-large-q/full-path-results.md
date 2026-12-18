@@ -178,7 +178,8 @@ earlier study's E2 maximum (1,048,546) is of the same kind.
 
 **Confirmed** on every input of every set: C, CF `if` and CF select never return NaN (A: NaN exactly
 at `q_f32 = +inf`). In the select form the unselected F arm is NaN exactly when
-`|q_f32| <= 2^-128` (bits `<= 0x00200000`, `±0` included; 0 NaN outside that set), and the C arm is
+`|q_f32| <= 2^-128` (bits `<= 0x00200000`, `±0` included; 0 NaN outside that set on the domain;
+negative `q` in `(-2, -2^-128)`, outside the domain, also gives NaN), and the C arm is
 never NaN. On the full path that F-arm NaN occurs whenever `k` is small against `s'`, e.g. on every
 input of L_s at `k = +0` and `k = 2^-149`, and on all of L_k at `s = +inf` (`q = 0`).
 
@@ -245,7 +246,7 @@ first process, repetition 0 and 1.
 Under the pre-registered rule (`cpu-time-verdicts.md`, 16 cells per comparison over both processes):
 
 * C against A: not distinguished on R1, `q >= 2^24` and sorted R1 (every cell; medians within
-  0.08 ns); on R2 C's median is 1.67–1.77 ns lower in every cell, distinguished in 2 of 4.
+  0.081 ns); on R2 C's median is 1.67–1.77 ns lower in every cell, distinguished in 2 of 4.
 * CF `if` against C: medians 0.37–0.46 ns higher (about 30 %) outside R2 and 3.5 ns higher on R2;
   distinguished in 12 of 16 cells.
 * CF select against CF `if`: medians 0.23–0.51 ns higher; distinguished in 7 of 16 cells.
@@ -312,7 +313,8 @@ Dated 2026-12-18, all after the pre-registration was fixed.
 * GPU: one software driver (lavapipe, Mesa 25.2.8, LLVM 20.1.2) on 22,372,385 pairs. Nothing is
   claimed for hardware GPUs or other drivers.
 * Timings: one virtual CPU, two processes, medians of 11 runs; the noise (min–max up to 4.0 ns in a
-  cell, A on R2) is comparable to or larger than the differences between A, C and CF `if`.
+  cell, A on R2) is comparable to or larger than the differences between C and A and between the
+  select and `if` forms of CF; CF `if` against C is distinguished in 12 of 16 cells.
 * Compatibility is counted on E1 and E2 only. Changing the default would also change the vectors of
   the existing tests (`body_matches_reading`, the Lean model and its vectors); those were not run
   against a candidate.
