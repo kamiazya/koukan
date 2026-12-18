@@ -1064,19 +1064,41 @@ Status: new (related: item 35).
 
 The original calls `smoothstep(0.5 - soft, 0.5 + soft, f)` with `soft` a parameter. WGSL makes
 `smoothstep(low, high, x)` an indeterminate value when `low >= high` (a shader- or
-pipeline-creation error only when both are const- or override-expressions), so for `soft <= 0` the
-original has no defined result. The port writes the formula, which is defined everywhere: at
-`soft = 0` it divides by zero and gives `0`, `1` or, where `fract(s) = 1/2`, NaN
-(`KoukanEvident.PrintSteps.nan_at_half`). On lavapipe the original differs from its CPU reading on 16
-inputs of the GPU test at `soft = 0`, each with a NaN on one side; in the cases inspected the
-built-in gave a number where the formula gives NaN. Neither the IR nor the manifest can state the precondition
-`low < high` of the built-in, so a port of `smoothstep` with variable edges silently defines what
-the original leaves open.
+pipeline-creation error only when both are const- or override-expressions). `low < high` is a
+condition on the edges as computed, that is in `f32`, so it has two forms that differ:
+
+- over the real numbers, `0.5 - soft < 0.5 + soft`, that is `soft > 0`;
+- in `f32`, `(0.5 + soft) - (0.5 - soft) > 0`. Under round to nearest even this holds on
+  [0, 0.5] exactly for `soft > 2^-26`: the spacing of `f32` is 2^-25 below 0.5 and 2^-24 above,
+  so for `0 < soft <= 2^-26` both edges round to 0.5 (tested on every `f32` `soft` in [0, 0.5],
+  print-manifest.json `edges_f32_precondition`).
+
+So the original has no defined result for `soft <= 0` and, on a target that rounds these two
+operations to nearest, for `0 < soft <= 2^-26` as well (WGSL lets them round either way, item 16;
+not run). The port writes the formula, which is defined everywhere: where the rounded edges
+coincide it divides by zero and gives `0`, `1` or, where `fract(s) = 1/2`, NaN.
+`KoukanEvident.PrintSteps.nan_at_half` proves this NaN at `soft = 0`; the test shows it for all
+847,249,408 `soft` in (0, 2^-26] at the same point. The tests of the port's own range
+`soft ∈ [0, 0.5)` did not reach that region before: their smallest positive `soft` was 2^-25. On
+lavapipe the original differs from its CPU reading on 16 inputs of the GPU test at `soft = 0`, each
+with a NaN on one side; in the cases inspected the built-in gave a number where the formula gives
+NaN.
+
+A second instance is `cv_stroke_outline` (`KoukanEvident.Marks`), which calls
+`smoothstep(-soft, 0.0, sd)`. There the edges differ by `0 - (-soft)`, computed exactly, so the two
+forms agree: the precondition is `soft > 0` in both (marks-manifest.json
+`outline_soft_precondition`). At `soft = ±0` the formula gives NaN at `sd = 0`; a subnormal `soft`
+satisfies the precondition on the CPU, and would not on a target that flushes subnormals to zero
+(inferred).
+
+Neither the IR nor the manifest can state the precondition `low < high` of the built-in, so a port
+of `smoothstep` with variable edges silently defines what the original leaves open. The manifests
+now state both forms as tested claims; nothing checks them in the generated code.
 
 Request: an `FExpr.smoothstep` (item 35) that records the precondition `low < high` as part of
-its meaning (a claim the manifest lists, or a program-level assumption on the parameters), so
-that a port can say on which inputs it equals the built-in and on which it only follows the
-formula.
+its meaning (a claim the manifest lists, or a program-level assumption on the parameters), stated
+on the rounded edges rather than on the real ones, so that a port can say on which inputs it
+equals the built-in and on which it only follows the formula.
 
 # Gaps found while porting the pond reflection (koukan-art)
 

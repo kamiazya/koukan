@@ -1453,6 +1453,189 @@ fn print_on_gpu() {
     assert!(failed.is_empty(), "GPU print beyond the tolerance from the generated Rust: {failed:?}");
 }
 
+/// The tone-step modules of the study docs/research/smoothstep-edges.md, as (name, WGSL): the
+/// generated module, the original, and the candidates `a2`, `b` and `c` of
+/// tests/smoothstep_edges.rs, each the generated module with one change.
+fn print_edge_modules() -> Vec<(&'static str, String)> {
+    let generated = include_str!("../src/print.wesl");
+    let change = |from: &str, to: &str| {
+        assert!(generated.contains(from), "src/print.wesl no longer contains {from:?}");
+        generated.replace(from, to)
+    };
+    let clamp = "    let u: f32 = select(select(q, 0., (q) < (0.)), 1., (1.) < (q));";
+    vec![
+        ("cur", generated.to_string()),
+        ("original", include_str!("print_original.wgsl").to_string()),
+        (
+            "a2",
+            change(
+                "fn print_steps(l: f32, steps: f32, soft: f32) -> f32 {",
+                "fn print_steps(l: f32, steps: f32, soft_in: f32) -> f32 {\n    let soft: f32 = select(soft_in, bitcast<f32>(0x33000000u), (soft_in) < (bitcast<f32>(0x33000000u)));",
+            ),
+        ),
+        (
+            "b",
+            change(
+                clamp,
+                "    let d: f32 = (hi) - (lo);\n    let u: f32 = select(select(select(q, 0., (q) < (0.)), 1., (1.) < (q)), select(1., 0., (f) < (lo)), (d) <= (0.));",
+            ),
+        ),
+        ("c", change(clamp, "    let u: f32 = select(0., select(1., q, (q) < (1.)), (0.) < (q));")),
+    ]
+}
+
+/// The compute entry of the sweep: input (base, count, l, steps); item `i < count` writes
+/// `print_steps(l, steps, bitcast<f32>(base + i))` to word i.
+const PRINT_SWEEP_ENTRY: &str = "
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {
+    let i = gid.y * groups.x * 64u + gid.x;
+    if i >= input[1] { return; }
+    output[i] = bitcast<u32>(print_steps(bitcast<f32>(input[2]), bitcast<f32>(input[3]), bitcast<f32>(input[0] + i)));
+}
+";
+
+/// Research, not a claim (docs/research/smoothstep-edges.md, predictions G1 to G3 and C2): on
+/// the GPU, the generated tone steps, the original and the candidates `a2`, `b`, `c`
+/// 1. at (l, steps) = (1/8, 4), where fract(s) = 1/2, on every `soft` bit pattern from 0 to
+///    0x33000001 (just above 2^-25): NaN results, below and above 2^-26; the generated WESL and
+///    the original against their CPU readings bit for bit; each candidate against the generated
+///    WESL where that is not NaN, and its values where it is;
+/// 2. on the boundary inputs of tests/print.rs (`boundary`) and `soft = +0`: the same counts;
+/// 3. the median time per item over 31 dispatches on 2^20 random inputs in the tested ranges.
+///
+/// Asserts nothing about the results; prints `gpu edges ...` lines.
+#[test]
+#[ignore = "research: docs/research/smoothstep-edges.md"]
+fn print_edges_on_gpu() {
+    const TOP: u32 = 0x3300_0001;
+    const THRESHOLD: u32 = 0x3280_0000;
+    const CHUNK: u32 = 1 << 24;
+    let gpu = Gpu::new();
+    let modules = print_edge_modules();
+    let (l, steps) = (0.125f32, 4.0f32);
+
+    // 1. The sweep, chunk by chunk.
+    let cpu_cur = |w: u32| koukan_evident_rng::print::print_steps(l, steps, f32::from_bits(w));
+    let cpu_orig = |w: u32| print_orig::print_steps(l, steps, f32::from_bits(w));
+    // Per module: NaN at or below THRESHOLD, NaN above, differ from the CPU reading (cur and
+    // original only), differ from GPU cur where that is not NaN, (min, max) where GPU cur is NaN.
+    let mut t: Vec<(u64, u64, u64, u64, f32, f32)> = vec![(0, 0, 0, 0, f32::INFINITY, f32::NEG_INFINITY); modules.len()];
+    let mut base = 0u32;
+    while base <= TOP {
+        let count = CHUNK.min(TOP - base + 1);
+        let input = [base, count, l.to_bits(), steps.to_bits()];
+        let out: Vec<Vec<u32>> = modules
+            .iter()
+            .map(|(_, m)| gpu.run(&format!("{m}\n{ENTRY_HEADER}\n{PRINT_SWEEP_ENTRY}"), &input, count as usize, count as usize))
+            .collect();
+        for i in 0..count as usize {
+            let w = base + i as u32;
+            let cur = f32::from_bits(out[0][i]);
+            for (k, o) in out.iter().enumerate() {
+                let v = f32::from_bits(o[i]);
+                let tk = &mut t[k];
+                if v.is_nan() {
+                    if w <= THRESHOLD {
+                        tk.0 += 1;
+                    } else {
+                        tk.1 += 1;
+                    }
+                }
+                let reading = match k {
+                    0 => Some(cpu_cur(w)),
+                    1 => Some(cpu_orig(w)),
+                    _ => None,
+                };
+                if let Some(r) = reading {
+                    tk.2 += u64::from(!(r.to_bits() == v.to_bits() || (r.is_nan() && v.is_nan())));
+                }
+                if cur.is_nan() {
+                    tk.4 = tk.4.min(v);
+                    tk.5 = tk.5.max(v);
+                } else {
+                    tk.3 += u64::from(v.to_bits() != cur.to_bits());
+                }
+            }
+        }
+        base += count;
+    }
+    for (k, ((name, _), x)) in modules.iter().zip(&t).enumerate() {
+        println!(
+            "gpu edges sweep {name}: (1/8, 4), soft bits 0 to {TOP:08x}: NaN {} at soft <= 2^-26, {} above; differ from the CPU reading {}; differ from GPU cur where cur is not NaN {}; where GPU cur is NaN: {}",
+            x.0,
+            x.1,
+            if k < 2 { x.2.to_string() } else { "n/a".to_string() },
+            x.3,
+            if k == 0 { "n/a".to_string() } else { format!("[{:?}, {:?}]", x.4, x.5) }
+        );
+    }
+
+    // 2. The boundary inputs of tests/print.rs, and soft = +0.
+    let softs = [0u32, 0x0000_0001, 0x007F_FFFF, 0x0080_0000, THRESHOLD - 1, THRESHOLD, THRESHOLD + 1, 0x32FF_FFFF, 0x3300_0000, 0x3300_0001];
+    let mut x = Vec::new();
+    for &w in &softs {
+        for n in [3.0f32, 4.0, 5.0, 6.0, 8.0] {
+            for l in (0..=64).map(|k| k as f32 / 64.0).chain([0.1, 0.3, 0.7]) {
+                x.extend([l, n, f32::from_bits(w)]);
+            }
+        }
+    }
+    let input: Vec<u32> = x.iter().map(|v| v.to_bits()).collect();
+    let n = x.len() / 3;
+    let out: Vec<Vec<u32>> = modules.iter().map(|(_, m)| gpu.run(&format!("{m}\n{ENTRY_HEADER}\n{PRINT_ENTRY}"), &input, n, n)).collect();
+    for (k, (name, _)) in modules.iter().enumerate() {
+        let (mut nan, mut differ_cur, mut differ_reading) = (0u64, 0u64, 0u64);
+        for (i, c) in x.chunks_exact(3).enumerate() {
+            let v = f32::from_bits(out[k][i]);
+            let cur = f32::from_bits(out[0][i]);
+            nan += u64::from(v.is_nan());
+            if !cur.is_nan() {
+                differ_cur += u64::from(v.to_bits() != cur.to_bits());
+            }
+            let r = match k {
+                0 => koukan_evident_rng::print::print_steps(c[0], c[1], c[2]),
+                1 => print_orig::print_steps(c[0], c[1], c[2]),
+                _ => continue,
+            };
+            differ_reading += u64::from(!(r.to_bits() == v.to_bits() || (r.is_nan() && v.is_nan())));
+        }
+        let differ_reading = if k < 2 { differ_reading.to_string() } else { "n/a".to_string() };
+        println!("gpu edges boundary {name}: {n} inputs, {nan} NaN, differ from GPU cur where cur is not NaN {differ_cur}, differ from the CPU reading {differ_reading}");
+    }
+
+    // 3. Speed: 2^20 random inputs in the tested ranges, as in print_inputs.
+    let mut x = Vec::new();
+    for v in spread(0x7E57_57E9, 1 << 20) {
+        let u = |k: u32| ((v >> (16 * k)) & 0xFFFF) as f32 / 65536.0;
+        x.extend([u(0), [3.0f32, 4.0, 5.0, 6.0, 8.0][(v >> 48) as usize % 5], 0.5 * u(1)]);
+    }
+    let input: Vec<u32> = x.iter().map(|v| v.to_bits()).collect();
+    let n = x.len() / 3;
+    let prepared: Vec<Prepared> = modules.iter().map(|(_, m)| gpu.prepare(&format!("{m}\n{ENTRY_HEADER}\n{PRINT_ENTRY}"), &input, n, n)).collect();
+    for p in &prepared {
+        gpu.dispatch(p, false);
+    }
+    let mut times: Vec<Vec<std::time::Duration>> = vec![Vec::new(); prepared.len()];
+    for _ in 0..31 {
+        for (p, ts) in prepared.iter().zip(&mut times) {
+            let t = std::time::Instant::now();
+            gpu.dispatch(p, false);
+            ts.push(t.elapsed());
+        }
+    }
+    let per: Vec<f64> = times
+        .iter_mut()
+        .map(|ts| {
+            ts.sort();
+            ts[ts.len() / 2].as_secs_f64() * 1e9 / n as f64
+        })
+        .collect();
+    for ((name, _), p) in modules.iter().zip(&per) {
+        println!("gpu edges speed {name}: {n} items, median of 31 dispatches {p:.3} ns per item, {:.3} of cur", p / per[0]);
+    }
+}
+
 /// The compute entry of the pond reflection: item `i` reads (c.r, c.g, c.b, p.x, p.y, pond.x,
 /// pond.y, night) from words 8i .. 8i + 7 and writes the three components to words 3i .. 3i + 2.
 /// `body` holds the calls of the generated module or of the original.

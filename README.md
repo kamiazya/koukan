@@ -53,6 +53,9 @@ implementation (the original koukan sources, commit `7f08981e`) on the CPU and o
 - `crates/original/`: the parts of the original sources the tests use, copied verbatim or
   trimmed (see its README).
 - `check.sh`: every check. `GAPS.md`: what evidentc lacked while porting these kernels.
+- `docs/research/`: studies of alternatives that are not the generated default
+  (`smoothstep-edges.md`, with its ignored tests `crates/generated/tests/smoothstep_edges.rs` and
+  `print_edges_on_gpu` in `crates/generated/tests/gpu.rs`).
 
 ## Running
 
@@ -84,8 +87,8 @@ The steps:
    control: a `wgsl-cost.json` with one count changed must differ.
 5. `cpu`: `cargo test --release` with `-D warnings` (the sky and water tests also in the debug
    profile).
-6. `cpu-neg`: copies of the crate, each with one change to a generated file (29 in total), must
-   fail a test.
+6. `cpu-neg`: copies of the crate, each with one change to a generated file or, for four controls
+   of the smoothstep preconditions, to a test file (35 in total), must fail a test.
 7. `gpu`: the GPU test on lavapipe.
 8. `gpu-neg`: GPU negative controls on lavapipe (17 changed WESL modules) that must fail with
    mismatches only in the expected kernels.
@@ -314,6 +317,7 @@ non-integer exponent (GAPS.md 38). Six generated parts (`cv_stroke_paint_along`,
 | `e < 0.50000006` is `step(e, 0.5)` on every `f32` `e` | test (exhaustive) | `step_matches_wgsl_step` |
 | `x - (-s)` as `x + s` | assumption (argument, tested) | IEEE 754 defines `a - b` as `a + (-b)` |
 | `cv_stroke_bend`, `cv_stroke_split`, `cv_stroke_outline` vs the CPU reading of the original | test | bit for bit on 10^7 random inputs each (every argument random) and every combination of seven edge values for every argument but `ragged` |
+| `cv_stroke_outline`'s `smoothstep(-soft, 0.0, sd)`: the real precondition `soft > 0` and the `f32` one `0 + soft > 0` agree on every `f32` `soft` in [-1, 1]; at `soft = ±0` the result is NaN at `sd = 0` (the reading too, so the row above counts it as equal), at a subnormal `soft` it is 0 there | test (56 inputs at and around `sd = 0`; the precondition on every `f32` in [-1, 1]) | `outline_soft_precondition` |
 | The composed `cv_stroke_paint` vs the CPU reading with the model's `pow(w, 2.0)` and `exp` | test | bit for bit on 15,764,801 inputs |
 | The composed `cv_stroke_paint` vs the CPU reading with Rust's `powf` and `exp` | test | never NaN in only one; within 32768 ULP, and within 1.2e-7 on the inputs in the test's ranges (the measured maxima, rounded up; not a bound) |
 | GPU (lavapipe) vs generated Rust | test | `cv_stroke_bend` and the six paint parts bit for bit; `cv_stroke_split` within 571 ULP, `cv_stroke_outline` within 65536 ULP (the measured maxima; not a bound) |
@@ -328,17 +332,24 @@ fields of a parameter struct that the library does not set; here they are argume
 of the original's callers are used. The tests choose their own ranges: `steps` in {3, 4, 5, 6, 8},
 `soft` in [0, 0.5), `l` in [0, 1] (and every `f32` bit pattern of `l` at one setting). The model
 writes `floor` and `fract` as the colour helpers do (GAPS.md 29) and `smoothstep` and `clamp` as
-the brush stroke does (GAPS.md 35). WGSL leaves the built-in `smoothstep` indeterminate for
-`soft <= 0`; the formula is defined there and gives NaN where `fract(s) = 1/2` (GAPS.md 42). The
-CPU reading of the original (`tests/common/print_reading.rs`) uses Rust's `f32::floor`.
+the brush stroke does (GAPS.md 35). WGSL leaves the built-in `smoothstep` indeterminate when its
+edges are not increasing (GAPS.md 42), and the edges here are rounded, so the precondition has two
+forms. Over the real numbers it is `soft > 0`. In `f32` it is that the rounded edges differ,
+`(0.5 + soft) - (0.5 - soft) > 0`, which on [0, 0.5] holds exactly for `soft > 2^-26`: for
+`0 < soft <= 2^-26` both edges round to `0.5`. Where the `f32` precondition fails the formula is
+still defined; it gives NaN where `fract(s) = 1/2` and a hard step elsewhere. Neither form is
+checked by the generated code. The CPU reading of the original (`tests/common/print_reading.rs`)
+uses Rust's `f32::floor`.
 
 | Claim | Status | Evidence |
 |---|---|---|
 | The IR program and its Rust and WGSL trees return the model's f32 reading | proof | `program_evalWith`, `rust_evalF32`, `wgsl_evalF32`, `wgsl_noConstArith` (for every binary32 implementation) |
 | `print_steps(0, n, soft) = +0` and `print_steps(1, n, soft) = 1` for `n` in 1 to 16 and `soft` in `{0, 1/64, ..., 1/2}` | proof (`native_decide`) | `ends` |
-| `print_steps(1/8, 4, 0)` is NaN | proof (`native_decide`) | `nan_at_half` |
+| `print_steps(1/8, 4, 0)` is NaN (about `soft = 0` only; not that NaN occurs only there) | proof (`native_decide`) | `nan_at_half` |
+| The `f32` precondition `(0.5 + soft) - (0.5 - soft) > 0` holds on [0, 0.5] exactly for `soft > 2^-26`; `print_steps(1/8, 4, soft)` is NaN for `soft = 0` and every `soft` in (0, 2^-26], 0.25 just above (the real formula gives 1/8) | test (every `f32` `soft` in [0, 0.5]; the NaN part at the one point (1/8, 4)) | `edges_f32_precondition` |
+| On 3060 inputs at and around `soft = 2^-26` (subnormal `soft` included): NaN exactly where the rounded edges coincide and `fract(s) = 1/2`, every other result in [0, 1], equal to the reading bit for bit | test | `edges_f32_precondition` |
 | Rust's `f32::floor` and WGSL's `floor` compute `Binary32.floor` | assumption (evidentc's target semantics; tested by the next rows) | GAPS.md 29 |
-| Generated vs the CPU reading of the original | test | bit for bit on 20,404,480 inputs in the ranges above and on every `f32` `l` at (5, 1/8); NaN only at `soft = 0`; every result with `soft > 0` in [0, 1] |
+| Generated vs the CPU reading of the original | test | bit for bit on 20,404,480 inputs in the ranges above and on every `f32` `l` at (5, 1/8); on these inputs NaN only at `soft = 0`, every result with `soft > 0` in [0, 1]. These inputs do not reach `0 < soft <= 2^-26` (their smallest positive `soft` is 2^-25), so this row says nothing about that region; the two rows above do |
 | GPU (lavapipe) vs generated Rust | test | bit for bit on 5,406,880 inputs |
 | The original WGSL on lavapipe gives the bits of its CPU reading | observed false (printed, not asserted; under `cpu_gpu_measured`) | it differs (below) |
 | An error bound against the same formula over the real numbers; other GPUs | unknown | measured only (below) |
