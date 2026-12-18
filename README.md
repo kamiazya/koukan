@@ -103,7 +103,10 @@ steps in six jobs: `lean` (`lean gen`), `energy`, `km-real`, `cpu` (`naga cpu cp
 "Proof" means a Lean theorem whose axioms `check.sh` prints. "Test" means a comparison run by
 `check.sh` on the stated inputs and environment; a finite test is not a guarantee for other
 inputs, compilers or GPUs. "Assumption" means a claim this repository relies on without proof.
-The exact lists are the eleven manifests in `crates/generated`. Below, u = 2^-24.
+"Disproved" means a counterexample was found and the claim is `refuted` in its manifest; with
+"(observed, not asserted)" the counterexample was seen in one recorded run and `check.sh` does
+not check it again. The exact lists are the eleven manifests in `crates/generated`, except the
+real-number facts of `lean/km-real`, which only this file records. Below, u = 2^-24.
 
 Theorems that use `bv_decide` or `native_decide` depend on `Lean.ofReduceBool` (they trust the
 Lean compiler); `check.sh` fails if any theorem in its list does. None of the random-number
@@ -256,7 +259,7 @@ uses Rust's `powf` for `pow`.
 | Generated vs the CPU reading with `pow` read as `w * w` | test | bit for bit: `cv_stroke_lift` on every f32, `cv_stroke_width` on a grid, 10^7 random inputs and every f32 `t` at one setting |
 | Generated vs the CPU reading with `pow` as Rust's `powf` | test | bit for bit on the grid and 10^7 random inputs (asserted 0 ULP); `powf(w, 2)` equals `w * w` for every f32 `w` in [0, 1] with this libm |
 | GPU (lavapipe) vs generated Rust | test | bit for bit on 5,286,305 inputs, both functions |
-| The original WGSL on lavapipe gives the bits of its CPU reading | disproved (observed, not asserted) | it differs (below): lavapipe's `mix` and `smoothstep` are not the formula |
+| The original WGSL on lavapipe gives the bits of its CPU reading | observed false (printed, not asserted; under `cpu_gpu_measured`) | it differs (below): lavapipe's `mix` and `smoothstep` are not the formula |
 | Other GPUs | unknown | |
 
 ### Colour grading
@@ -337,7 +340,7 @@ CPU reading of the original (`tests/common/print_reading.rs`) uses Rust's `f32::
 | Rust's `f32::floor` and WGSL's `floor` compute `Binary32.floor` | assumption (evidentc's target semantics; tested by the next rows) | GAPS.md 29 |
 | Generated vs the CPU reading of the original | test | bit for bit on 20,404,480 inputs in the ranges above and on every `f32` `l` at (5, 1/8); NaN only at `soft = 0`; every result with `soft > 0` in [0, 1] |
 | GPU (lavapipe) vs generated Rust | test | bit for bit on 5,406,880 inputs |
-| The original WGSL on lavapipe gives the bits of its CPU reading | disproved (observed, not asserted) | it differs (below) |
+| The original WGSL on lavapipe gives the bits of its CPU reading | observed false (printed, not asserted; under `cpu_gpu_measured`) | it differs (below) |
 | An error bound against the same formula over the real numbers; other GPUs | unknown | measured only (below) |
 
 ### Pond reflection
@@ -365,8 +368,8 @@ colour components in [-0.25, 1.25], `p` in [0, 4096)², `pond.x` in [0, 1], `pon
 programs (so `pow(x, 1/3)` is their cube root and negative coefficients are subtractions),
 `smoothstep` and `clamp(x, 0, 1)` are the brush stroke's, `-0.07` is the IR's negation of `0.07`.
 Each component function recomputes the whole colour (three cube roots and the noise; GAPS.md 31).
-The kernel check of the three programs (`programs_checked`) took about 10 GB of memory (GAPS.md
-43), so `check.sh` builds this module alone.
+The kernel check of the three programs (`programs_checked`) took about 10 GB of memory, measured
+once by hand on Lean v4.19.0 and not since (GAPS.md 43), so `check.sh` builds this module alone.
 
 | Claim | Status | Evidence |
 |---|---|---|
@@ -409,7 +412,7 @@ and NaN, ±0 and ±inf in separate edge sets.
 | The original's vector operations act per channel, so per-channel functions are the whole function | assumption (argument, tested) | WGSL's componentwise operations; tested by the next rows |
 | Generated vs the CPU reading of the original | test | bit for bit on every `f32` (`pg_ks`), on 12,657,205 in-range and 423,296 edge inputs (`pg_km`) and on 13,447,171 in-range and 41,009 edge inputs (`pg_body`); no NaN in range |
 | GPU (lavapipe) vs generated Rust, in range | test | `pg_ks` bit for bit on 6,417,483 values; `pg_km` and `pg_body` within 2.1 and 2.0 ULP of `1 + k` (times `w`) on 1,095,451 and 1,481,253 results, no NaN on one side alone (the measured maxima, rounded up; not a bound) |
-| The original WGSL on lavapipe gives the bits of its CPU reading | disproved (observed, not asserted) | it equals the generated WESL in range, and both differ from the CPU (below) |
+| The original WGSL on lavapipe gives the bits of its CPU reading | observed false (printed, not asserted; under `cpu_gpu_measured`) | it equals the generated WESL in range, and both differ from the CPU (below) |
 | Real-number Kubelka–Munk reflectance `R(q) = 1 + q - √(q q + 2 q)`, `q ≥ 0`: equal to `1 / ((1 + q) + √(q q + 2 q))` and its two other spellings; `0 < R(q) ≤ 1`; `R(q) ≤ 1 / (1 + q)`; strictly decreasing | proof (mathlib) | `lean/km-real`: `refl_eq_reflB`, `reflC_eq_reflB`, `reflD_eq_reflB`, `refl_pos`, `refl_le_one`, `refl_le_inv`, `refl_strictAntiOn`; axioms `propext`, `Classical.choice`, `Quot.sound` only. About the real numbers only; says nothing about how `f32` rounds any of the forms |
 | An error bound against the real numbers; other GPUs | unknown | measured only (below) |
 
