@@ -1,0 +1,60 @@
+
+running 1 test
+adapter: name "llvmpipe (LLVM 20.1.2, 256 bits)", driver "llvmpipe", driver info "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)", backend Vulkan
+inputs per kind: G thinned 21282745, near 2^24 s' 32772, near overflow 8193, random (R2) 1048576, edge 99
+| column | G thinned | near 2^24 s' | near overflow | random (R2) | edge |
+|---|---|---|---|---|---|
+| q | 0 (0 NaN payload) | 0 (0 NaN payload) | 0 (0 NaN payload) | 0 (0 NaN payload) | 0 (0 NaN payload) |
+| A (pg_body) | 284966 (0 NaN payload) | 9 (0 NaN payload) | 0 (0 NaN payload) | 12807 (0 NaN payload) | 9 (0 NaN payload) |
+| C | 0 (0 NaN payload) | 0 (0 NaN payload) | 0 (0 NaN payload) | 0 (0 NaN payload) | 0 (0 NaN payload) |
+| CF if | 0 (0 NaN payload) | 0 (0 NaN payload) | 0 (0 NaN payload) | 0 (0 NaN payload) | 0 (0 NaN payload) |
+| CF select | 0 (0 NaN payload) | 0 (0 NaN payload) | 0 (0 NaN payload) | 0 (0 NaN payload) | 0 (0 NaN payload) |
+| arm C | 0 (0 NaN payload) | 0 (0 NaN payload) | 0 (0 NaN payload) | 0 (0 NaN payload) | 0 (0 NaN payload) |
+| arm F | 0 (0 NaN payload) | 0 (0 NaN payload) | 0 (0 NaN payload) | 0 (0 NaN payload) | 0 (0 NaN payload) |
+| C planted (control) | 4305867 (0 NaN payload) | 0 (0 NaN payload) | 0 (0 NaN payload) | 116640 (0 NaN payload) | 2 (0 NaN payload) |
+A differences equal to the factored form (1 + q) - sqrt(q*(q + 2)) on the GPU's q: 297791 of 297791
+NaN arms [cpu, gpu]: C [32, 32], F [98050, 98050]
+A (pg_body) G thinned: k=0x2e040000 s=0x38d645ac cpu=0x3f7fcdc8 gpu=0x3f7fcdc9
+A (pg_body) G thinned: k=0x2e5c0000 s=0x3910c5ac cpu=0x3f7fc83d gpu=0x3f7fc83c
+A (pg_body) G thinned: k=0x2e7c0000 s=0x3946c5ac cpu=0x3f7fcd11 gpu=0x3f7fcd12
+A (pg_body) G thinned: k=0x2e840000 s=0x395645ac cpu=0x3f7fcdc8 gpu=0x3f7fcdc9
+A (pg_body) G thinned: k=0x2eb80000 s=0x391dc5ac cpu=0x3f7fbaec gpu=0x3f7fbaed
+A (pg_body) G thinned: k=0x2edc0000 s=0x392d45ac cpu=0x3f7fb7ed gpu=0x3f7fb7ec
+A (pg_body) G thinned: k=0x2edc0000 s=0x3990c5ac cpu=0x3f7fc83d gpu=0x3f7fc83c
+A (pg_body) G thinned: k=0x2efc0000 s=0x39c6c5ac cpu=0x3f7fcd11 gpu=0x3f7fcd12
+A (pg_body) G thinned: k=0x2f040000 s=0x39d645ac cpu=0x3f7fcdc8 gpu=0x3f7fcdc9
+A (pg_body) G thinned: k=0x2f380000 s=0x399dc5ac cpu=0x3f7fbaec gpu=0x3f7fbaed
+A (pg_body) G thinned: k=0x2f5c0000 s=0x39ad45ac cpu=0x3f7fb7ed gpu=0x3f7fb7ec
+A (pg_body) G thinned: k=0x2f5c0000 s=0x3a10c5ac cpu=0x3f7fc83d gpu=0x3f7fc83c
+A (pg_body) G thinned: k=0x2f7c0000 s=0x3a46c5ac cpu=0x3f7fcd11 gpu=0x3f7fcd12
+A (pg_body) G thinned: k=0x2f840000 s=0x3a5645ac cpu=0x3f7fcdc8 gpu=0x3f7fcdc9
+A (pg_body) G thinned: k=0x2fa00000 s=0x3917c5ac cpu=0x3f7f7cb5 gpu=0x3f7f7cb6
+A (pg_body) G thinned: k=0x2fb40000 s=0x3905c5ac cpu=0x3f7f6bb2 gpu=0x3f7f6bb1
+A (pg_body) G thinned: k=0x2fb80000 s=0x3a1dc5ac cpu=0x3f7fbaec gpu=0x3f7fbaed
+A (pg_body) G thinned: k=0x2fd40000 s=0x3942c5ac cpu=0x3f7f7a98 gpu=0x3f7f7a97
+A (pg_body) G thinned: k=0x2fd80000 s=0x394dc5ac cpu=0x3f7f7cfd gpu=0x3f7f7cfe
+A (pg_body) G thinned: k=0x2fdc0000 s=0x3a2d45ac cpu=0x3f7fb7ed gpu=0x3f7fb7ec
+A (pg_body) G thinned: k=0x2fdc0000 s=0x3a90c5ac cpu=0x3f7fc83d gpu=0x3f7fc83c
+A (pg_body) G thinned: k=0x2ff00000 s=0x38dec5ac cpu=0x3f7f4460 gpu=0x3f7f4461
+A (pg_body) G thinned: k=0x2ffc0000 s=0x3ac6c5ac cpu=0x3f7fcd11 gpu=0x3f7fcd12
+A (pg_body) G thinned: k=0x30000000 s=0x390d45ac cpu=0x3f7f53eb gpu=0x3f7f53ec
+A (pg_body) G thinned: k=0x30040000 s=0x3ad645ac cpu=0x3f7fcdc8 gpu=0x3f7fcdc9
+A (pg_body) G thinned: k=0x30180000 s=0x391545ac cpu=0x3f7f4997 gpu=0x3f7f4998
+A (pg_body) G thinned: k=0x30200000 s=0x38ecc5ac cpu=0x3f7f2de5 gpu=0x3f7f2de4
+A (pg_body) G thinned: k=0x30200000 s=0x3997c5ac cpu=0x3f7f7cb5 gpu=0x3f7f7cb6
+A (pg_body) G thinned: k=0x30300000 s=0x38e3c5ac cpu=0x3f7f1f5a gpu=0x3f7f1f59
+A (pg_body) G thinned: k=0x30340000 s=0x3985c5ac cpu=0x3f7f6bb2 gpu=0x3f7f6bb1
+A (pg_body) G thinned: k=0x30380000 s=0x3a9dc5ac cpu=0x3f7fbaec gpu=0x3f7fbaed
+A (pg_body) G thinned: k=0x30540000 s=0x39c2c5ac cpu=0x3f7f7a98 gpu=0x3f7f7a97
+A (pg_body) G thinned: k=0x30580000 s=0x39cdc5ac cpu=0x3f7f7cfd gpu=0x3f7f7cfe
+A (pg_body) G thinned: k=0x305c0000 s=0x3aad45ac cpu=0x3f7fb7ed gpu=0x3f7fb7ec
+A (pg_body) G thinned: k=0x305c0000 s=0x3b10c5ac cpu=0x3f7fc83d gpu=0x3f7fc83c
+A (pg_body) G thinned: k=0x30600000 s=0x38dbc5ac cpu=0x3f7efe0f gpu=0x3f7efe0e
+A (pg_body) G thinned: k=0x306c0000 s=0x38dc45ac cpu=0x3f7ef78e gpu=0x3f7ef78f
+A (pg_body) G thinned: k=0x30700000 s=0x38f1c5ac cpu=0x3f7f0171 gpu=0x3f7f0170
+A (pg_body) G thinned: k=0x30700000 s=0x393345ac cpu=0x3f7f2ee3 gpu=0x3f7f2ee4
+A (pg_body) G thinned: k=0x30700000 s=0x395ec5ac cpu=0x3f7f4460 gpu=0x3f7f4461
+test full_path_on_gpu ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.52s
+

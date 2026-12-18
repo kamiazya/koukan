@@ -567,7 +567,53 @@ SCRATCH=/tmp/km-large-q bash research/km-large-q/run.sh time      # about 5 minu
 ```
 
 `python` writes `research/km-large-q/results/*.json` and `tables.md`; the sweep keeps per-binade
-statistics in `results/segs/`. The Rust tests are ignored by default and read the vectors named by
+statistics in `results/segs/`.
+
+## Follow-up: the full `pg_body` path for A, C and CF at τ = 2^24 (2026-12-18)
+
+A stays the default; C and CF (switch at `q = 2^24`) are candidates. Pre-registration
+[`research/km-large-q/full-path-prereg.md`](../../research/km-large-q/full-path-prereg.md), results
+with every table, the deviations and the limits in
+[`research/km-large-q/full-path-results.md`](../../research/km-large-q/full-path-results.md). The
+reference is `RN(R(k / s'))` over the reals, `s' = max(s, 1e-4)` as in `pg_body`, computed in Rust
+in binary64 and decided exactly near midpoints; cross-checked against the decimal oracle above on
+149,764 inputs (0 disagreements; a planted one-ULP change detected).
+
+Facts (exhaustive over the stated walks, sampled on R1 and R2):
+
+* **q alone** (every binary32 `q` from `+0` to `+inf`): CF within 3 ULP, no NaN, no negative result,
+  `+0` only at `+inf`, 0 monotonicity violations, 0 among the `2^21` pairs around `2^24`. C within 3
+  ULP below `2^64` and `+0` on all of `[2^64, max]`.
+* **Full path**, 24 lines (every `k` for 12 values of `s`; every `s` for 12 values of `k`, only every 64th
+  bit pattern where `s` is more than `2^16` ULPs below `1e-4` and `s'` is constant), a grid
+  over the documented range, and 10^9 random pairs each of the physical and of every input:
+  CF's end-to-end distance is at most **3 ULP** wherever `q_f32` is finite, C's wherever
+  `q_f32 < 2^64`; A reaches 2,659,188,736. The rounding of `q` moves `RN(R)` by at most 1 ULP
+  (normal `q`) and by 0 (zero or subnormal `q`). Every `s < 1e-4` (3,092,363,032 values) gives
+  `s' = 1e-4`.
+* **Overflow:** `q_f32 = +inf` exactly when `k >= (2^128 - 2^103) s'` or `k = +inf`; there C and CF
+  return `+0` (absolute error at most `R(max) = 1.47e-39`, up to 1,048,576 subnormal ULPs) and A
+  returns NaN.
+* **NaN:** C and CF (both forms) never NaN on the domain; the unselected F arm of the select form is
+  NaN exactly when `|q_f32| <= 2^-128`.
+* **Monotonicity:** C and CF are non-increasing in `k` and non-decreasing in `s` along every line;
+  A violates it on every line except those where `q` stays at or below `10^-26` or is constant.
+* **Lavapipe** (Mesa 25.2.8, LLVM 20.1.2; 22,372,385 pairs): `q`, C and CF in both forms equal Rust
+  bit for bit; A differs on 297,791 pairs, all equal to the factored radicand.
+* **Compatibility:** on E1, C and CF change 977,259 of 10^6 outputs of A (up to 7.8e-3 in absolute
+  terms); 959,606 move closer to the reference, 10,004 farther, all of the latter where A was within
+  4 ULP.
+* **Cost** (this CPU): C is not distinguished from A on the physical inputs; CF `if` costs about
+  0.4 ns (about 30 %) more per pair, the select form 0.2–0.5 ns more again.
+
+Refuted against the pre-registration: its inference that the relative change of `R` is strictly
+smaller than that of `q`; the measured ratio reaches 1.000000060 (second order at large `q`). The
+pre-registered bound with its `2^-20` slack holds.
+
+Inferences (argued, not proven): since every finite `q_f32` is a binary32 `q`, the exhaustive
+sweep in `q` gives CF's reflectance step at most 3 ULP for every `(k, s)` with a finite `q_f32`;
+with the rounding of `q` at most 1 ULP, the end-to-end distance is at most 4 there. Nothing is
+claimed for other GPUs or drivers. The Rust tests are ignored by default and read the vectors named by
 `KM_LARGE_Q_VECTORS` (see the head of each test file). In the logs under `results/`, the absolute
 scratch paths were replaced by `$SCRATCH`, and `$SCRATCH/vec/` reflects the layout used during the
 run (`results/README.md`). Times measured: sweep 1,341 s (T 209, N 552,

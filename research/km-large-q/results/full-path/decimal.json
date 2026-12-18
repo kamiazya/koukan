@@ -1,0 +1,20 @@
+{
+ "sample_lines": 216926,
+ "S_lines": 167162,
+ "checked": {
+  "X": 49440,
+  "P": 324,
+  "S": 100000
+ },
+ "disagreements": [],
+ "how": {
+  "decimal": 139169,
+  "special": 10595
+ },
+ "planted": {
+  "k": "0001bcc2",
+  "s": "3727c5ac",
+  "rust_moved": "3f7fffff",
+  "detected": true
+ }
+}
