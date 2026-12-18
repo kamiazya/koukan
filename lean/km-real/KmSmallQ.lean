@@ -90,9 +90,10 @@ theorem reflC_near_one_rel {q : ℝ} (hq0 : 0 ≤ q) (hq : q ≤ 1 / 2 ^ 127) :
   obtain ⟨hR, -⟩ := reflC_small_bounds hq0 hq
   have hu : (1 : ℝ) / 2 ^ 62 < u32 / 2 * (1 - 1 / 2 ^ 62) := by unfold u32; norm_num
   have hu0 : (0 : ℝ) ≤ u32 / 2 := by unfold u32; positivity
-  calc |1 - reflC q| ≤ 1 / 2 ^ 62 := reflC_near_one hq0 hq
-    _ < u32 / 2 * (1 - 1 / 2 ^ 62) := hu
-    _ ≤ u32 / 2 * reflC q := mul_le_mul_of_nonneg_left hR hu0
+  have h3 : u32 / 2 * (1 - 1 / 2 ^ 62) ≤ u32 / 2 * reflC q :=
+    mul_le_mul_of_nonneg_left hR hu0
+  have h4 := reflC_near_one hq0 hq
+  linarith
 
 /-- For `0 ≤ q ≤ 2^-127`, `1` is strictly nearer to `reflC q` than every real `f` with
 `f ≤ 1 - 2^-24` or `1 + 2^-23 ≤ f`. With the binary32 neighbours of `1` being `1 - 2^-24` and
