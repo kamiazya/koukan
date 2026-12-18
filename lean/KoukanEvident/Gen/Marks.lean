@@ -100,6 +100,8 @@ example := @wgsl_noConstArith
 example := @absR_cases
 example := @heap_chain
 example := @step_edge_bits
+example := @bend_checked
+example := @compose_checked
 
 def marksClaims : List Claim := [
   ⟨"ir_programs_denote_f32_reading", .proven,
@@ -135,6 +137,9 @@ def marksClaims : List Claim := [
   ⟨"negative_controls", .tested, "check.sh, on copies of the generated files", "CPU: 0.7 -> 0.71 in the tip of cv_stroke_split of src/marks.rs fails exactly marks_match_reading and model_vectors_equal_generated; 41 -> 42 in cv_stroke_outline fails exactly marks_match_reading and model_vectors_equal_generated; 0.14 -> 0.15 in cv_stroke_paint_compose fails exactly model_vectors_equal_generated and paint_matches_reading. GPU (src/marks.wesl): 41 -> 42 in cv_stroke_outline fails marks_on_gpu naming cv_stroke_outline alone, with no mismatch in cv_stroke_bend"⟩,
   ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩
 ]
+
+-- No two claims share an id (evidentc's `claimsWellFormed`; no build-profile claims here).
+#guard claimsWellFormed marksClaims []
 
 def marksManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [

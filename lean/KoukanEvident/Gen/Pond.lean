@@ -55,6 +55,7 @@ example := @wgsl_evalF32
 example := @wgsl_noConstArith
 example := @not_negative
 example := @zero_weight
+example := @KoukanEvident.Color.maxZero_not_lt
 
 def pondClaims : List Claim := [
   ⟨"ir_programs_denote_f32_reading", .proven,
@@ -95,6 +96,9 @@ def pondClaims : List Claim := [
   ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩,
   ⟨"real_error_bound", .unknown, "not proved", "no bound of the f32 result against the same formula over the real numbers; the test prints the measured largest difference only"⟩
 ]
+
+-- No two claims share an id (evidentc's `claimsWellFormed`; no build-profile claims here).
+#guard claimsWellFormed pondClaims []
 
 def pondManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [

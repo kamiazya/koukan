@@ -12,9 +12,15 @@ import KoukanEvident
 #print axioms Evidentc.Ir.U64.Pair.eval_mul
 #print axioms Evidentc.Ir.U64.Pair.eval_shr
 #print axioms Evidentc.Ir.U64.Pair.eval_shl
+#print axioms Evidentc.Ir.U64.Pair.eval_xor
+#print axioms Evidentc.Ir.U64.Pair.eval_hi
+#print axioms Evidentc.Ir.U64.Pair.eval_lo
+#print axioms Evidentc.Ir.U64.execStmts_pairDecl
 #print axioms KoukanEvident.xorShr_eq_zero
 #print axioms KoukanEvident.eq_zero_of_lo_hi
 #print axioms KoukanEvident.hi_eq
+#print axioms KoukanEvident.hi_xor_shr
+#print axioms KoukanEvident.lo_xor_shl
 #print axioms KoukanEvident.mixBody_exec
 #print axioms KoukanEvident.mixLo_tail
 #print axioms KoukanEvident.mixHi_tail

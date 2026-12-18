@@ -1,7 +1,11 @@
 import KoukanEvident
 import KoukanEvident.Gen.Support
 import KoukanEvident.Gen.Sky
+import KoukanEvident.Gen.Water
+import KoukanEvident.Gen.Sumi
+import KoukanEvident.Gen.Color
 import KoukanEvident.Gen.Brush
+import KoukanEvident.Gen.Grading
 import KoukanEvident.Gen.Marks
 import KoukanEvident.Gen.Print
 import KoukanEvident.Gen.Pond
@@ -419,6 +423,19 @@ example := @Evidentc.Ir.ArrayProgram.rewrite_checked
 example := @Evidentc.Ir.ArrayProgram.toRust_eval
 example := @Evidentc.Ir.ArrayProgram.toWgsl_eval
 example := @Evidentc.Ir.ArrayProgram.toWgsl_noConstArith
+example := @mixHiProgram_eval
+example := @nextPrograms_checked
+example := @xorshift32Program_eval
+example := @xorshift64LoProgram_eval
+example := @xorshiftPrograms_checked
+example := @mix32Rust_eval
+example := @outputWgsl_eval
+example := @unitOfWgsl_eval
+example := @xorshift32Wgsl_eval
+example := @F32.roundMag_int
+example := @Evidentc.Binary32.ofU32With_eq_of_exact
+example := @Evidentc.Binary32.ofDecimalWith_eq_of_exact
+example := @Evidentc.Binary32.subWith_eq_of_exact
 
 def claims : List Claim := [
   ⟨"seed_fallback_unreachable", .proven,
@@ -475,6 +492,9 @@ def claims : List Claim := [
     "the WESL on any driver or GPU other than lavapipe, and with another wgpu or naga version"⟩
 ]
 
+-- No two claims share an id (evidentc's `claimsWellFormed`; no build-profile claims here).
+#guard claimsWellFormed claims []
+
 def manifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
     ("model", Json.str "xoshiro128++ (output rotl(s0 + s3, 7) + s0), seeded by two SplitMix64 outputs split into four words; next_f32 = (u >> 8) * 2^-24; signed = next_f32 * 2 - 1; free functions mix64, unit_of, mix32, xorshift32, xorshift64"),
@@ -525,538 +545,6 @@ def costJson : String :=
     ("emitted", Cost.manifestMember 1 rustFnCosts wgslFnCosts),
     ("before_after", costComparison 1)]
 
-/-! ## The water surface grid -/
-
-section WaterGen
-open KoukanEvident.Water
-
-def waterRustFn : Rust.FIndexedFnDef :=
-  match (program side).toRust? fnName with
-  | .ok f => f
-  | .error _ => ⟨fnName, [], 0, []⟩
-
-def waterWgslFn : Wgsl.FIndexedFnDef :=
-  match (program side).toWgsl? fnName with
-  | .ok f => f
-  | .error _ => ⟨fnName, [], 0, []⟩
-
-/-- Both lowerings succeed for the generated side (`side_checked`); `main` refuses to print
-otherwise. -/
-def waterLowered : Bool :=
-  match (program side).toRust? fnName, (program side).toWgsl? fnName with
-  | .ok _, .ok _ => true
-  | _, _ => false
-
-def waterRustModule : String :=
-  s!"//! One step of koukan-nature's water surface grid (`water::grid::GridWater::tick`: Hugo\n" ++
-  s!"//! Elias's 2-D water, C² = 1/2, the cross stencil, the damping factor on the whole new height)\n" ++
-  s!"//! on {side} x {side} f32 cells stored row by row. Generated from a Lean model by koukan-evident\n" ++
-  "//! through the shared IR of evidentc; do not edit. Claims: water-manifest.json.\n//!\n" ++
-  "//! For every interior cell k, with around = ((now[k-1] + now[k+1]) + now[k-n]) + now[k+n]:\n" ++
-  "//! before[k] = (around * 0.5 - before[k]) * keep[k], each f32 operation rounded once. The border\n" ++
-  "//! cells of `before` are not written. The caller swaps `now` and `before` to take the next step,\n" ++
-  "//! as the original does.\n" ++
-  "//! Lean theorem KoukanEvident.Water.stepRust_next: the Rust AST of this function leaves\n" ++
-  "//! KoukanEvident.Water.next in `before`, over every binary32 arithmetic; no index panics.\n\n" ++
-  waterRustFn.print ++ "\n"
-
-def waterWeslModule : String :=
-  s!"// One step of koukan-nature's water surface grid (GridWater::tick: Hugo Elias's 2-D water,\n" ++
-  s!"// C² = 1/2, the cross stencil, the damping factor on the whole new height) on {side} x {side} f32\n" ++
-  "// cells stored row by row. Generated from a Lean model by koukan-evident through the shared IR\n" ++
-  "// of evidentc; do not edit. Claims: water-manifest.json. WGSL only; no WESL-only syntax.\n//\n" ++
-  "// water_tick replaces the previous heights behind `before` by the next ones, from `now` and the\n" ++
-  "// per-cell factors `keep`; the border cells are not written. The three pointers must point to\n" ++
-  "// different variables. Lean theorem KoukanEvident.Water.stepWgsl_next.\n\n" ++
-  waterWgslFn.print ++ "\n"
-
-/-- xorshift32, the generator of the vector inputs (also in crate/tests/water.rs). -/
-def xs32 (x : BitVec 32) : BitVec 32 :=
-  let x := x ^^^ (x <<< 13)
-  let x := x ^^^ (x >>> 17)
-  x ^^^ (x <<< 5)
-
-/-- `count` successive states of xorshift32 after `seed`. -/
-def xsWords (count : Nat) (seed : BitVec 32) : List (BitVec 32) := Id.run do
-  let mut x := seed
-  let mut out : Array (BitVec 32) := Array.mkEmpty count
-  for _ in [0:count] do
-    x := xs32 x
-    out := out.push x
-  return out.toList
-
-open Binary32 in
-/-- `(w >> 8) · 2^-23 - 1`, in `[-1, 1)`: exact in binary32. -/
-def unitOf (w : BitVec 32) : BitVec 32 :=
-  rne.sub (rne.mul (rne.ofU32 (w >>> 8)) (rne.ofDecimal 11920928955078125 23)) (rne.ofDecimal 1 0)
-
-open Binary32 in
-/-- `unitOf w` times `2^e` with `e = w % 61 - 30` read from a second word `v`. -/
-def scaledOf (w v : BitVec 32) : BitVec 32 :=
-  rne.mul (unitOf w) (BitVec.ofNat 32 ((127 + v.toNat % 61 - 30) * 2 ^ 23))
-
-open Binary32 in
-/-- A per-cell factor: `0`, `0.97` (koukan-nature's `DAMP`), `0.97 · 0.6` (under a leaf,
-`DAMP * UNDER_PAD` in f32) or `(w >> 8) · 2^-24` in `[0, 1)`, chosen by `w % 4`. -/
-def factorOf (w : BitVec 32) : BitVec 32 :=
-  match w.toNat % 4 with
-  | 0 => 0
-  | 1 => rne.ofDecimal 97 2
-  | 2 => rne.mul (rne.ofDecimal 97 2) (rne.ofDecimal 6 1)
-  | _ => rne.mul (rne.ofU32 (w >>> 8)) (rne.ofDecimal 59604644775390625 24)
-
-/-- The vector inputs `(name, now, before, keep)`; crate/tests/water.rs builds the same. -/
-def waterInputs : List (String × List (BitVec 32) × List (BitVec 32) × List (BitVec 32)) :=
-  let N := side * side
-  let damp := Binary32.rne.ofDecimal 97 2
-  let zero := List.replicate N (0 : BitVec 32)
-  let spike := (List.range N).map fun k => if k = (side / 2) * side + side / 2 then 0x3F800000 else 0
-  [("zero", zero, zero, List.replicate N damp),
-   ("spike", spike, zero, List.replicate N damp),
-   ("unit", (xsWords N 1).map unitOf, (xsWords N 2).map unitOf, (xsWords N 3).map factorOf),
-   ("scaled", ((xsWords N 4).zip (xsWords N 5)).map fun (w, v) => scaledOf w v,
-     ((xsWords N 6).zip (xsWords N 7)).map fun (w, v) => scaledOf w v, (xsWords N 8).map factorOf)]
-
-example := @KoukanEvident.Water.program_runWith
-example := @KoukanEvident.Water.side_checked
-example := @KoukanEvident.Water.stepRust_next
-example := @KoukanEvident.Water.stepWgsl_next
-example := @Evidentc.Ir.F32IndexedProgram.toWgsl?_noConstArith
-example := @Evidentc.Ir.F32IndexedProgram.runWith_eq_run
-
-def waterClaims : List Claim := [
-  ⟨"indices_in_range", .proven,
-    "Evidentc.Ir.F32IndexedProgram.runWith_eq_run, Evidentc.Ir.Expr.bound_sound, Evidentc.Ir.F32IndexedProgram.toRust?_runWith, toWgsl?_runWith; KoukanEvident.Water.side_checked (decide)",
-    "every index of water_tick is below 16384: the checked lowering computes the interval [129, 16255) of the cell k = (j + 1) * 128 + (i + 1) from the loop counts, so k - 1 and k - 128 (written as wrapping sums) and k + 1 and k + 128 are in range; the Rust function never panics on an index and the WGSL function makes no out-of-bounds access"⟩,
-  ⟨"program_matches_original_step", .proven, "KoukanEvident.Water.program_runWith",
-    "for every side 3 ≤ n ≤ 2048 (koukan-nature's MAX_REFERENCE_N), every binary32 interface and all arrays now, before, keep of n² values, the IR program leaves now and keep unchanged and KoukanEvident.Water.next in before: at every interior cell k, (((((now[k-1] + now[k+1]) + now[k-n]) + now[k+n]) * 0.5) - before[k]) * keep[k], the expression of GridWater::tick operation for operation and in its order, each operation over that interface; at every border cell the old value of before (the original does not write the border either). The swap of now and before is the caller's, as in the original"⟩,
-  ⟨"rust_ast_denotes_model", .proven, "KoukanEvident.Water.stepRust_next (Evidentc.Ir.F32IndexedProgram.toRust?_runWith)",
-    "the Rust AST of water_tick, over every binary32 interface, leaves now and keep unchanged and KoukanEvident.Water.next in before, on all arrays of 16384 values; no index panics"⟩,
-  ⟨"wgsl_ast_denotes_model", .proven, "KoukanEvident.Water.stepWgsl_next (Evidentc.Ir.F32IndexedProgram.toWgsl?_runWith, toWgsl?_noConstArith)",
-    "the WGSL AST of water_tick does the same over every binary32 interface and for every outcome of an out-of-bounds access, and none of its +, -, * is a const-expression"⟩,
-  ⟨"rust_semantics_faithful", .assumed, "Rust reference (indexing, assignment, as-casts, for loops over ranges, u32 wrapping_add and wrapping_mul, f32 arithmetic and literals)",
-    "Evidentc.Rust.FIndexedFnDef.run agrees with rustc on the emitted subset; f32 +, -, * are IEEE 754 binary32 with round to nearest even and are not fused. Rust does not fix the bits of a NaN result (see nan_bits)"⟩,
-  ⟨"wgsl_semantics_faithful", .assumed, "WGSL specification (§ 8.8, § 6.5.7, § 9.4.4, § 15.7.4)",
-    "Evidentc.Wgsl.FIndexedFnDef.run agrees with WGSL on the emitted subset over some binary32 interface; WGSL's +, -, * are rounded up or down, subnormals may be flushed, NaN and infinities are not guaranteed, so WGSL does not fix the bits a GPU computes"⟩,
-  ⟨"printers_faithful", .assumed, "none: the evidentc printers are not proven to print text that parses back to the same AST",
-    "the printed water_tick (src/water.rs, src/water.wesl) is the AST the proofs are about; check.sh only compiles and validates it"⟩,
-  ⟨"model_matches_generated", .tested, "crate/tests/water.rs generated_matches_model_vectors, against `lake exe generate water-vectors` (the IR program evaluated by compiled Lean in binary32 with round to nearest even)",
-    "the generated Rust leaves the model's bits in before (FNV-1a 64 of all 16384 cells) on the 4 inputs zero, spike, unit (values in [-1, 1)) and scaled (2^-30 to 2^30), with the original's factors 0, 0.97, 0.97 · 0.6 and values in [0, 1)"⟩,
-  ⟨"generated_follows_original", .tested,
-    "crate/tests/water.rs generated_follows_original_grid (cargo test --release and debug, rustc 1.97.1, x86_64-unknown-linux-gnu): koukan-nature GridWater (original koukan sources 7f08981e, path dependency, feature water, unmodified) stepped by advance(Seconds(step)), one tick each",
-    "the heights of the original equal the generated step's bit for bit at every cell after every step: GridWater::new(0.99) with two leaves and a stone, and GridWater::physical(1.0, Ripples::new(0.225), 128), 1200 steps each with drops every 37 and 41 steps (near the middle, under a leaf, on the border row): 2 × 19660800 heights, 0 mismatched"⟩,
-  ⟨"generated_matches_original_copy", .tested,
-    "crate/tests/water.rs generated_equals_copy_of_original: a copy of the device branch of the private GridWater::tick, same toolchain, release and debug",
-    "on 1000 triples of fields (values in [-1, 1); 2^-30 to 2^30; every f32 bit pattern; special values mixed in) and 4 runs of 200 steps (58982400 cells): every result that is not NaN in both is bit for bit equal, and so is every result on the finite inputs (the first two kinds). Where both results are NaN their bits may differ (nan_bits); how many differ is printed, not asserted (README)"⟩,
-  ⟨"nan_bits", .tested, "crate/tests/water.rs nan_bits_depend_on_operand_order",
-    "when before[k] and keep[k] are both NaN, the copy of the original and the generated function both return a NaN. Which operand's payload each returns is printed, not asserted (README): the IR model returns one NaN, Rust does not fix the bits of a NaN result, LLVM may swap the operands of a commutative + or *, and x86 returns the first NaN operand, so an assert of the payload would fail on a correct compiler that orders the operands differently. Results that are not NaN in both do not differ (generated_matches_original_copy)"⟩,
-  ⟨"cpu_gpu_agreement", .tested,
-    "crate/tests/gpu.rs water_on_gpu_equals_cpu (wgpu 30.0.2, Vulkan) on Mesa lavapipe 25.2.8 (llvmpipe, LLVM 20.1.2)",
-    "on lavapipe only, the WESL water_tick equals the generated Rust bit for bit on 10 triples of finite fields (zero, spike, 4 of values in [-1, 1), 4 scaled by 2^-30 to 2^30), 163840 cells; the WESL copies three 16384-value arrays into function-scope variables per invocation, which takes minutes on lavapipe"⟩,
-  ⟨"stability_exact_uniform", .proven,
-    "WaterEnergy.energy_step, energy_lower, energy_nonneg, energy_decay, energy_decay_sqrt (package energy/, mathlib v4.36.0, over ℝ)",
-    "for the exact real-number step a = d (S b / 2 - c) on a finite set of updated cells, every other cell held at 0, with the same factor d at every updated cell: the energy E_d(a, b) = Σ a² - (d/2) Σ a (S b) + d Σ b² satisfies E_d(a, b) = d E_d(b, c) for every d, and for d = q², 0 ≤ q ≤ 1, (1 - q) Σ a² + q²(1 - q) Σ b² ≤ E_d(a, b); so for 0 ≤ d < 1, Σ u_(k+1)² ≤ d^k E_d(u_1, u_0) / (1 - √d): the field decays geometrically. The scheme is the leapfrog scheme at C² = 1/2 with the factor on the whole new height (Elias), not wave-grid's velocity damping; no condition on C² beyond C² = 1/2 is needed. Says nothing about the f32 step (f32_error), cells with different factors (stability_varying_keep) or nonzero cells that are not updated (border_values)"⟩,
-  ⟨"stability_original_parameters", .assumed,
-    "reading of grid.rs: courant2 = ELIAS = 0.5 (an exact f32 constant, kept by physical_with when courant = COURANT_MAX, because (1/√2)² is not 1/2 in f32); keep = DAMP = 0.97 (new) or KEEP_PER_SECOND^step (physical, step in [1e-4, 0.1]) inside the bowl",
-    "the original's device step has C² = 1/2 exactly: it is not inside the strict condition C² < 1/2 of takakazu's wave-grid, whose theorems are about another damping anyway. It satisfies the condition of stability_exact_uniform (0 ≤ d < 1) for a bowl without leaves and stones and with zero border cells, whatever the time step in seconds (the step changes d, not C²). With leaves or stones the factors differ between cells (stability_varying_keep); after a drop on the border row the border cells are not zero (border_values)"⟩,
-  ⟨"stability_varying_keep", .unknown,
-    "none: not proven. A numerical probe (numpy, 3000 random grids of 2 × 2 to 6 × 6 cells with factors in [0, d], d ∈ {0.5, 0.97, 0.999}) found the spectral radius of the step at most √(max d) (largest 0.99950 for d = 0.999), which suggests but does not prove stability",
-    "stability of the step when the factor differs between cells (the original's 0.97 · 0.6 under leaves, 0 under stones and outside the bowl)"⟩,
-  ⟨"border_values", .tested,
-    "crate/tests/water.rs original_border_keeps_alternating (the original GridWater, unmodified)",
-    "an observation about the original, which the port reproduces: the border cells are never written, so a drop on the border row (poke at the cell (64, 0), inside the bowl) leaves a border height that alternates between the positive lift of the drop and 0 (asserted after 1200 and 1201 steps: the lift, then 0, bit for bit) and keeps feeding waves into the interior: the energy after 1200 steps is more than 10^6 times that of the same drop in the middle after 1201 steps. The heights and energies are printed (README). The stability theorems assume zero cells outside the updated set and do not cover this"⟩,
-  ⟨"f32_error", .unknown, "none",
-    "no bound is proven on the difference between the f32 step and the exact real-number step"⟩,
-  ⟨"not_ported", .unknown, "none",
-    "GridWater::tick_fine (other Courant numbers, the viscous damping, the 9-point stencil, used by the current device tiers through koukan-nature's GPU shader water.wgsl) is not ported; nor poke, advance, slopes. water_tick is generated for 128 cells a side only (program_matches_original_step holds for every side up to 2048)"⟩,
-  ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩
-]
-
-def waterManifest (evidentcRev : String) : String :=
-  Json.objectLines 0 [
-    ("model", Json.str "one step of koukan-nature water::grid::GridWater::tick (device branch: Hugo Elias's 2-D water, C^2 = 1/2, cross stencil, damping factor on the whole new height) on 128 x 128 f32 cells; border cells not written; the caller swaps now and before"),
-    ("original", Json.str "original koukan sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-nature/src/water/grid.rs"),
-    ("evidentc", Json.str s!"git {evidentcRev}"),
-    ("claims", claimsJson 1 waterClaims)]
-
-end WaterGen
-
-/-! ## The ink of the sumi medium -/
-
-section SumiGen
-open KoukanEvident.Sumi
-
-def sumiRustModule : String :=
-  "//! The ink of koukan-art's sumi (ink wash) medium: `paper * wash * exp(-v * K)` per channel of\n" ++
-  "//! linear RGB, `K = ln(SUMI_PAPER / SUMI_INK)` (Beer–Lambert; `sumi_ink_r`, `_g`, `_b`). `exp`\n" ++
-  "//! is evidentc's f32 program `Evidentc.Ir.Exp.program`. Generated from a Lean model by\n" ++
-  "//! koukan-evident through the shared IR of evidentc; do not edit. Claims: sumi-manifest.json.\n\n" ++
-  "\n\n".intercalate (channels.map fun c => "#[must_use]\n" ++ (rust c).print) ++ "\n"
-
-def sumiWeslModule : String :=
-  "// The ink of koukan-art's sumi (ink wash) medium: paper * wash * exp(-v * K) per channel of\n" ++
-  "// linear RGB, K = ln(SUMI_PAPER / SUMI_INK) (Beer–Lambert; sumi_ink_r, _g, _b). exp is\n" ++
-  "// evidentc's f32 program Evidentc.Ir.Exp.program. Generated from a Lean model by koukan-evident\n" ++
-  "// through the shared IR of evidentc; do not edit. Claims: sumi-manifest.json. WGSL only; no\n" ++
-  "// WESL-only syntax.\n\n" ++
-  "\n\n".intercalate (channels.map fun c => (wgsl c).print) ++ "\n"
-
-/-- `sumi c paper wash v result`: the model's bits (`Binary32.rne`) for each channel, on 513
-values of `v` spread over the bit patterns of `[0, 1]` (`i · 0x3F800000 / 512`), with the
-original's paper constant of the channel and `wash` = 1 and 0.3. -/
-def sumiVectorLines : List String :=
-  channels.flatMap fun c =>
-    let paper := Binary32.rne.ofDecimal c.paperM c.constE
-    let k := Binary32.rne.ofDecimal c.kM c.kE
-    [Binary32.rne.ofDecimal 1 0, Binary32.rne.ofDecimal 3 1].flatMap fun wash =>
-      (List.range 513).map fun i =>
-        let v : BitVec 32 := BitVec.ofNat 32 (i * 0x3F800000 / 512)
-        let r := match ink Binary32.rne k paper wash v with
-          | some b => hex32 b
-          | none => "none"
-        s!"sumi {c.suffix} {hex32 paper} {hex32 wash} {hex32 v} {r}"
-
-example := @k_bits
-example := @programs_checked
-example := @program_eval
-example := @rust_evalF32
-example := @wgsl_evalF32
-example := @wgsl_noConstArith
-example := @transmit_zero
-example := @transmit_one
-example := @transmit_not_monotone
-example := @Evidentc.Ir.Exp.program_evalWith
-
-def sumiClaims : List Claim := [
-  ⟨"ir_programs_denote_f32_reading", .proven,
-    "KoukanEvident.Sumi.program_evalWith (every Evidentc.Binary32Ops), program_eval; programs_checked (decide)",
-    "the Evidentc.Ir.F32Program programs sumi_ink_r, sumi_ink_g, sumi_ink_b (paper, wash, v: f32) return (paper * wash) * exp_ir((-v) * K_c), where exp_ir is evidentc's f32 program Evidentc.Ir.Exp.program (Evidentc.Ir.Exp.value) and every literal and operation is rounded once; none where exp_ir has none"⟩,
-  ⟨"ir_lowering_exact", .proven,
-    "Evidentc.Ir.F32Program.toRust_evalF32, toWgsl_evalF32, toWgsl_noConstArith; instances KoukanEvident.Sumi.rust_evalF32, wgsl_evalF32, wgsl_noConstArith",
-    "the Rust and WGSL ASTs return the f32 reading on every input for every binary32 interface, and no WGSL +, -, * or trunc is a const-expression"⟩,
-  ⟨"k_literal", .proven,
-    "KoukanEvident.Sumi.k_bits (native_decide: trusts the Lean compiler, Lean.ofReduceBool)",
-    "the decimal literals 3.2470467, 3.1575754 and 2.8779492 round (to nearest even) to the f32 bits 0x404fcf9d, 0x404a15b7 and 0x40383052"⟩,
-  ⟨"k_is_rust_ln", .tested,
-    "crate/tests/sumi.rs k_is_rust_ln_of_the_quotient (rustc 1.97.1, x86_64-unknown-linux-gnu, glibc libm)",
-    "those bits are Rust's f32 ln of the f32 quotients 0.90 / 0.035, 0.87 / 0.037 and 0.80 / 0.045 on this platform. The original computes log(SUMI_PAPER / SUMI_INK) in the shader, where WGSL allows 3 ULP, so its constant is implementation-dependent"⟩,
-  ⟨"transmit_zero", .proven, "KoukanEvident.Sumi.transmit_zero (native_decide)",
-    "under Binary32.rne, the transmittance of every channel at v = +0 and v = -0 is exactly 1.0 (no ink leaves the paper)"⟩,
-  ⟨"transmit_one", .proven, "KoukanEvident.Sumi.transmit_one (native_decide); the values from KoukanEvident.Sumi.inkError",
-    "under Binary32.rne, at v = 1 (the darkest ink) the transmittance of every channel is finite, positive and within 2^-24 of INK_c / PAPER_c (decimal constants of the original), relative: +0.607, -0.797 and -0.444 times 2^-24 for r, g, b. So paper * T(1) is the ink colour up to the roundings of paper and of the product"⟩,
-  ⟨"transmit_not_monotone", .refuted,
-    "counterexample: KoukanEvident.Sumi.transmit_not_monotone (native_decide); counts from crate/tests/sumi.rs (rustc 1.97.1, every f32 v in [0, 1])",
-    "the transmittance is non-increasing in v. False: for red, v = 0x3c1d3df4 and the next f32 0x3c1d3df5 give 0x3f782534 and 0x3f782535. Over every f32 v in [0, 1], 667 (r), 787 (g) and 1124 (b) neighbours increase, each by 1 ULP (asserted); the CPU reference of the original (Rust f32::exp) had none in the recorded run (printed, not asserted: it depends on the platform's expf). Callers must not rely on monotonicity at the ULP level"⟩,
-  ⟨"rust_f32_is_rne", .assumed, "Rust reference (f32 arithmetic and decimal literals are IEEE 754 binary32, round to nearest even; negation, trunc, as u32 and from_bits as in the IR)",
-    "the Rust AST's binary32 semantics with Evidentc.Binary32.rne is what rustc computes"⟩,
-  ⟨"wgsl_f32_is_rne", .unknown, "WGSL § 15.7.4: + and * may round up or down; literals go through AbstractFloat",
-    "the WGSL code computes the binary32 round-to-nearest-even reading. Not guaranteed by the specification"⟩,
-  ⟨"ir_printers_faithful", .assumed, "none: the evidentc printers are not proven to print text that parses back to the same AST",
-    "the printed sumi_ink_r, _g, _b are the ASTs the proofs are about"⟩,
-  ⟨"error_bound_real", .assumed,
-    "argument, not proven here: Binary32Real.exp_f32_error (takakazu experiments/binary32-real, mathlib; |exp_ir(x) - e^x| ≤ 6 u e^x for |x| ≤ 87) and the standard model for (-v) * K (exact negation, one rounding) with the measured |K_c - ln(PAPER_c / INK_c)| (0.121, 1.172, 0.0012 u in absolute terms, K in f32 and the logarithm of the decimals in f64): |T - e^(-v ln(PAPER/INK))| ≤ (e^(v (K u + |K - ln(P/I)|)) (1 + 6u) - 1) e^(-v ln(P/I)), below 9.37 u (r), 10.33 u (g), 8.88 u (b) relative for v in [0, 1]. Needs composition of error bounds (takakazu #86) and a real-number reading in this project (GAPS.md 18)",
-    "for every f32 v in [0, 1], the generated transmittance in Rust is within 10.33 · 2^-24 of the real Beer–Lambert value exp(-v ln(PAPER_c / INK_c)), relative"⟩,
-  ⟨"error_measured_cpu", .tested,
-    "crate/tests/sumi.rs transmittance_every_v_in_unit_interval (cargo test --release, rustc 1.97.1, x86_64-unknown-linux-gnu): every f32 v in [0, 1] (1065353217 values) per channel, paper = wash = 1, against exp(-v ln(PAPER/INK)) in f64",
-    "the generated transmittance is within 3.3644 u (r), 4.4392 u (g), 3.3352 u (b) of the real value, relative: the measured maxima (3.3643, 4.4391, 3.3351) rounded up at the fourth decimal, a margin the f64 reference (1e-15) cannot use up. Every generated transmittance is in (0, 1]. The errors of the original's CPU reference and how often each result is the nearest f32 are printed, not asserted (README)"⟩,
-  ⟨"rust_matches_original_cpu", .tested,
-    "crate/tests/sumi.rs (same toolchain): transmittance over every f32 v in [0, 1]; the whole line on 10^7 random (paper, wash, v) in [0, 1]^3 per channel (xorshift64*); CPU reference of the original: paper * wash * (-v * (P / I).ln()).exp() in Rust f32",
-    "the transmittance of the generated code and of the original are at most 1 ULP apart on every v; the whole line on the random inputs at most 2 ULP. How many results differ is printed, not asserted (README): the original's reference calls the platform's expf and logf, so the count is a property of the libm"⟩,
-  ⟨"model_matches_generated", .tested, "crate/tests/sumi.rs against `lake exe generate sumi-vectors` (compiled Lean evaluation under Binary32.rne): 3 channels × 2 wash values × 513 v spread over the bit patterns of [0, 1]",
-    "the model's bits equal the generated Rust's on these 3078 inputs, which tests rust_f32_is_rne there"⟩,
-  ⟨"cpu_gpu_measured", .tested,
-    "crate/tests/gpu.rs sumi_on_gpu (cargo test --release --features gpu-test, wgpu 30.0.2, Vulkan) on Mesa lavapipe: mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter llvmpipe (LLVM 20.1.2, 256 bits); inputs: every 256th f32 bit pattern v in [0, 1] and 1.0 with paper = wash = 1 (4161537), and 2^20 random (paper, wash, v) in [0, 1]^3",
-    "on lavapipe only, the WESL sumi_ink_r, _g, _b equal the generated Rust bit for bit on all 15630339 results"⟩,
-  ⟨"original_gpu_measured", .refuted,
-    "an observation, printed and not asserted: crate/tests/gpu.rs sumi_on_gpu, same run, the original line (crate/tests/sumi_original.wgsl, a verbatim copy in a function) on lavapipe against its CPU reference (Rust f32 exp and ln); the numbers of the recorded run are in README",
-    "the original line returns the bits of its CPU reference on lavapipe. False in the recorded run: most of the 15630339 results differ. Not asserted, because WGSL leaves exp and log to the implementation within a few ULP: a conforming driver whose exp and log happen to round like the CPU's would fail an assert of a difference, and one with other roundings an assert of the recorded counts or distances. So the original's bits depend on the GPU's exp and log, while the generated code's GPU bits are asserted equal to its Rust on lavapipe (cpu_gpu_measured)"⟩,
-  ⟨"outputs_parse", .tested, "check.sh: cargo build with RUSTFLAGS=-D warnings (rustc 1.97.1); naga-cli 30.0.2 on src/sumi.wesl and on crate/tests/sumi_original.wgsl",
-    "the emitted Rust compiles without warnings, and the emitted WESL and the copy of the original line validate as WGSL modules with this naga"⟩,
-  ⟨"negative_controls", .tested, "check.sh, on copies of the generated files",
-    "CPU: changing K of sumi_ink_r from 3.2470467 to 3.2470472, or (-v) to (v) in sumi_ink_b, fails crate/tests/sumi.rs. GPU (lavapipe): changing K of sumi_ink_g from 3.1575754 to 3.1575760 in src/sumi.wesl makes sumi_on_gpu report mismatches. Says nothing about other changes"⟩,
-  ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩,
-  ⟨"rest_of_sumi", .unknown, "not ported: needs f32 comparisons, vectors, textures and more (README, GAPS.md 24 to 28)",
-    "anything about the rest of fs_sumi (the ink density v, the wash, the paper fibre, the seal)"⟩
-]
-
-def sumiManifest (evidentcRev : String) : String :=
-  Json.objectLines 0 [
-    ("model", Json.str "the ink of koukan-art's sumi medium (fs_sumi): color = paper * wash * exp(-v * log(SUMI_PAPER / SUMI_INK)) per channel of linear RGB (Beer–Lambert), SUMI_PAPER = (0.90, 0.87, 0.80), SUMI_INK = (0.035, 0.037, 0.045); exp is evidentc's f32 program Evidentc.Ir.Exp.program and the constant log is a literal"),
-    ("original", Json.str "original koukan sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-art/shaders/sumi.wgsl (line 470)"),
-    ("evidentc", Json.str s!"git {evidentcRev}"),
-    ("claims", claimsJson 1 sumiClaims)]
-
-end SumiGen
-
-/-! ## The colour and noise helpers of the painting-style shaders -/
-
-section ColorGen
-open KoukanEvident.Color
-
-def colorRustModule : String :=
-  "//! The colour and noise helpers of koukan-art's painting-style shaders (`color.wgsl`): OKLab\n" ++
-  "//! (`oklab_l`, `_a`, `_b`; `from_oklab_r`, `_g`, `_b`, one function per component), `luma`,\n" ++
-  "//! `hash21` and `value_noise`, and the cube root that `oklab` inlines (`oklab_cbrt`, for its\n" ++
-  "//! tests). Generated from a Lean model by koukan-evident through the shared IR of evidentc; do\n" ++
-  "//! not edit. Claims: color-manifest.json.\n\n" ++
-  "\n\n".intercalate (programs.map fun (n, p) => "#[must_use]\n" ++ (rust n p).print) ++ "\n"
-
-def colorWeslModule : String :=
-  "// The colour and noise helpers of koukan-art's painting-style shaders (color.wgsl): OKLab\n" ++
-  "// (oklab_l, _a, _b; from_oklab_r, _g, _b, one function per component), luma, hash21 and\n" ++
-  "// value_noise, and the cube root that oklab inlines (oklab_cbrt, for its tests). Generated from\n" ++
-  "// a Lean model by koukan-evident through the shared IR of evidentc; do not edit. Claims:\n" ++
-  "// color-manifest.json. WGSL only; no WESL-only syntax.\n\n" ++
-  "\n\n".intercalate (programs.map fun (n, p) => (wgsl n p).print) ++ "\n"
-
-/-- `i / 2^s - c` for `i` from `0`, as `f32` bits. -/
-def colorGrid (n s c : Nat) : List (BitVec 32) :=
-  (List.range n).map fun i =>
-    if i ≥ c * 2 ^ s then colorArg (i - c * 2 ^ s) s else colorArg (c * 2 ^ s - i) s true
-
-/-- Positive `f32` bit patterns for the cube root: every 2^23-th pattern up to +∞ (exclusive),
-patterns of an LCG, and the edges `±0`, `-1`, `+∞`, the smallest subnormal and the largest
-finite value. -/
-def cbrtArgs : List (BitVec 32) :=
-  let step := (List.range 255).map fun i => BitVec.ofNat 32 (i * 2 ^ 23 + 12345)
-  let lcg := (List.range 600).map fun i => BitVec.ofNat 32 ((i * 1103515245 + 12345) * 2654435761 % 0x7F800000)
-  [0, 0x80000000, 0xBF800000, 0x7F800000, 1, 0x7F7FFFFF] ++ step ++ lcg
-
-/-- `color <function> <arguments> <result>` in hex bits: the model's results under
-`Binary32.rne` on grids of each function (see `crate/tests/color.rs`). -/
-def colorVectorLines : List String :=
-  let unit := colorGrid 9 3 0
-  let lab := colorGrid 9 4 0
-  let ab := colorGrid 9 4 0 |>.map (fun b => Binary32.rne.sub b (Binary32.rne.ofDecimal 25 2))
-  let p := colorGrid 33 1 8
-  let line (n : String) (args : List (BitVec 32)) (r : BitVec 32) : String :=
-    s!"color {n} {" ".intercalate (args.map hex32)} {hex32 r}"
-  let rgb := unit.flatMap fun r => unit.flatMap fun g => unit.map fun b => (r, g, b)
-  let labs := lab.flatMap fun l => ab.flatMap fun a => ab.map fun b => (l, a, b)
-  let pts := p.flatMap fun x => p.map fun y => (x, y)
-  rgb.flatMap (fun (r, g, b) =>
-    [line "oklab_l" [r, g, b] (oklabL Binary32.rne r g b),
-     line "oklab_a" [r, g, b] (oklabA Binary32.rne r g b),
-     line "oklab_b" [r, g, b] (oklabB Binary32.rne r g b),
-     line "luma" [r, g, b] (lumaR Binary32.rne r g b)]) ++
-  labs.flatMap (fun (l, a, b) =>
-    [line "from_oklab_r" [l, a, b] (fromOklabR Binary32.rne l a b),
-     line "from_oklab_g" [l, a, b] (fromOklabG Binary32.rne l a b),
-     line "from_oklab_b" [l, a, b] (fromOklabB Binary32.rne l a b)]) ++
-  pts.flatMap (fun (x, y) =>
-    [line "hash21" [x, y] (hashR Binary32.rne x y),
-     line "value_noise" [x, y] (noiseR Binary32.rne x y)]) ++
-  cbrtArgs.map (fun x => line "oklab_cbrt" [x] (cbrtR Binary32.rne x))
-
-example := @programs_checked
-example := @oklabLProgram_evalWith
-example := @rust_evalF32
-example := @wgsl_evalF32
-example := @wgsl_noConstArith
-example := @fromOklab_not_negative
-example := @cbrt_of_not_pos
-example := @cbrt_powers_of_eight
-example := @cbrt_cubes
-example := @stage_literals
-example := @luma_white
-example := @oklab_white
-example := @black
-example := @noise_at_lattice
-
-def colorClaims : List Claim := [
-  ⟨"ir_programs_denote_f32_reading", .proven,
-    "KoukanEvident.Color.oklabLProgram_evalWith, oklabAProgram_evalWith, oklabBProgram_evalWith, fromOklabRProgram_evalWith, fromOklabGProgram_evalWith, fromOklabBProgram_evalWith, lumaProgram_evalWith, hashProgram_evalWith, noiseProgram_evalWith, cbrtProgram_evalWith (rfl, every Evidentc.Binary32Ops); programs_checked (decide +kernel)",
-    "the ten Evidentc.Ir.F32Program programs return the f32 readings oklabL, oklabA, oklabB, fromOklabR, fromOklabG, fromOklabB, lumaR, hashR, noiseR and cbrtR of KoukanEvident.Color on every input, with one rounding per literal and operation: dot left to right, max(x, 0) as (x < 0) ? 0 : x, floor as the IR's floor, fract(x) = x - floor(x), mix(a, b, t) = a * (1 - t) + b * t, and the cube root cbrtR in place of pow(x, 1/3)"⟩,
-  ⟨"ir_lowering_exact", .proven,
-    "Evidentc.Ir.F32Program.toRust_evalF32, toWgsl_evalF32, toWgsl_noConstArith; instances KoukanEvident.Color.rust_evalF32, wgsl_evalF32, wgsl_noConstArith",
-    "the Rust and WGSL ASTs of the ten functions return what the programs return on every input for every binary32 interface, and no WGSL +, -, * or trunc of them is a const-expression"⟩,
-  ⟨"negative_literals_rewritten", .assumed,
-    "argument, not proven: round to nearest even is symmetric, so x * (-k) = -(x * k), a + (-p) = a - p and (-p) + (-q) = -(p + q) in value",
-    "the original's dot products with negative coefficients (oklab rows 1 to 3, from_oklab rows 1 to 3) equal the generated subtractions under Binary32.rne except, possibly, in the sign of a zero result. Tested: from_oklab bit for bit on the Lab grid below, and oklab bit for bit once the original reading's cube root line is replaced by the generated cube root (oklab_rewrite_cpu)"⟩,
-  ⟨"from_oklab_not_negative", .proven, "KoukanEvident.Color.fromOklab_not_negative (through maxZero_not_lt, rne_zero_not_lt; no Lean.ofReduceBool)",
-    "under Binary32.rne, no component of from_oklab is below 0 on any input (a component may be -0 or a NaN)"⟩,
-  ⟨"cbrt_nonpositive", .proven, "KoukanEvident.Color.cbrt_of_not_pos (every Evidentc.Binary32Ops)",
-    "the cube root is +0 wherever 0 < x is false: x <= 0 and NaN. The original computes pow(max(x, 0), 1/3), whose value on NaN is implementation-defined"⟩,
-  ⟨"cbrt_exact_points", .proven,
-    "KoukanEvident.Color.cbrt_powers_of_eight, cbrt_cubes, stage_literals (native_decide: trusts the Lean compiler, Lean.ofReduceBool)",
-    "under Binary32.rne, the cube root of 2^(3k) is exactly 2^k for every f32 power of eight (3k from -147 to 126, subnormals included), and the cube root of n^3 is exactly n for every integer 0 <= n < 256; the literals of the scaling stages are the f32 powers of two they stand for"⟩,
-  ⟨"white_and_black", .proven, "KoukanEvident.Color.luma_white, oklab_white, black (native_decide)",
-    "under Binary32.rne: luma(1, 1, 1) = 1.0; oklab(1, 1, 1) = (1.0, +0, 2^-24); from_oklab(1.0, +0, 2^-24) = (1.0, 1.0 + 2^-23, 1.0 - 7 * 2^-24); oklab, from_oklab and luma of (0, 0, 0) are +0"⟩,
-  ⟨"noise_at_lattice", .proven, "KoukanEvident.Color.noise_at_lattice (native_decide)",
-    "under Binary32.rne, value_noise(i, j) = hash21(i, j) for every integer i, j in [-16, 16] (1089 points)"⟩,
-  ⟨"cbrt_error_measured", .tested,
-    "crate/tests/color.rs cbrt_every_f32 (cargo test --release, rustc 1.97.1, x86_64-unknown-linux-gnu): every f32 bit pattern; on the 2139095039 finite x > 0 against f64::cbrt",
-    "the generated cube root is within 0.951 ULP of the real cube root on every finite x > 0 (an approximation, not exact); every x <= 0 and NaN gives +0; cbrt(+inf) is NaN, while the original's reading gives +inf. The measured maximum, the share of nearest results and the comparison with the original's powf are measurements in README.md, not claims"⟩,
-  ⟨"oklab_measured_cpu", .tested,
-    "crate/tests/color.rs oklab_on_srgb_grid (same toolchain): the sRGB grid k / 255 per channel (16777216 colours) against the CPU reading of the original (crate/tests/common/color_reading.rs: dot left to right, pow as Rust powf) and against the real-number OKLab in f64",
-    "every component of the generated oklab is within 3.9e-7 of the original reading and within 4.8e-7 of the real numbers, and from_oklab(oklab(c)) is within 3.0e-6 of c. The per-component maxima, and that the original reading is slightly closer to the real numbers on this grid, are measurements in README.md, not claims"⟩,
-  ⟨"oklab_rewrite_cpu", .tested,
-    "crate/tests/color.rs oklab_rewrite_on_srgb_grid (same toolchain): the sRGB grid k / 255 against oklab_with(c, oklab_cbrt) of crate/tests/common/color_reading.rs",
-    "the generated oklab equals the original's CPU reading with its cube root line replaced by the generated cube root, bit for bit, on every colour and component (asserted): writing the negative coefficients as subtractions changes no bit there"⟩,
-  ⟨"from_oklab_measured_cpu", .tested,
-    "crate/tests/color.rs from_oklab_on_lab_grid: L in [0, 1], a in [-0.24, 0.28], b in [-0.32, 0.20], 256 values each (16777216 points)",
-    "generated equals the original reading bit for bit on every point and component (so no zero of a different sign), and every component is within 2.8e-6 of the real numbers"⟩,
-  ⟨"luma_measured_cpu", .tested, "crate/tests/color.rs luma_on_srgb_grid: the sRGB grid",
-    "generated equals the original reading bit for bit on all 16777216 colours, and is within 9.8e-8 of the real number"⟩,
-  ⟨"noise_measured_cpu", .tested,
-    "crate/tests/color.rs hash_and_noise_on_grid (the points (i / 8, j / 8), i, j in -4096 .. 4095: 67108864 points) and noise_every_x (value_noise(x, 0.5) for every f32 bit pattern x)",
-    "hash21 and value_noise equal the original reading (fract as x - floor(x), mix by its WGSL definition) bit for bit on every grid point, and every result is in [0, 1]; value_noise(x, 0.5) equals it on every x, NaN where the original is NaN"⟩,
-  ⟨"model_matches_generated", .tested, "crate/tests/color.rs model_vectors_equal_generated against `lake exe generate color-vectors` (compiled Lean evaluation under Binary32.rne): 8142 inputs over the ten functions",
-    "the model's bits equal the generated Rust's on these inputs (NaN: both NaN), which tests rust_f32_is_rne there"⟩,
-  ⟨"rust_f32_is_rne", .assumed, "Rust reference (f32 arithmetic and decimal literals are IEEE 754 binary32, round to nearest even; floor, trunc and < as in the IR)",
-    "the Rust AST's binary32 semantics with Evidentc.Binary32.rne is what rustc computes"⟩,
-  ⟨"wgsl_evaluates_as_written", .refuted,
-    "crate/tests/gpu.rs color_on_gpu on Mesa lavapipe (below), with wgsl_evalF32, rust_evalF32 and rust_f32_is_rne",
-    "lavapipe evaluates the generated WGSL as written, with round to nearest even. False: from_oklab on the GPU differs from the generated Rust on 34 to 40% of the Lab points, while the two ASTs have one value under Binary32.rne. The WGSL theorems above describe the AST, not what this driver computes. The cause in GAPS.md 33 (products with a literal reassociated as (r * (r * k)) * r) is an observation from an experiment that is not in this repository"⟩,
-  ⟨"cpu_gpu_measured", .tested,
-    "crate/tests/gpu.rs color_on_gpu (cargo test --release --features gpu-test, wgpu 30.0.2, Vulkan) on Mesa lavapipe: mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter llvmpipe (LLVM 20.1.2, 256 bits); inputs: the sRGB grid k / 127 (2097152 colours), the Lab box at 128 values per axis (2097152), the points (i / 8, j / 8) for i, j in -1024 .. 1023 (4194304), every 256th f32 bit pattern below +inf with -0, -1, +inf, NaN (8355844)",
-    "generated WESL against generated Rust on lavapipe: hash21, value_noise and luma bit for bit; oklab within 2.4e-7 and from_oklab within 9.6e-7 per component; the cube root within 1 ULP with the same sign. The counts of differing results, and the original on lavapipe, are measurements in README.md, not claims"⟩,
-  ⟨"outputs_parse", .tested, "check.sh: cargo build with RUSTFLAGS=-D warnings (rustc 1.97.1); naga-cli 30.0.2 on src/color.wesl and on crate/tests/color_original.wgsl",
-    "the emitted Rust compiles without warnings, and the emitted WESL and the copy of the original validate as WGSL modules with this naga"⟩,
-  ⟨"negative_controls", .tested, "check.sh, on copies of the generated files",
-    "CPU: changing 2.4285922050 to 2.4285932050 in oklab_a fails oklab_on_srgb_grid; floor to trunc in the first fract of hash21 fails hash_and_noise_on_grid; the scale 4 to 3 of the last but one down stage of oklab_cbrt fails cbrt_every_f32; regrouping (l a + m b) - s c as l a + (m b - s c) in oklab_l fails oklab_rewrite_on_srgb_grid (and passes oklab_on_srgb_grid). GPU (lavapipe): 33.33 to 33.34 in hash21 makes color_on_gpu report mismatches in hash21 and none in value_noise; 0.7936177850 to 0.7936187850 in oklab_l makes it fail on oklab_l alone; returning 0 - c in oklab_cbrt (a sign flip) makes it fail on oklab_cbrt alone. Says nothing about other changes"⟩,
-  ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩,
-  ⟨"not_ported", .unknown, "not ported", "the original returns vec3 and takes vec2 and vec3; the generated functions take and return scalars, one function per component, and recompute the shared parts (GAPS.md 31)"⟩
-]
-
-def colorManifest (evidentcRev : String) : String :=
-  Json.objectLines 0 [
-    ("model", Json.str "the colour and noise helpers of koukan-art's painting-style shaders (color.wgsl): oklab and from_oklab (OKLab, Björn Ottosson 2020; one function per component), luma (Rec. 709), hash21 and value_noise, over f32 with one rounding per literal and operation; dot left to right, mix as a * (1 - t) + b * t, fract(x) = x - floor(x), and pow(x, 1/3) replaced by a cube root from exact scaling, a cubic and Newton steps (KoukanEvident.Color.cbrtR)"),
-    ("original", Json.str "original koukan-art sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-art/shaders/color.wgsl (all five functions; a hand copy is crate/tests/color_original.wgsl)"),
-    ("evidentc", Json.str s!"git {evidentcRev}"),
-    ("claims", claimsJson 1 colorClaims)]
-
-end ColorGen
-
-/-! ## Colour grading: white balance and vignette parameters -/
-
-section GradingGen
-open KoukanEvident.Grading
-
-def gradingRustModule : String :=
-  "//! Colour grading of koukan-art (`grading.rs`, derived from Google Filament 1.77, Apache License\n" ++
-  "//! 2.0): the white balance matrices `grading_in`, `grading_out` and `white_balance`, one function\n" ++
-  "//! per entry (`_ij`: row i, column j), and the vignette parameters `vignette_mid_point`,\n" ++
-  "//! `vignette_radius` and `vignette_aspect`. Generated from a Lean model by koukan-evident through\n" ++
-  "//! the shared IR of evidentc; do not edit. Claims: grading-manifest.json.\n//!\n" ++
-  "//! Derived from Filament (filament/src/details/ColorGrading.cpp and ColorSpaceUtils.h, Copyright\n" ++
-  "//! (C) 2020 The Android Open Source Project; PostProcessManager.cpp, Copyright (C) 2016 The\n" ++
-  "//! Android Open Source Project; shaders/src/inline_vignette.fs), licensed under the Apache\n" ++
-  "//! License, Version 2.0\n" ++
-  "//! (crates/original/koukan-art/LICENSE-Apache-2.0). Changed: ported to f32 programs, one\n" ++
-  "//! function per matrix entry and vignette parameter.\n\n" ++
-  "\n\n".intercalate (programs.map fun (n, p) => "#[must_use]\n" ++ (rust n p).print) ++ "\n"
-
-def gradingWeslModule : String :=
-  "// Colour grading of koukan-art (grading.rs, derived from Google Filament 1.77, Apache License\n" ++
-  "// 2.0): the white balance matrices grading_in, grading_out and white_balance, one function per\n" ++
-  "// entry (_ij: row i, column j), and the vignette parameters vignette_mid_point, vignette_radius\n" ++
-  "// and vignette_aspect. Generated from a Lean model by koukan-evident through the shared IR of\n" ++
-  "// evidentc; do not edit. Claims: grading-manifest.json. WGSL only; no WESL-only syntax.\n//\n" ++
-  "// Derived from Filament (filament/src/details/ColorGrading.cpp and ColorSpaceUtils.h, Copyright\n" ++
-  "// (C) 2020 The Android Open Source Project; PostProcessManager.cpp, Copyright (C) 2016 The\n" ++
-  "// Android Open Source Project; shaders/src/inline_vignette.fs), licensed under the Apache\n" ++
-  "// License, Version 2.0\n" ++
-  "// (crates/original/koukan-art/LICENSE-Apache-2.0). Changed: ported to f32 programs, one\n" ++
-  "// function per matrix entry and vignette parameter.\n\n" ++
-  "\n\n".intercalate (programs.map fun (n, p) => (wgsl n p).print) ++ "\n"
-
-/-- `grading <function> <arguments> <result>` in hex bits: the programs evaluated under
-`Binary32.rne` (equal to the readings by the `_evalWith` theorems), on grids (see
-`crate/tests/grading.rs`). The `u32` arguments of `vignette_aspect` are hex words too. -/
-def gradingVectorLines : List String :=
-  let line (n : String) (args : List (BitVec 32)) (r : Option (BitVec 32)) : String :=
-    s!"grading {n} {" ".intercalate (args.map hex32)} {match r with | some b => hex32 b | none => "none"}"
-  let ts := (List.range 49).map (fun i => if i ≥ 24 then colorArg (i - 24) 4 else colorArg (24 - i) 4 true) ++
-    [0x80000000, 0x7F800000, 0xFF800000, 0x7FC00000]
-  let ij := (List.range 3).flatMap fun i => (List.range 3).map fun j => (i, j)
-  let q := (List.range 5).map fun i => colorArg i 2
-  let sizes : List (BitVec 32 × BitVec 32) := [(0, 0), (1, 0), (1920, 1080), (1080, 2400), (4096, 1)]
-  let ev (p : Evidentc.Ir.F32Program) (args : List (BitVec 32 ⊕ BitVec 32)) := p.evalWith Binary32.rne args
-  ts.flatMap (fun t => ij.flatMap fun (i, j) =>
-    [line s!"grading_in_{i}{j}" [t] (ev (gradingInProgram i j) [.inr t]),
-     line s!"white_balance_{i}{j}" [t] (ev (whiteBalanceProgram i j) [.inr t])]) ++
-  ij.map (fun (i, j) => line s!"grading_out_{i}{j}" [] (ev (gradingOutProgram i j) [])) ++
-  q.flatMap (fun m => q.flatMap fun r => q.map fun f =>
-    line "vignette_mid_point" [m, r, f] (ev vMidProgram [.inr m, .inr r, .inr f])) ++
-  q.flatMap (fun r => q.map fun f => line "vignette_radius" [r, f] (ev vRadiusProgram [.inr r, .inr f])) ++
-  q.flatMap (fun r => sizes.map fun (w, h) =>
-    line "vignette_aspect" [r, w, h] (ev vAspectProgram [.inr r, .inl w, .inl h]))
-
-example := @programs_checked
-example := @gradingInProgram_evalWith
-example := @gradingOutProgram_evalWith
-example := @whiteBalanceProgram_evalWith
-example := @vMidProgram_evalWith
-example := @rust_evalF32
-example := @wgsl_evalF32
-example := @wgsl_noConstArith
-example := @gradingK_of_unordered
-example := @gradingIn_unordered
-example := @neg_literals_exact
-
-def gradingClaims : List Claim := [
-  ⟨"ir_programs_denote_f32_reading", .proven,
-    "KoukanEvident.Grading.gradingInProgram_evalWith, gradingOutProgram_evalWith, whiteBalanceProgram_evalWith (rfl per entry), vMidProgram_evalWith, vRadiusProgram_evalWith, vAspectProgram_evalWith (rfl, every Evidentc.Binary32Ops); programs_checked (decide +kernel)",
-    "the 30 Evidentc.Ir.F32Program programs return the entries of the f32 readings gradingIn, gradingOut, whiteBalance, vMid, vRadius and vAspect of KoukanEvident.Grading on every input, with one rounding per literal and operation in glam 0.33's order (Mat3 * Vec3 as (c0 x + c1 y) + c2 z over the columns, Mat3 * Mat3 per column, the literal zeros of from_diagonal multiplied), a negative literal -c as the negation of c, f32::max and f32::min of a value and a literal as one comparison that returns the literal on a NaN, f32::clamp(-1, 1) as FExpr.clamp, and height.max(1) as a u32 select"⟩,
-  ⟨"ir_lowering_exact", .proven,
-    "Evidentc.Ir.F32Program.toRust_evalF32, toWgsl_evalF32, toWgsl_noConstArith; instances KoukanEvident.Grading.rust_evalF32, wgsl_evalF32, wgsl_noConstArith",
-    "the Rust and WGSL ASTs of the 30 functions return what the programs return on every input for every binary32 interface, and no WGSL +, -, * or / of them is a const-expression"⟩,
-  ⟨"neg_literals_exact", .proven, "KoukanEvident.Grading.neg_literals_exact (native_decide: trusts the Lean compiler, Lean.ofReduceBool)",
-    "under Binary32.rne, 0 - c is the sign flip of the f32 of c for every negative literal -c of the six matrices: the value Rust gives -c, and the value of the IR's negation of c that the programs use"⟩,
-  ⟨"unordered_temperature", .proven,
-    "KoukanEvident.Grading.gradingK_of_unordered (every Evidentc.Binary32Ops with 0 < 0 false), gradingIn_of_above, gradingIn_of_below; gradingIn_unordered (Binary32.rne, comparisons by decide)",
-    "grading_in depends on the clamped temperature k only through k.max(0) and k.min(0); every k neither above nor below 0 gives the matrix of +0, so under Binary32.rne grading_in of a NaN (0x7FC00000, 0xFFC00000, 0x7F800001, 0xFF800001) and of -0 is grading_in(+0); above 1 it is grading_in(1), below -1 grading_in(-1)"⟩,
-  ⟨"white_balance_zero", .proven, "KoukanEvident.Grading.white_balance_zero (native_decide)",
-    "under Binary32.rne, white_balance(0) is not the identity: its diagonal is 0x3f800514, 0x3f7ff7d4, 0x3f8011b2 (1 + 1.55e-4, 1 - 5.2e-7, 1 + 5.4e-4) and its largest off-diagonal entry 0x39c78f30 (3.8e-4). The f32 roundings of the original, which the generated code keeps (white_balance_cpu), and the chromaticity x = D65_X through the D-series curve, which does not give the y of D65 exactly, both contribute; how much each does is not measured"⟩,
-  ⟨"glam_order", .assumed,
-    "glam 0.33.0 and 0.33.12 source (src/f32/mat3.rs mul_vec3, Mul for Mat3, from_diagonal; src/f32/vec3.rs Div, Mul<f32>, Add), read by hand; the version of glam the original builds with is not recorded here",
-    "the original computes its matrices in the order described in ir_programs_denote_f32_reading, without fused multiply-add"⟩,
-  ⟨"white_balance_cpu", .tested, "crate/tests/grading.rs matrices_against_original (cargo test --release, rustc 1.97.1, x86_64-unknown-linux-gnu), against the copy of the original compiled on the glam stand-in crate/tests/common/glam_shim.rs: every 16th f32 bit pattern in [-1, 1] (both signs), every 2^16-th bit pattern of all 2^32 and the edges (133,234,698 temperatures)",
-    "the 9 entries of grading_in and of white_balance equal the original bit for bit on every one of these temperatures (NaN: both NaN), and the 9 of grading_out equal the original too; grading_in of each of the 257 NaN temperatures among them equals grading_in(+0) bit for bit (asserted). That the stand-in computes as glam does is glam_order"⟩,
-  ⟨"vignette_cpu", .tested, "crate/tests/grading.rs vignette_against_original (same toolchain and stand-in): (mid_point, roundness, feather) in {-0.5, 0, 0.25, 0.5, 0.75, 1, 1.5, NaN}^3 with 8 sizes including 0 and u32::MAX, and 10^7 random inputs (xorshift64*) in [-0.5, 1.5)^3 with sizes below 2^14 (10,004,096 inputs)", "vignette_mid_point, vignette_radius and vignette_aspect equal x, y and z of the original vignette_parameters bit for bit on these inputs (NaN: both NaN)"⟩,
-  ⟨"model_matches_generated", .tested, "crate/tests/grading.rs model_vectors_equal_generated against `lake exe generate grading-vectors` (compiled Lean evaluation of the programs under Binary32.rne)",
-    "the model's bits equal the generated Rust's on these inputs (NaN: both NaN), which tests rust_f32_is_rne there"⟩,
-  ⟨"rust_f32_is_rne", .assumed, "Rust reference (f32 arithmetic, negation, sqrt, as f32 from u32 and decimal literals are IEEE 754 binary32, round to nearest even)",
-    "the Rust AST's binary32 semantics with Evidentc.Binary32.rne is what rustc computes"⟩,
-  ⟨"cpu_gpu_measured", .tested,
-    "crate/tests/gpu.rs grading_on_gpu (cargo test --release --features gpu-test, wgpu 30.0.2, Vulkan) on Mesa lavapipe: mesa-vulkan-drivers 25.2.8-0ubuntu0.24.04.5, adapter llvmpipe (LLVM 20.1.2, 256 bits); inputs: every 4096th f32 bit pattern in [-1, 1] (both signs), every 2^20-th bit pattern and the edges (524,295 temperatures); 2^20 random (mid_point, roundness, feather) in [-0.5, 1.5)^3 with width and height below 2^14",
-    "grading_out, vignette_mid_point and vignette_radius equal the generated Rust bit for bit; the entries of grading_in and white_balance are within 1.7e-6 absolute and vignette_aspect within 2.0e-3 absolute (the measured maxima rounded up, asserted), with no mismatch in grading_out: a measurement on these inputs, not a bound. Where lavapipe departs from one rounding per operation is not isolated (fused multiply-add or reassociation of a sum of products). Printed, not asserted: the entries of grading_in and white_balance differ on up to 99% of the temperatures, by at most 1.606e-6 absolute (some entries near 0 change sign); vignette_aspect differs on 118,378 of the 2^20 inputs, by at most 1.953e-3 absolute (one ULP of 16384)"⟩,
-  ⟨"outputs_parse", .tested, "check.sh: cargo build with RUSTFLAGS=-D warnings (rustc 1.97.1); naga-cli 30.0.2 on src/grading.wesl",
-    "the emitted Rust compiles without warnings, and the emitted WESL validates as a WGSL module with this naga"⟩,
-  ⟨"negative_controls", .tested, "check.sh, on copies of the generated files", "CPU: -0.6666738 -> -0.6666739 in white_balance_01 of src/grading.rs fails exactly matrices_against_original and model_vectors_equal_generated; 4 -> 4.01 in vignette_radius fails exactly model_vectors_equal_generated and vignette_against_original. GPU (src/grading.wesl): 1.7166634 -> 1.7176634 in white_balance_01 fails grading_on_gpu naming white_balance_01 alone, with no mismatch in grading_out_00; 4 -> 4.01 in vignette_radius fails it naming vignette_radius alone, with no mismatch in vignette_mid_point. A change of a matrix entry below the tolerance 1.7e-6 is not detected on the GPU"⟩,
-  ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩,
-  ⟨"not_ported", .unknown, "not ported",
-    "vignette_at (real powers, GAPS.md 30) and LUMINANCE_REC2020; the original returns Mat3 and Vec4 and takes a Vignette, the generated functions return one entry each and take scalars (GAPS.md 31)"⟩
-]
-
-def gradingManifest (evidentcRev : String) : String :=
-  Json.objectLines 0 [
-    ("model", Json.str "colour grading of koukan-art (grading.rs, derived from Google Filament 1.77: ColorGrading.cpp and ColorSpaceUtils.h, Copyright (C) 2020 The Android Open Source Project; PostProcessManager.cpp, Copyright (C) 2016 The Android Open Source Project; inline_vignette.fs; Apache License 2.0): grading_in, grading_out and white_balance (CIECAT16 white balance through linear Rec. 2020) entry by entry, and the vignette parameters mid point, radius and aspect, over f32 with one rounding per literal and operation in glam 0.33's order"),
-    ("original", Json.str "original koukan-art sources, koukan-art/src/grading.rs (git blob 6aeb96daddacfbb636fc8019f988ea77155244e9; a hand copy is crates/original/koukan-art/src/grading.rs)"),
-    ("evidentc", Json.str s!"git {evidentcRev}"),
-    ("claims", claimsJson 1 gradingClaims)]
-
-end GradingGen
-
-/-- The commands of the water area. Each refuses, with exit code 1, when the checked lowering
-refused the water program; `water-vectors` also when the program gives no value on an input. -/
-def waterCommands : List (String × IO UInt32) :=
-  let checked (act : IO UInt32) : IO UInt32 := do
-    unless waterLowered do
-      IO.eprintln "the checked lowering refused the water program"
-      return 1
-    act
-  [("water-rust", checked do IO.print waterRustModule; pure 0),
-   ("water-wesl", checked do IO.print waterWeslModule; pure 0),
-   ("water-manifest", checked do IO.println (waterManifest (← resolvedEvidentcRev)); pure 0),
-   ("water-vectors", checked do
-      for (name, now, before, keep) in waterInputs do
-        match (KoukanEvident.Water.program KoukanEvident.Water.side).run [now, before, keep] with
-        | some [_, next, _] => IO.println s!"water {name} {next.length} {hex16 (fnv1a next)}"
-        | _ => IO.eprintln s!"the program gave no value on {name}"; return 1
-      pure 0)]
-
 /-- Every command, in the order of the usage message: the name `generate` dispatches on, and the
 action that prints its output and returns the exit code. -/
 def commands : List (String × IO UInt32) :=
@@ -1069,10 +557,10 @@ def commands : List (String × IO UInt32) :=
    ("cost", do IO.println costJson; pure 0)] ++
   skyCommands ++
   waterCommands ++
-  areaCommands "sumi" sumiRustModule sumiWeslModule sumiManifest sumiVectorLines ++
-  areaCommands "color" colorRustModule colorWeslModule colorManifest colorVectorLines ++
+  sumiCommands ++
+  colorCommands ++
   brushCommands ++
-  areaCommands "grading" gradingRustModule gradingWeslModule gradingManifest gradingVectorLines ++
+  gradingCommands ++
   marksCommands ++
   printCommands ++
   pondCommands ++
