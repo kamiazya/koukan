@@ -2,6 +2,7 @@ import KmReal
 import KmRoundoff
 import KmUlp
 import KmSmallQ
+import KmRoundoffF
 #print axioms KmReal.one_le_den
 #print axioms KmReal.den_pos
 #print axioms KmReal.refl_eq_reflB
@@ -40,3 +41,14 @@ import KmSmallQ
 #print axioms KmReal.reflC_near_one
 #print axioms KmReal.reflC_near_one_rel
 #print axioms KmReal.reflC_nearest_one
+#print axioms KmReal.sqrt_scaled_bounds
+#print axioms KmReal.radicand_bounds
+#print axioms KmReal.sum_boundsF
+#print axioms KmReal.quot_core
+#print axioms KmReal.roundoffF_core
+#print axioms KmReal.reflC_eq_F
+#print axioms KmReal.reflF_roundoff
+#print axioms KmReal.reflF_roundoff32
+#print axioms KmReal.rhoF32_le
+#print axioms KmReal.reflF_roundoff32_dec
+#print axioms KmReal.reflF_roundoff32_rel
