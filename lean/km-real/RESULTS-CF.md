@@ -11,6 +11,9 @@ is not available in the environment this was written in, so whether it compiles 
 `check.sh` fails if any of them does not elaborate or depends on an axiom other than `propext`,
 `Classical.choice` and `Quot.sound`.
 
+**Update:** the `km-real` CI job passed on 457c9c7, so the proofs elaborate and their axioms are
+within that set. "Proven" below therefore means checked by Lean.
+
 Level: the per-operation rounding model of `KmRoundoff.lean` (each result is the exact operation on
 the computed operands times `1 + δi`, `|δi| ≤ u`, a hypothesis over `ℝ`). Nothing is about the bits
 of `f32`.
@@ -77,8 +80,7 @@ These are finite checks, not a proof.
   `δ3/2 + δ4` contribute `3/4` (weight `1/2` of `s`); the prereg's reason (`δ1` and `δ2` barely
   reach `d` and `s`) is true but leaves `17/4`, not `4`. No sharper constant for `q ≥ 2^24` is
   proven in Lean; `17/4 + O(u)` there is a numeric observation only.
-- **Q3 (`ρ(2^-24) ≤ 4.6 u`): held**, with `ρ(2^-24) ≤ 4.500001 u` (`rhoF32_le`), subject to the
-  CI build.
+- **Q3 (`ρ(2^-24) ≤ 4.6 u`): held**, with `ρ(2^-24) ≤ 4.500001 u` (`rhoF32_le`).
 
 ## Mutation
 
@@ -101,9 +103,11 @@ numeric worst case drops to `3.75 u`), but the proof as written does not adapt t
 
 ## Deviations from the prereg
 
-- The subject file `crates/generated/tests/common/km_large_q.rs` (`refl_f`) is not present in
-  this worktree; the seven operations were taken from the prereg's own listing of them.
-- The proof is unbuilt locally (see the status above).
+- The subject file `crates/generated/tests/common/km_large_q.rs` (`refl_f`) is not on this
+  branch; the seven operations were taken from the prereg's own listing of them. An independent
+  review compared that listing with `refl_f` on the `research/km-large-q` branch (e014d2a) and
+  found the same seven operations in the same order.
+- The proof was not built locally; CI built it (see the status above).
 - The numeric control enumerates the extreme choices only; no random choices were drawn.
 - The `q` grid adds `2^-4`, `2^10` and `2^40` to the prereg's examples.
 - `ρ` has a second-order coefficient of `14`; the prereg did not fix one.
