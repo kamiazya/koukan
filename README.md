@@ -28,9 +28,9 @@ implementation (the original koukan sources, commit `7f08981e`) on the CPU and o
 ## Layout
 
 - `lean/`: the Lean project. `KoukanEvident/*.lean` (models, programs, proofs), `Main.lean` (the
-  generator, `lake exe generate ...`), `KoukanEvident/Gen/*.lean` (parts of the generator split out
-  of `Main.lean`: helpers shared by several areas, and one module per named area; the random-number
-  generator's commands stay in `Main.lean`), `Axioms.lean` (prints the axioms of the theorems),
+  generator, `lake exe generate ...`: the table of its commands), `KoukanEvident/Gen/*.lean` (what
+  the commands print: helpers shared by several areas, and one module per area, the random numbers
+  in `Rng.lean`), `Axioms.lean` (prints the axioms of the theorems),
   `gen.sh` (builds the proofs and writes the generated files into `crates/generated`).
 - `lean/energy/`: a separate Lean package with mathlib: the energy stability of the exact
   real-number water step.
