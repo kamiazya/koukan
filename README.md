@@ -368,8 +368,9 @@ colour components in [-0.25, 1.25], `p` in [0, 4096)², `pond.x` in [0, 1], `pon
 programs (so `pow(x, 1/3)` is their cube root and negative coefficients are subtractions),
 `smoothstep` and `clamp(x, 0, 1)` are the brush stroke's, `-0.07` is the IR's negation of `0.07`.
 Each component function recomputes the whole colour (three cube roots and the noise; GAPS.md 31).
-The kernel check of the three programs (`programs_checked`) took about 10 GB of memory, measured
-once by hand on Lean v4.19.0 and not since (GAPS.md 43), so `check.sh` builds this module alone.
+The kernel check of the three programs (`programs_checked`) took about 10 GB of memory on Lean
+v4.19.0, and the whole module 2.80 GiB at the current pin, each measured once by hand (GAPS.md 43);
+`check.sh` still builds this module alone.
 
 | Claim | Status | Evidence |
 |---|---|---|
@@ -512,8 +513,9 @@ them would fail on a correct one. The tables above state only what the tests ass
   `oklab` bounds); evaluating the cubic by Estrin's scheme or the Newton step
   as `(x z)(z z)` (within 3% of the speed of the code above). Fewer stages of this kind cannot
   cover the exponents (`KoukanEvident.Color.stages`). What would reach it: several results per
-  program (takakazu #441), measured by the 51 ns reading above (1.6 times), and a cube root or a
-  bit cast from `f32` to `u32` in the IR (takakazu #440), which would replace the seven stages.
+  program (in evidentc at the pin, not used here; GAPS.md 31), measured by the 51 ns reading above
+  (1.6 times), and a cube root or a bit cast from `f32` to `u32` in the IR (takakazu #440), which
+  would replace the seven stages.
 - Brush: on the grid and 10^7 random inputs, the largest relative error of `cv_stroke_width`
   against the same formula over the real numbers is 383.66u for the generated code and for the
   original's reading (they are equal there); the error comes from the rounded corner near

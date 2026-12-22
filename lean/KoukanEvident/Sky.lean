@@ -144,8 +144,8 @@ def withinRel (n : Nat) (k : Nat) (bits : BitVec 32) : Bool :=
 result (round to nearest even) is finite, positive, and within `4 · 2^-24` of `K / λ⁴`,
 relative. The bound is the smallest integer multiple of `2^-24` that holds on all ten bands
 (band 8 needs 4). Checked by evaluation with `native_decide`, so the proof trusts the Lean
-compiler (`Lean.ofReduceBool`): the kernel cannot reduce the rounding of `Binary32.rne`
-(`Nat.log2` is defined by well-founded recursion; `decide +kernel` overflows the stack). -/
+compiler (`Lean.ofReduceBool`). At the evidentc revision it was written for, the kernel could not
+reduce the rounding of `Binary32.rne`; at the current pin it can (GAPS.md 15). -/
 theorem band_error_bound :
     ∀ k < 10, withinRel 4 k (bandF32 Binary32.rne (BitVec.ofNat 32 k)) = true := by
   native_decide

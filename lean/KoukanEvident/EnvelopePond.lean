@@ -28,7 +28,7 @@ functions only where the original applies the reflection. `pond.x`, `pond.y` (wh
 does not set), `night` (a uniform in the original) and `p` are arguments.
 
 Everything is `f32` arithmetic on scalars (`Evidentc.Ir.F32Program`), with one rounding per
-literal and operation. The IR's programs return one value (GAPS.md 31), so there is one program
+literal and operation. An `F32Program` returns one value (GAPS.md 31), so there is one program
 per output component (`envelope_pond_r`, `_g`, `_b`), each recomputing the whole colour: three
 cube roots, the noise and the three OKLab components. The parts are those of the existing
 models, spliced, not copied:

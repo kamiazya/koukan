@@ -217,10 +217,11 @@ theorem arraySources_checked :
 
 /-! The generated programs are the sources after the rewrite of evidentc,
 `seedWordsSource.rewrite.1`, ... They are written out in every statement instead of being
-named by a definition: since takakazu #128 the rewrite reduces in the kernel, and the kernel,
+named by a definition: at the evidentc revision they were written for, the kernel,
 asked whether a constant `seedWordsProgram := seedWordsSource.rewrite.1` equals its body,
-reduces the projection `(rewrite _).1` by evaluating the whole rewrite (it ran out of memory on
-these programs, also with `abbrev`). The statements below never ask that. -/
+reduced the projection `(rewrite _).1` by evaluating the whole rewrite (it ran out of memory on
+these programs, also with `abbrev`). The statements below never ask that. At the current pin naming
+works (GAPS.md 12). -/
 
 theorem arrayPrograms_checked :
     seedWordsSource.rewrite.1.checked ∧ mixWordsSource.rewrite.1.checked ∧
