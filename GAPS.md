@@ -2,13 +2,21 @@
 
 Each item is written so that it can be filed as an issue on its own. The items were found
 at evidentc revision `e2985cd300890e2b8b2af74e71a0d29d5f0ad3f9`; the project now builds on
-`6c33f2d2f3336d46f8a89e7b2ab00f24894b5dd3` (takakazu main, Lean v4.36.0; mathlib v4.36.0 for
+`fee578cefa04ec2d875954e787448a3b29d0167f` (takakazu main, Lean v4.36.0; mathlib v4.36.0 for
 the packages `lean/energy` and `lean/km-real`). From `3dfc178` to `6c33f2d` no Lean source of this project changed,
 and of the generated files only the evidentc commit in the manifests changed; in that range the
 binary32 model moved into the library evident (the former evident-std) and keeps its `Evidentc`
-names as aliases. The pin `3aeb137` was on Lean v4.19.0. From `7b452cb` to
-`3aeb137` only a proof inside evidentc changed (a lemma now taken from Lean core). Since the pin `010a406`, the
-library has `FExpr.maxNum` and `FExpr.minNum` with the semantics of Rust's `f32::max` and
+names as aliases. From `6c33f2d` to `fee578c`, too, no Lean source of this project changed, and of
+the generated files only that commit. In that range the definitions, semantics and checks of the IR
+are the same, and no item below was found to have changed (items 10 and 11 are not about the IR and
+were not checked again); the checked lowerings (`toRust?`, `toWgsl?`) now also refuse
+a function name that is not a `Target.validName` (#817), which this project's names are. The
+library gained static counts of a `u32` program before lowering (`Evidentc.Backend.Count`, #806),
+the choice of a realization by its quality (#836 to #839), a check of generation requests (#854,
+#858), and requirements that name the assumptions, the subject and the input range they accept
+(#792, #795, #799); this project uses none of them. The pin `3aeb137` was on Lean v4.19.0. From
+`7b452cb` to `3aeb137` only a proof inside evidentc changed (a lemma now taken from Lean core). Since
+the pin `010a406`, the library has `FExpr.maxNum` and `FExpr.minNum` with the semantics of Rust's `f32::max` and
 `f32::min` (#479, refs #453; items 37 and 44), `FExpr.selectLe` and `FExpr.step` (#473; #456
 closed; item 40), the renaming of an `f32` program's declarations, so that `exp` can be spliced under
 a prefix (#472; #457 closed; item 41), the exponent field of an `f32` value as a `u32` value
@@ -105,7 +113,7 @@ that tracks or resolved the item; whether an issue is open or closed is as of 20
 | 40. No `≤` comparison, so no `step` that holds on NaN | resolved by takakazu #473 (#456 closed; related: item 24): `FExpr.selectLe` and `FExpr.step` available at the pin, not used here; worked around with the literal after `0.5` |
 | 41. `Exp.program` cannot be spliced twice into one program | resolved by takakazu #472 (#457 closed; related: item 28): declarations can be renamed and `exp` spliced under a prefix, at the pin, not used here; worked around with one program per exponential |
 | 42. `smoothstep` with edges that are not literals has no precondition | new (related: item 35); the formula is used and its value where WGSL has none is recorded |
-| 43. The kernel check of `F32Program.checked` grows to about 10 GB for a spliced program | closed: takakazu #460 by #468 and #477 (names compared through their codes; related: items 28, 31); the module is still built alone; at this pin it peaked at 2.80 GiB in one run |
+| 43. The kernel check of `F32Program.checked` grows to about 10 GB for a spliced program | closed: takakazu #460 by #468 and #477 (names compared through their codes; related: items 28, 31); the module is still built alone; at the pin `6c33f2d` it peaked at 2.80 GiB in one run |
 | 44. `max` of two variables has no form that keeps the original's value on a NaN | partly available at the pin (`FExpr.maxNum`, takakazu #479; #453 is still open; related: items 24, 37); not used here; WGSL's definition is used and what it gives on a NaN is proved and measured |
 
 ## 1. The straight-line IR has no wrapping addition or multiplication
@@ -912,7 +920,7 @@ and writes them as the wrapping sums `k + (2^32 - 1)` and `k + (2^32 - n)`, whic
 `wrapping_add(4294967295u32)` and `+ 4294967295u`. With `.sub` they would print as
 `wrapping_sub(1u32)` and `- 1u`. But `Ir.Expr.bound`, the interval from which
 `F32IndexedProgram.checked` proves every index below the length, has no case for `.sub`, so an
-index written with it has no interval and the program is refused. Checked at the pin: the west
+index written with it has no interval and the program is refused. Checked at `f6d7372`: the west
 index `cellIndex 128 - 1` has no bound, a one-load program that reads it fails the check, and the
 same program with the wrapping sum passes. This project keeps the wrapping sums.
 
@@ -1157,14 +1165,14 @@ declaration (item 36); `-0.07` as the IR's negation (item 32). The texture reads
 ## 43. The kernel check of `F32Program.checked` grows to about 10 GB for a spliced program
 
 Status: closed: takakazu #460, by #468 and #477, which compare names through their codes (related:
-items 28 and 31). The measurements below are from Lean v4.19.0, before those changes. At the pin
+items 28 and 31). The measurements below are from Lean v4.19.0, before those changes. At the earlier pin
 `6c33f2d` (Lean v4.36.0) the whole module, checked with `lake env lean` on a 4-core x86_64 Linux
 machine with 16 GB of memory, took 54 s with a peak of 2.80 GiB of resident memory (one run by
 hand). The programs also shrank since (22 declarations per cube root instead of 37, 147 per program in
 all), so the two measurements are not of the same programs; how much of the fall is due to that, to
-those changes and to the newer Lean is not separated. The manifest's `checked_cost` and the comment in
-`check.sh` still give only the old measurement. `KoukanEvident.Grading` and `KoukanEvident.Marks`
-were not measured, so `check.sh` still builds the module alone. Neither #468 nor #477 checks declarations shared by several programs once (the
+those changes and to the newer Lean is not separated. It was not measured
+again at `fee578c`. The manifest's `checked_cost` and the comment in `check.sh` still give only the
+old measurement. `KoukanEvident.Grading` and `KoukanEvident.Marks` were not measured, so `check.sh` still builds the module alone. Neither #468 nor #477 checks declarations shared by several programs once (the
 second request below).
 
 When this was measured, each of the three programs spliced three cube roots (37 declarations each),
