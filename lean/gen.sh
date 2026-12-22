@@ -14,15 +14,29 @@
 # tests/print-vectors.txt, and for the pond reflection src/pond.rs, src/pond.wesl,
 # pond-manifest.json and tests/pond-vectors.txt, and for the pigment mixing src/pigment.rs,
 # src/pigment.wesl, pigment-manifest.json and tests/pigment-vectors.txt.
+#
+# The files are first written to a temporary directory in DIR and replace the old ones only after
+# every command has succeeded with a non-empty output. If the build, a command or a replacement
+# fails, or on SIGHUP, SIGINT or SIGTERM before the replacement starts, the old files stay (a
+# failed replacement is undone) and the exit status is not 0; during the replacement these signals
+# are ignored. Not covered: SIGKILL, a crash or a power loss during the replacement (each file is
+# renamed on its own, so old and new files can be mixed), a failure of the undoing itself (it is
+# reported and the old files are kept in the temporary directory), and two runs at once on one DIR.
 set -euo pipefail
 cd "$(dirname "$0")"
 export PATH="$HOME/.elan/bin:$PATH"
-dir="${1:-../crates/generated}"
-mkdir -p "$dir/src" "$dir/tests"
+trap 'exit 130' INT # also when only this shell gets the signal
+out="${1:-../crates/generated}"
+mkdir -p "$out/src" "$out/tests"
 # The heaviest modules one at a time (see check.sh's lean step): together they exceed 16 GiB.
 lake build KoukanEvident.Grading
 lake build KoukanEvident.EnvelopePond
 lake build
+tmp="$(mktemp -d "$out/.gen.XXXXXX")"
+trap 'trap "" HUP INT PIPE TERM; rm -rf "$tmp"' EXIT
+dir="$tmp/new"
+mkdir -p "$dir/src" "$dir/tests" "$tmp/old/src" "$tmp/old/tests"
+set -C # a second command writing the same file fails
 lake exe generate rust > "$dir/src/lib.rs"
 lake exe generate wesl > "$dir/src/rng.wesl"
 lake exe generate manifest > "$dir/manifest.json"
@@ -68,3 +82,38 @@ lake exe generate pigment-rust > "$dir/src/pigment.rs"
 lake exe generate pigment-wesl > "$dir/src/pigment.wesl"
 lake exe generate pigment-manifest > "$dir/pigment-manifest.json"
 lake exe generate pigment-vectors > "$dir/tests/pigment-vectors.txt"
+set +C
+
+files="$(cd "$dir" && find . -type f)"
+for f in $files; do
+  [ -s "$dir/$f" ] || { echo "gen.sh: the output for $f is empty" >&2; exit 1; }
+  if [ -e "$out/$f" ]; then
+    cp -p "$out/$f" "$tmp/old/$f"
+    # Give the new file the permissions of the old one.
+    cp -p "$out/$f" "$tmp/file"
+    cat "$dir/$f" > "$tmp/file"
+    mv -f "$tmp/file" "$dir/$f"
+  fi
+done
+
+# Puts the old files back, and removes the files that did not exist before.
+restore() {
+  local f ok=0
+  for f in $files; do
+    if [ ! -e "$tmp/old/$f" ]; then
+      rm -f "$out/$f" || ok=1
+    elif ! cmp -s "$tmp/old/$f" "$out/$f"; then
+      mv -f "$tmp/old/$f" "$out/$f" || ok=1
+    fi
+  done
+  return "$ok"
+}
+
+trap '' HUP INT PIPE TERM
+for f in $files; do
+  mv -f "$dir/$f" "$out/$f" || {
+    echo "gen.sh: cannot replace $out/$f; putting the old files back" >&2 || true
+    restore || { trap - EXIT; echo "gen.sh: could not put every old file back; they are in $tmp/old" >&2; }
+    exit 1
+  }
+done
