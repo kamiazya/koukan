@@ -46,7 +46,7 @@ fn xs32(mut x: u32) -> u32 {
     x ^ (x << 5)
 }
 
-/// `count` successive states of xorshift32 after `seed` (as `xsWords` in Main.lean).
+/// `count` successive states of xorshift32 after `seed` (as `xsWords` in KoukanEvident/Gen/Water.lean).
 fn xs_words(count: usize, seed: u32) -> Vec<u32> {
     let mut x = seed;
     (0..count)
@@ -87,7 +87,7 @@ fn fnv1a(words: impl IntoIterator<Item = u32>) -> u64 {
     h
 }
 
-/// The inputs of `waterInputs` in Main.lean.
+/// The inputs of `waterInputs` in KoukanEvident/Gen/Water.lean.
 fn vector_inputs() -> Vec<(&'static str, Vec<f32>, Vec<f32>, Vec<f32>)> {
     let zero = vec![0.0f32; N2];
     let mut spike = zero.clone();

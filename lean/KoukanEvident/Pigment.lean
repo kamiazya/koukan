@@ -20,7 +20,7 @@ than 1 is divided by its brightest channel first and multiplied back after), and
 reflectance of a layer so thick that nothing below shows (in the original it reads `k` and `s` of a
 `Pigment` struct).
 
-The original works on `vec3<f32>`. The IR's programs return one value (GAPS.md 31):
+The original works on `vec3<f32>`. An `F32Program` returns one value (GAPS.md 31):
 
 * `pg_ks` and `pg_body` compute each channel from that channel alone, so one scalar program
   each (`pg_ks(r)`, `pg_body(k, s)`) is the whole function, called once per channel;
