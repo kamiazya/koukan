@@ -109,7 +109,7 @@ that tracks or resolved the item; whether an issue is open or closed is as of 20
 | 36. Arithmetic on literals alone needs a declaration | closed: takakazu #452, by documenting the idiom of a declaration per literal operand (#474), which is the workaround used here |
 | 37. No IEEE 754 `maxNum` / `minNum` (Rust's `f32::max`, `f32::min`) | available at the pin (`FExpr.maxNum` and `FExpr.minNum`, takakazu #479; #453 is still open); not used here; worked around where one operand is a literal |
 | 38. A missing built-in keeps a whole function out of the IR | partly available at the pin (`Evidentc.Assumed`, takakazu #488; #454 is still open): calls of one argument, so `sin` but not `pow`; not used here (related: items 26, 28, 30); worked around by generating the parts around `pow` and `sin` |
-| 39. `Exp.program` has no value below `-87` | available at the pin (`Evidentc.Ir.ExpTotal`, takakazu #656; #455 closed); not used here: worked around with a clamp and a selection |
+| 39. `Exp.program` has no value a little below `-87` | available at the pin (`Evidentc.Ir.ExpTotal`, takakazu #656; #455 closed); not used here: worked around with a clamp and a selection |
 | 40. No `≤` comparison, so no `step` that holds on NaN | resolved by takakazu #473 (#456 closed; related: item 24): `FExpr.selectLe` and `FExpr.step` available at the pin, not used here; worked around with the literal after `0.5` |
 | 41. `Exp.program` cannot be spliced twice into one program | resolved by takakazu #472 (#457 closed; related: item 28): declarations can be renamed and `exp` spliced under a prefix, at the pin, not used here; worked around with one program per exponential |
 | 42. `smoothstep` with edges that are not literals has no precondition | new (related: item 35); the formula is used and its value where WGSL has none is recorded |
@@ -401,9 +401,9 @@ to the `f32` programs of the sky formula. What the `u32` rewrite removes, here:
   `seedWordsProgram.checked = true` proven by `rewrite_checked`, reduce the projection
   `(rewrite _).1` by evaluating the rewrite, and it ran out of memory. This project writes
   `seedWordsSource.rewrite.1` in every statement instead, and takes the checks from
-  `rewrite_checked`. At the current pin naming it works: `rewrite` returns a constant applied to the
+  `rewrite_checked`. At the pin, naming it works: `rewrite` returns a constant applied to the
   program, and the kernel accepts such a definition with its check proven by `rewrite_checked`
-  (checked once, not kept in this repository). The per-word program that is not rewritten (`unit_of_numerator`, 17
+  (checked at `fee578c`, not kept in this repository). The per-word program that is not rewritten (`unit_of_numerator`, 17
   `u32` multiplications for the low word of one SplitMix64 output) still computes some
   partial products twice; this project does not apply `Program.rewrite` to it.
 
@@ -462,9 +462,9 @@ representable values and is faithful), and a composition rule for expression tre
 ## 15. The binary32 model cannot be evaluated by the kernel
 
 Status: available at the pin (takakazu #103; #93 closed): `decide +kernel` evaluates the rounding.
-The statement of `band_error_bound` is accepted by `decide +kernel` (checked once at the pin, not
-kept in this repository); the theorem here still uses `native_decide`. The text below describes the
-state before #103.
+The statements of `band_error_bound` and `band_error_bound_tight` are accepted by `decide +kernel`
+(checked at `fee578c`, not kept in this repository), without the compiler axiom; the theorems here
+still use `native_decide`. The text below describes the state before #103.
 
 `decide +kernel` on one `Binary32.rne` evaluation of a five-operation expression overflowed
 the stack; the rounding function uses `Nat.log2`, which is defined by well-founded
@@ -559,7 +559,7 @@ compute entry point over storage buffers, one cell per invocation, and `toKernel
 that running it once for every id of the grid, in any order, leaves the arrays of the loop program.
 It refuses a program unless the body is one to three nested loops around loads and stores, every
 store has one and the same index, a stored array is loaded only at that index, and the index
-increases strictly over the grid. Checked once at the pin (not kept in this repository): it accepts
+increases strictly over the grid. Checked at `fee578c` (not kept in this repository): it accepts
 `KoukanEvident.Water.program 128` as it is, and refuses the same program with a second store at the
 next cell. The theorem runs whole invocations one after the other; that the concurrent invocations
 of a GPU give the same result is an assumption stated in the module. The printed entry point has not
@@ -587,7 +587,7 @@ no run-time coefficient, and `tick_fine` is not ported. `Evidentc.Ir.ParamProgra
 parameters, with the lowering theorems `ParamProgram.toRust?_runWith` and `toWgsl?_runWith`;
 `Evidentc.Ir.Storage.UProgram` reads them from a uniform binding of the per-cell entry point of item
 20 (`toUKernel?_dispatch`). `Evidentc.Ir.U32ParamProgram` is the same for `u32` indexed programs.
-Checked once at the pin (not kept in this repository): the update of `tick_fine`, with 4 and with 8
+Checked at `fee578c` (not kept in this repository): the update of `tick_fine`, with 4 and with 8
 neighbours and its five coefficients as `f32` parameters, passes both checks for `n = 128`. What
 remains: a `u32` parameter has no interval, so an index that reads one is refused unless it is
 clamped (`select .lt a (.lit m) a f`), and the index of the stored cell of the per-cell form cannot
@@ -832,7 +832,7 @@ Status: available at the pin (takakazu #654; #441 is still open; related: item 2
 every component is still a function of its own, so the costs below stand.
 `Evidentc.Ir.F32ArrayProgram` is an `F32Program` with a list of results, lowered to a function that
 returns `[f32; N]` in Rust and `array<f32, N>` in WGSL (`toRust?_eval`, `toWgsl?_eval`); it cannot
-return a `vec3<f32>`. Checked once at the pin (not kept in this repository):
+return a `vec3<f32>`. Checked at `fee578c` (not kept in this repository):
 `KoukanEvident.Color.oklabDecls` with the results of the three `oklab` programs passes its check and
 lowers to one function with three cube roots, whose value is the list of the three existing readings
 (by `rfl`). Its speed is not measured.
@@ -928,8 +928,8 @@ Request: a case of `Expr.bound` for `a - b`, with `a` in `[la, ha)` and `b` in `
 difference wraps (`hb - 1 ≤ la`), the difference is in `[la - (hb - 1), ha - lb)`; with its case of
 `Expr.bound_sound`.
 
-At the pin: `Expr.bound` has exactly that case, with its case of `Expr.bound_sound`. Checked once
-at the pin with `#eval` (not kept in this repository): with `j` and `i` counters of 126, the west
+At the pin: `Expr.bound` has exactly that case, with its case of `Expr.bound_sound`. Checked
+at `fee578c` (not kept in this repository): with `j` and `i` counters of 126, the west
 index `cellIndex 128 - 1` has the interval `[128, 16254)`, the north index `cellIndex 128 - 128`
 has `[1, 16127)`, and the water program with both indices written with `.sub` passes
 `F32IndexedProgram.checked` for `n = 128`. The water step is not rewritten in this move; doing so
@@ -970,11 +970,11 @@ These come from porting both functions of koukan-art's `brush.wgsl` (`cv_stroke_
 Status: available at the pin (takakazu #653; #451 is still open). Not used here: the port keeps the
 formulas below. `Evidentc.Ir.MixSmoothstep.mix` and `smoothstep` are these formulas as functions on
 `FExpr`, printed as the formula like any expression, and give NaN when an operand is NaN (`mix_nan`,
-`smoothstep_nan`). Two limits, checked once at the pin (not kept in this repository): `smoothstep`
+`smoothstep_nan`). Two limits, checked at `fee578c` (not kept in this repository): `smoothstep`
 with two literal edges is refused, as `hi - lo` is arithmetic on literals (item 36), so one edge
 must be a declaration; and `u` is written out at each of its three uses. The formula of
 `print_steps` with the library's `smoothstep` gives the bits of the generated program on 1331 inputs
-(a test, not a proof); the printed text differs.
+(a test at `fee578c`, not a proof); the printed text differs.
 
 `cv_stroke_width` calls `mix` four times and `smoothstep` twice. The port writes both by their
 WGSL definitions, `mix(a, b, t) = a (1 - t) + b t` and `smoothstep(lo, hi, x) = u u (3 - 2 u)`
@@ -1047,7 +1047,7 @@ Status: partly available at the pin (takakazu #488; #454 is still open; related:
 30). Not used here. `Evidentc.Assumed.AProgram` is an `F32Program` whose declarations may also be
 calls of a named target function, printed as such in Rust and WGSL, with lowering theorems for every
 set of results the call may have (`AProgram.toRust_results_iff`, `toWgsl_results_iff`). Its check
-admits calls of one argument only: checked once at the pin (not kept in this repository), a program
+admits calls of one argument only: checked at `fee578c` (not kept in this repository), a program
 that calls `sin` passes and one that calls `pow` is refused, so `cv_stroke_paint` still cannot be
 one program.
 
@@ -1065,12 +1065,12 @@ targets and evaluated through a function supplied with the interface, so that th
 theorems hold for every value the built-in might have and the manifest can list it as an
 assumption.
 
-## 39. `Exp.program` has no value below `-87`
+## 39. `Exp.program` has no value a little below `-87`
 
 Status: available at the pin (takakazu #656; #455 closed). Not used here: the port keeps the
 workaround below. `Evidentc.Ir.ExpTotal.program` has a value on every `f32` bit pattern
 (`ExpTotal.total`): `+inf` from about `88.72` up, `+0` below about `-103.97`, a NaN returned
-unchanged, with its Rust and WGSL lowerings. Checked once at the pin (not kept in this repository):
+unchanged, with its Rust and WGSL lowerings. Checked at `fee578c` (not kept in this repository):
 its declarations, renamed (item 41), splice into a program for `exp(-s)` that passes
 `F32Program.checked` and has a value at `s = 87`, `100`, `165`, `+inf` and NaN. Using it would
 change the results where the port selects `0`: for `s` from 87 to about 103.97 (a small positive value
@@ -1078,11 +1078,14 @@ instead of `0`) and for a NaN (NaN instead of `0`). Its error bounds against the
 exponential are not in the library.
 
 `exp(-pow((along - 0.1) / 0.07, 2.0))` takes `exp` of `-s` for a square `s` that reaches about 165
-on `[0, 1]`. `Evidentc.Ir.Exp.program` is claimed on `|x| ≤ 87` only, and outside that its
-conversion or bit cast has no value, so it cannot be spliced in directly. The port clamps the
-argument (`x = -min(s, 87)`) and selects `0` from `s = 87` on, also for a NaN `s`; this changes
-only results below `2^-126`. The reading stays `Option`-valued (`KoukanEvident.Marks.heapExp`),
-because no theorem says that `Exp.value` has a value on `[-87, 0]`.
+on `[0, 1]`. `Evidentc.Ir.Exp.program` is claimed on `|x| ≤ 87` only, and a little below `-87` its
+conversion or bit cast stops having a value (evaluated at `fee578c` on every `f32` from `-87` to
+`-88`: none below about `-87.683`; below `-88` only samples, none with a value), so it cannot be
+spliced in directly. The port clamps the argument (`x = -min(s, 87)`) and selects `0` from
+`s = 87` on, also for a NaN `s`; this changes only results below `2^-126`. The reading stays
+`Option`-valued (`KoukanEvident.Marks.heapExp`), because no theorem of the library says that
+`Exp.value` has a value on `[-87, 0]` (`Binary32Real.exp_f32_error` says it on `|x| ≤ 87`, but it is
+in takakazu's `experiments/binary32-real` and needs mathlib).
 
 Request: a variant of `Exp.program` that is total on all `f32` (`+0` or the subnormal below the
 normal range, `+inf` above, NaN for NaN), or the theorem that `Exp.value` is `some` on
@@ -1107,7 +1110,7 @@ Request: `FExpr.selectLe` (IEEE 754 compareQuietLessEqual), printed as `<=` in b
 
 Status: available at the pin (takakazu #472; #457 closed; related: item 28):
 `Evidentc.Ir.prefixDecls` renames the declarations under a prefix, and a program with two such
-copies passes `F32Program.checked` (checked once, not kept in this repository). Not used here.
+copies passes `F32Program.checked` (checked at `fee578c`, not kept in this repository). Not used here.
 
 `Exp.program`'s declarations are always named `t`, `k`, `r`, `p` and read `x`. `cv_stroke_paint`
 has two exponentials, and a second copy of the declarations would repeat the names, which
