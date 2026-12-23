@@ -5,7 +5,7 @@ checked against the original Rust they were ported from.
 
 Eleven kernels are modelled in Lean 4 and emitted as Rust and WESL (plain WGSL) by `evidentc`, the
 code generator of [takakazu](https://github.com/kamiazya/takakazu) (pinned to commit
-`6c33f2d2f3336d46f8a89e7b2ab00f24894b5dd3` in `lean/lakefile.toml`). evidentc proves that the
+`fee578cefa04ec2d875954e787448a3b29d0167f` in `lean/lakefile.toml`). evidentc proves that the
 emitted Rust and WGSL syntax trees compute what the Lean program computes; this repository proves
 that the Lean programs equal the models, and tests the generated code against the original
 implementation (the original koukan sources, commit `7f08981e`) on the CPU and on the GPU
@@ -370,7 +370,7 @@ programs (so `pow(x, 1/3)` is their cube root and negative coefficients are subt
 `smoothstep` and `clamp(x, 0, 1)` are the brush stroke's, `-0.07` is the IR's negation of `0.07`.
 Each component function recomputes the whole colour (three cube roots and the noise; GAPS.md 31).
 The kernel check of the three programs (`programs_checked`) took about 10 GB of memory on Lean
-v4.19.0, and the whole module 2.80 GiB at the current pin, each measured once by hand (GAPS.md 43);
+v4.19.0, and the whole module 2.80 GiB at the pin `6c33f2d`, each measured once by hand (GAPS.md 43);
 `check.sh` still builds this module alone.
 
 | Claim | Status | Evidence |
