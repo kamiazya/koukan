@@ -135,6 +135,9 @@ step_lean() {
     Evidentc.Ir.Exp.program_evalWith KoukanEvident.Sumi.programs_checked KoukanEvident.Sumi.program_checked \
     KoukanEvident.Sumi.program_evalWith KoukanEvident.Sumi.program_eval KoukanEvident.Sumi.rust_evalF32 \
     KoukanEvident.Sumi.wgsl_evalF32 KoukanEvident.Sumi.wgsl_noConstArith \
+    KoukanEvident.Sumi.ink_of_within KoukanEvident.Sumi.ink_of_not_above KoukanEvident.Sumi.exp_limits \
+    KoukanEvident.Sumi.ink_zero_below KoukanEvident.Sumi.ink_of_nan KoukanEvident.Sumi.notNeg_ofNat \
+    KoukanEvident.Sumi.mul_notNeg KoukanEvident.Sumi.ink_not_negative \
     KoukanEvident.Color.programs_checked KoukanEvident.Color.program_checked \
     KoukanEvident.Color.oklabLProgram_evalWith KoukanEvident.Color.oklabAProgram_evalWith \
     KoukanEvident.Color.oklabBProgram_evalWith KoukanEvident.Color.fromOklabRProgram_evalWith \
@@ -545,6 +548,8 @@ step_cpu_neg() {
   umutants=(
     "sumi-k|/fn sumi_ink_r/,/^}/s/(3.2470467)/(3.2470472)/|(3.2470472)"
     "sumi-sign|/fn sumi_ink_b/,/^}/s/(-v) \* /(v) * /|(v) * (2.8779492)"
+    "sumi-clamp-top|/fn sumi_ink_b/,/^}/s/{ a } else { 87. }/{ a } else { a }/|{ a } else { a }"
+    "sumi-zero-sign|/fn sumi_ink_g/,/^}/s/} else { 0. }/} else { -0. }/|} else { -0. }"
   )
   for m in "${umutants[@]}"; do
     IFS='|' read -r name expr mark <<< "$m"

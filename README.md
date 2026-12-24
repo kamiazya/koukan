@@ -179,7 +179,17 @@ Not ported: `GridWater::tick_fine` (other Courant numbers, viscous damping, 9-po
 The original line is `color = paper * wash * exp(-v * log(SUMI_PAPER / SUMI_INK))` with
 `SUMI_PAPER = (0.90, 0.87, 0.80)`, `SUMI_INK = (0.035, 0.037, 0.045)`. The generated code has one
 function per channel; `K_c` is a decimal literal (Rust's `f32::ln` of the f32 quotient), and `exp`
-is evidentc's `Evidentc.Ir.Exp.program`.
+is evidentc's `Evidentc.Ir.Exp.program`. That `exp` is claimed on `|x| ≤ 87` only, and outside it
+its bit construction of `2^k` wraps, so the generated code clamps the exponent `a = (-v) · K_c` to
+`[-87, 87]` and returns `+0` unless `-87 < a` (GAPS.md 39). On the original's `v ∈ [0, 1]`
+(`a ∈ [-3.25, 0]`) this changes no bit. Outside it the values are chosen, not the original's:
+
+- `v` from about 26.79, 27.55, 30.23 up (r, g, b; `a ≤ -87`), and `+inf`: `+0`. The real value is
+  below `e^-87 · paper · wash`.
+- `v` from about -26.79, -27.55, -30.23 down (`a ≥ 87`, a negative density), and `-inf`: the
+  transmittance stays at `exp_ir(87)` (about 6.08e37), the original's direction without its
+  `+inf`, so `paper · wash = 0` gives `+0` and not the NaN of `0 · inf`.
+- A NaN `v`: `+0`, as for the stroke-mark heaps (the original gives a NaN).
 
 | Claim | Status | Evidence |
 |---|---|---|
@@ -190,6 +200,10 @@ is evidentc's `Evidentc.Ir.Exp.program`.
 | At `v = 1`, transmittance within 1u of `INK_c / PAPER_c`, relative | proof (`native_decide`) | `transmit_one` |
 | Transmittance does not increase with `v` | disproved | `transmit_not_monotone`: on [0, 1], 667, 787 and 1124 places where it rises by 1 ULP |
 | Transmittance in (0, 1] for every f32 `v` in [0, 1] | test (exhaustive) | `tests/sumi.rs` |
+| The clamp changes nothing where `-87 < a < 87`, which holds on all of [0, 1] | proof; the premise on [0, 1] by test (exhaustive) | `ink_of_within`; `ink_every_f32_v` |
+| `+0` wherever `-87 < a` is false, and for a NaN `v`, whatever `paper` and `wash` are | proof | `ink_zero_below`, `ink_of_nan` |
+| No NaN and no sign bit (no `-0`) for every `v`, with `paper`, `wash` finite and sign bit clear | proof, given that `exp_ir` is finite and positive on the clamped exponent | `ink_not_negative` |
+| That premise, and `T = exp_ir(87)` from `a = 87` on | test (exhaustive over all 2^32 `v`) | `ink_every_f32_v`, `ink_edge_points` (also `paper = wash = f32::MAX` and `0`) |
 | Relative error against the real value below 10.33u | assumption (argument) | an error bound for `exp` from takakazu's binary32-real (mathlib, not built here) combined by hand; no composed theorem |
 | Measured relative error against the real value | test (exhaustive over v) | at most 3.3644u, 4.4392u, 3.3352u (r, g, b; the measured maxima, rounded up) |
 | Generated transmittance vs the CPU reading of the original (`(-v * k).exp()` in Rust f32) | test | all 1,065,353,217 f32 `v` in [0, 1] × 3 channels: at most 1 ULP apart (how many differ: below) |
@@ -642,7 +656,7 @@ once.
 
 | kernel | original lanes | generated lanes | generated / original | kinds generated has more of |
 |---|---:|---:|---:|---|
-| sumi ink | 13 | 90 | 6.923 | f32 add, mul, sub, neg, trunc; u32 shl; conversions (`exp` spelled out; original: `vec3<f32>` `exp`, mul) |
+| sumi ink | 13 | 108 | 8.308 | f32 add, mul, sub, neg, lt, select, trunc; u32 shl; conversions (`exp` spelled out, and the clamp of its argument; original: `vec3<f32>` `exp`, mul) |
 | colour rgb (oklab, luma) | 27 | 812 | 30.074 | f32 add, mul, sub, lt, select (original: `vec3<f32>` `dot`, `max`, `pow`) |
 | colour lab (from_oklab) | 30 | 75 | 2.500 | f32 add, mul, sub, lt, select |
 | colour p (hash21, value_noise) | 34 | 115 | 3.382 | f32 add, mul, sub, floor (original: `vec2<f32>` `floor`, `fract`) |

@@ -159,6 +159,14 @@ import KoukanEvident
 #print axioms KoukanEvident.Sumi.transmit_zero
 #print axioms KoukanEvident.Sumi.transmit_one
 #print axioms KoukanEvident.Sumi.transmit_not_monotone
+#print axioms KoukanEvident.Sumi.ink_of_within
+#print axioms KoukanEvident.Sumi.ink_of_not_above
+#print axioms KoukanEvident.Sumi.exp_limits
+#print axioms KoukanEvident.Sumi.ink_zero_below
+#print axioms KoukanEvident.Sumi.ink_of_nan
+#print axioms KoukanEvident.Sumi.notNeg_ofNat
+#print axioms KoukanEvident.Sumi.mul_notNeg
+#print axioms KoukanEvident.Sumi.ink_not_negative
 #print axioms KoukanEvident.Color.programs_checked
 #print axioms KoukanEvident.Color.program_checked
 #print axioms KoukanEvident.Color.oklabLProgram_evalWith
