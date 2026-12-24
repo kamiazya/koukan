@@ -11,6 +11,8 @@
 
 #![allow(dead_code)]
 
+use std::hint::black_box;
+
 pub fn mix(a: f32, b: f32, t: f32) -> f32 {
     a * (1.0 - t) + b * t
 }
@@ -36,9 +38,10 @@ pub fn sqrt(x: f32) -> f32 {
     x.sqrt()
 }
 
-/// `pow(x, 2.0)` as Rust's `powf`.
+/// `pow(x, 2.0)` as Rust's `powf`. The exponent goes through `black_box`: with a constant 2 the
+/// compiler replaces the call by `x * x`, and the libm is never called.
 pub fn pow_powf(x: f32, y: f32) -> f32 {
-    x.powf(y)
+    x.powf(black_box(y))
 }
 
 /// `pow(x, 2.0)` as the product `x * x`, the generated code's reading.
