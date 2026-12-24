@@ -46,7 +46,7 @@ def gradingWeslModule : String :=
 /-- `grading <function> <arguments> <result>` in hex bits: the programs evaluated under
 `Binary32.rne` (equal to the readings by the `_evalWith` theorems), on grids (see
 `crate/tests/grading.rs`). The `u32` arguments of `vignette_aspect` are hex words too. -/
-def gradingVectorLines : List String :=
+def gradingVectorLines (_ : Unit) : List String :=
   let line (n : String) (args : List (BitVec 32)) (r : Option (BitVec 32)) : String :=
     s!"grading {n} {" ".intercalate (args.map hex32)} {match r with | some b => hex32 b | none => "none"}"
   let ts := (List.range 49).map (fun i => if i ≥ 24 then colorArg (i - 24) 4 else colorArg (24 - i) 4 true) ++

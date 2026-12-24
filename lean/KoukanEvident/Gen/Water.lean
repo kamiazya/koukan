@@ -90,8 +90,10 @@ def factorOf (w : BitVec 32) : BitVec 32 :=
   | 2 => rne.mul (rne.ofDecimal 97 2) (rne.ofDecimal 6 1)
   | _ => rne.mul (rne.ofU32 (w >>> 8)) (rne.ofDecimal 59604644775390625 24)
 
-/-- The vector inputs `(name, now, before, keep)`; crate/tests/water.rs builds the same. -/
-def waterInputs : List (String × List (BitVec 32) × List (BitVec 32) × List (BitVec 32)) :=
+/-- The vector inputs `(name, now, before, keep)`; crate/tests/water.rs builds the same. A function
+of `Unit`, as the vectors of the other areas (see `areaCommands`). -/
+def waterInputs (_ : Unit) :
+    List (String × List (BitVec 32) × List (BitVec 32) × List (BitVec 32)) :=
   let N := side * side
   let damp := Binary32.rne.ofDecimal 97 2
   let zero := List.replicate N (0 : BitVec 32)
@@ -182,7 +184,7 @@ def waterCommands : List (String × IO UInt32) :=
    ("water-wesl", checked do IO.print waterWeslModule; pure 0),
    ("water-manifest", checked do IO.println (waterManifest (← resolvedEvidentcRev)); pure 0),
    ("water-vectors", checked do
-      for (name, now, before, keep) in waterInputs do
+      for (name, now, before, keep) in ← IO.lazyPure waterInputs do
         match (KoukanEvident.Water.program KoukanEvident.Water.side).run [now, before, keep] with
         | some [_, next, _] => IO.println s!"water {name} {next.length} {hex16 (fnv1a next)}"
         | _ => IO.eprintln s!"the program gave no value on {name}"; return 1

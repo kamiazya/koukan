@@ -57,7 +57,7 @@ def pigmentEdges : List (BitVec 32) := [0x7FC00000, 0x7F800000, 0xFF800000, 0x80
 * `pg_km_stable_r`, `_g`, `_b` of the inputs of `pg_km` (2271 lines), and `pg_body_stable` of the
   inputs of `pg_body`, of `(9.350367546081543, 2.733606015681289e-05)` (the input where `pg_body`
   is negative), and of `k` in `{-1/4, -1, -2, -3, 2^100}` at `s = 1` (62 + 6 = 68 lines). -/
-def pigmentVectorLines : List String :=
+def pigmentVectorLines (_ : Unit) : List String :=
   let o := Binary32.rne
   let lo := o.ofDecimal 5 3
   let hi := o.ofDecimal 995 3

@@ -64,7 +64,7 @@ def marksEdges (arity : Nat) (keep : Option Nat) (seed : Nat) : List (List (BitV
 /-- `marks <function> <arguments> <result>` in hex bits: the model's results under
 `Binary32.rne` on random arguments in `[-2, 2)` and on edge rows (see `crate/tests/marks.rs`);
 `none` where the model has no value. -/
-def marksVectorLines : List String :=
+def marksVectorLines (_ : Unit) : List String :=
   let r := Binary32.rne
   let line (n : String) (args : List (BitVec 32)) (res : Option (BitVec 32)) : String :=
     s!"marks {n} {" ".intercalate (args.map hex32)} {(res.map hex32).getD "none"}"
