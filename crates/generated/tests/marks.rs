@@ -5,8 +5,12 @@
 //! Every argument of every function is drawn at random, `ragged` included; the edge rows set
 //! every other argument to an edge value. Prints the measurements of marks-manifest.json and
 //! asserts the bounds stated there.
+//!
+//! The calls of the reading through `black_box` keep a comparison at run time where the compiler
+//! would otherwise prove both sides equal and remove it.
 
 use koukan_evident_rng::marks::*;
+use std::hint::black_box;
 use std::thread;
 
 #[path = "common/brush_reading.rs"]
@@ -186,7 +190,11 @@ fn marks_match_reading() {
         }
     };
     let x = Inputs { ranges: BEND, keep: None, seed: 0x9E37_79B9_7F4A_7C15 };
-    let (b, f) = count_differ(&x, |p| cv_stroke_bend(p[0], p[1], p[2], p[3]), |p| orig::cv_stroke_bend(p[0], p[1], p[2], p[3]));
+    let (b, f) = count_differ(
+        &x,
+        |p| cv_stroke_bend(p[0], p[1], p[2], p[3]),
+        |p| black_box(orig::cv_stroke_bend as fn(f32, f32, f32, f32) -> f32)(p[0], p[1], p[2], p[3]),
+    );
     check("cv_stroke_bend", x.len(), b, f.map(|p| format!("{p:?}")));
     let x = Inputs { ranges: SPLIT, keep: None, seed: 0xD1B5_4A32_D192_ED03 };
     let (b, f) = count_differ(&x, |p| cv_stroke_split(p[0], p[1], p[2], p[3], p[4], p[5]), |p| orig::cv_stroke_split(p[0], p[1], p[2], p[3], p[4], p[5]));

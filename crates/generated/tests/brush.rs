@@ -3,8 +3,12 @@
 //! vectors. Written by hand.
 //!
 //! Prints the measurements of brush-manifest.json and asserts the bounds stated there.
+//!
+//! The calls of the reading through `black_box` keep a comparison at run time where the compiler
+//! would otherwise prove both sides equal and remove it.
 
 use koukan_evident_rng::brush::{cv_stroke_lift, cv_stroke_width};
+use std::hint::black_box;
 use std::thread;
 
 #[path = "common/brush_reading.rs"]
@@ -111,7 +115,8 @@ fn width_rewrite_matches_reading() {
         let mut bad = 0u64;
         for b in lo..hi {
             let x = f32::from_bits(b as u32);
-            bad += u64::from(!same(cv_stroke_lift(x), orig::cv_stroke_lift(x)));
+            let lift = black_box(orig::cv_stroke_lift as fn(f32) -> f32);
+            bad += u64::from(!same(cv_stroke_lift(x), lift(x)));
             let p = [x, 0.5, 1.0, 2.0];
             bad += u64::from(!same(cv_stroke_width(x, 0.5, 1.0, 2.0), sq(&p)));
         }

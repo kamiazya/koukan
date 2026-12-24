@@ -4,11 +4,15 @@
 //!
 //! Prints the measurements of color-manifest.json and asserts the bounds stated there (the
 //! measured values, rounded up, with no further margin).
+//!
+//! The calls of the reading through `black_box` keep a comparison at run time where the compiler
+//! would otherwise prove both sides equal and remove it.
 
 use koukan_evident_rng::color::{
     from_oklab_b, from_oklab_g, from_oklab_r, hash21, luma, oklab_a, oklab_b, oklab_cbrt, oklab_l,
     value_noise,
 };
+use std::hint::black_box;
 use std::thread;
 
 #[path = "common/color_reading.rs"]
@@ -295,7 +299,7 @@ fn from_oklab_on_lab_grid() {
         for i in lo..hi {
             let c = lab(i);
             let g = [from_oklab_r(c[0], c[1], c[2]), from_oklab_g(c[0], c[1], c[2]), from_oklab_b(c[0], c[1], c[2])];
-            let o = orig::from_oklab(c);
+            let o = black_box(orig::from_oklab as fn([f32; 3]) -> [f32; 3])(c);
             let r = orig::from_oklab_real(c);
             for k in 0..3 {
                 d[k].add(g[k], o[k], r[k]);
@@ -329,7 +333,7 @@ fn luma_on_srgb_grid() {
         let mut d = Diff::default();
         for i in lo..hi {
             let c = srgb(i);
-            d.add(luma(c[0], c[1], c[2]), orig::luma(c), orig::luma_real(c));
+            d.add(luma(c[0], c[1], c[2]), black_box(orig::luma as fn([f32; 3]) -> f32)(c), orig::luma_real(c));
         }
         d
     })
@@ -352,7 +356,7 @@ fn hash_and_noise_on_grid() {
         for i in lo..hi {
             let q = p(i);
             let (gh, gv) = (hash21(q[0], q[1]), value_noise(q[0], q[1]));
-            let (oh, ov) = (orig::hash21(q), orig::value_noise(q));
+            let (oh, ov) = (black_box(orig::hash21 as fn([f32; 2]) -> f32)(q), orig::value_noise(q));
             h.add(gh, oh, f64::from(oh));
             v.add(gv, ov, f64::from(ov));
             out += u64::from(!(0.0..=1.0).contains(&gh)) + u64::from(!(0.0..=1.0).contains(&gv));
