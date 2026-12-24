@@ -431,4 +431,238 @@ theorem stepWgsl_next {F : Type} (ops : Binary32Ops F) (n : Nat) (hn : valid n =
     f.run ops o [now, before, keep] = some [now, next ops n now before keep, keep] := by
   rw [stepWgsl_runWith ops n f hf o, program_runWith ops n hn now before keep hc hb hkl]
 
+/-! ## Flushing the subnormal heights (koukan #30)
+
+In binary32 the damped field does not reach zero: for a subnormal `x = k · 2^-149` with
+`k ≤ 16`, `x * 0.97` rounds back to `x`, and the undamped part of the step keeps such values
+circulating, while the subnormal arithmetic makes each step much slower than a step on normal
+numbers. `water_tick` keeps the original's expression unchanged. The separate program
+`flushProgram` replaces every zero or subnormal height (`|x| < 2^-126`) by the zero of the same
+sign and leaves every other value, a NaN and the infinities included, as it is: two comparisons,
+and a product with `+0` that is chosen only where it is exact. The caller runs it on `now` and on `before` after
+every `N`-th step (the swap and the cadence are the caller's).
+
+`flushValue_of_normal`: under `Binary32.rne` every value with a nonzero exponent field (every
+normal number, both infinities and every NaN) keeps its bits. `flushValue_of_small`: every value
+with a zero exponent field (`±0` and the subnormal numbers) becomes `+0` or `-0` by its sign bit,
+so `±0` keep their bits too. `flush_runWith`: the program applies `flushValue` to every cell. -/
+
+/-- `2^-126`, the least positive normal binary32 number, as the decimal `m / 10^56` that rounds
+to it (`tiny_bits`). -/
+def tinyDec : Nat × Nat := ((10 ^ 56 + 2 ^ 125) / 2 ^ 126, 56)
+
+def tinyE : Ir.FExpr := .lit tinyDec.1 tinyDec.2
+
+def zeroE : Ir.FExpr := .lit 0 0
+
+/-- `x * 0` where `-2^-126 < x < 2^-126`, and `x` otherwise (a NaN included). Where it is
+chosen, `x` is `±0` or subnormal, so `x * 0` is the exact zero of the sign of `x`
+(`mul_zero_of_small`). -/
+def flushExpr (x : Ir.FExpr) : Ir.FExpr :=
+  .selectLt x tinyE (.selectLt (.neg tinyE) x (.mul x zeroE) x) x
+
+def heightsArray : Nat := 0
+
+def flushBody : List Ir.FIStmt :=
+  [.load "x" heightsArray (.var "k"), .store heightsArray (.var "k") (flushExpr (.var "x"))]
+
+/-- The flush as an `f32` indexed program over one array of `n²` heights, written in place. -/
+def flushProgram (n : Nat) : Ir.F32IndexedProgram where
+  len := n * n
+  arrays := [("heights", true)]
+  body := [.loop "k" (n * n) flushBody]
+
+section Flush
+
+variable {F : Type} (ops : Binary32Ops F)
+
+def tinyOf : F := ops.ofDecimal tinyDec.1 tinyDec.2
+
+/-- The value of `flushExpr` over `ops`. -/
+def flushValue (x : F) : F :=
+  if ops.lt x (tinyOf ops) then (if ops.lt (ops.neg (tinyOf ops)) x then ops.mul x (zero ops) else x)
+  else x
+
+theorem flushExpr_eval (env : Ir.Env) (fenv : List (String × F)) (x : F)
+    (hx : fenv.lookup "x" = some x) :
+    (flushExpr (.var "x")).evalWith ops env fenv = some (flushValue ops x) := by
+  simp only [flushExpr, tinyE, zeroE, Ir.FExpr.evalWith, hx, Option.bind_eq_bind,
+    Option.bind_some, Option.pure_def]
+  rfl
+
+/-- The heights after the cells before `m` are flushed. -/
+def fmid (a : List F) (m : Nat) : List F :=
+  (List.range a.length).map fun k =>
+    if k < m then flushValue ops (a.getD k (zero ops)) else a.getD k (zero ops)
+
+theorem fmid_zero (a : List F) : fmid ops a 0 = a := by
+  apply List.ext_getElem (by simp [fmid])
+  intro k h1 h2
+  simp only [fmid, List.getElem_map, List.getElem_range]
+  rw [if_neg (by omega), List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2,
+    Option.getD_some]
+
+theorem fmid_all (a : List F) : fmid ops a a.length = a.map (flushValue ops) := by
+  apply List.ext_getElem (by simp [fmid])
+  intro k h1 h2
+  simp only [fmid, List.getElem_map, List.getElem_range]
+  have hk : k < a.length := by simpa [fmid] using h1
+  rw [if_pos hk, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
+
+theorem flush_iter (a : List F) (hlen : a.length < 2 ^ 32) (m : Nat) (hm : m < a.length) :
+    Ir.fLoopIter ops OobOf.trap "k" flushBody m ([], [], [fmid ops a m]) =
+      some ([], [], [fmid ops a (m + 1)]) := by
+  have hlm : (fmid ops a m).length = a.length := by simp [fmid]
+  have ht : (BitVec.ofNat 32 m).toNat = m := toNat_ofNat_lt (by omega)
+  have he : (Ir.Expr.var "k").eval [("k", false, BitVec.ofNat 32 m)] = some (BitVec.ofNat 32 m) := by
+    simp [Ir.Expr.eval, Ir.Env.lookup]
+  have hx : (fmid ops a m).getD m (zero ops) = a.getD m (zero ops) := by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hlm]; omega)]
+    simp only [fmid, List.getElem_map, List.getElem_range, Option.getD_some]
+    rw [if_neg (by omega)]
+  have hl := load_getD ops (fmid ops a m) (BitVec.ofNat 32 m) m ht (by rw [hlm]; exact hm)
+  have hval := flushExpr_eval ops [("k", false, BitVec.ofNat 32 m)]
+    [("x", (fmid ops a m).getD m (zero ops))] (a.getD m (zero ops)) (by rw [hx]; simp [List.lookup])
+  have hset : (fmid ops a m).set m (flushValue ops (a.getD m (zero ops))) = fmid ops a (m + 1) := by
+    apply List.ext_getElem (by simp [fmid])
+    intro k h1 h2
+    simp only [fmid, List.getElem_set, List.getElem_map, List.getElem_range]
+    by_cases hk : m = k
+    · subst hk; rw [if_pos rfl, if_pos (by omega)]
+    · rw [if_neg hk]
+      by_cases hk' : k < m
+      · rw [if_pos hk', if_pos (by omega)]
+      · rw [if_neg hk', if_neg (by omega)]
+  have hs : OobOf.trap.store (fmid ops a m) (BitVec.ofNat 32 m) (flushValue ops (a.getD m (zero ops))) =
+      some (fmid ops a (m + 1)) := by
+    rw [OobOf.store_eq _ (by rw [ht, hlm]; exact hm), ht, hset]
+  unfold Ir.fLoopIter flushBody
+  rw [execFIStmts_cons ops _ _ _ _ _ (exec_load ops _ _ _ _ _ _ _ _ he rfl hl),
+    execFIStmts_cons ops _ _ _ _ _ (exec_store ops _ _ _ _ _ _ _ _ _ he hval rfl hs)]
+  rfl
+
+theorem flush_loop (a : List F) (hlen : a.length < 2 ^ 32) :
+    ∀ m, m ≤ a.length → forRange (Ir.fLoopIter ops OobOf.trap "k" flushBody) m
+      ([], [], [fmid ops a 0]) = some ([], [], [fmid ops a m])
+  | 0, _ => rfl
+  | m + 1, hm => by
+    rw [forRange_succ, flush_loop a hlen m (by omega), Option.bind_some,
+      flush_iter ops a hlen m (by omega)]
+
+/-- The flush program replaces every height `x` by `flushValue x`, over every binary32
+interface, for every valid side and every array of `n²` values. -/
+theorem flush_runWith (n : Nat) (hn : valid n = true) (a : List F) (ha : a.length = n * n) :
+    (flushProgram n).runWith ops OobOf.trap [a] = some [a.map (flushValue ops)] := by
+  have hv := hn
+  simp only [valid, Bool.and_eq_true, decide_eq_true_eq] at hv
+  simp only [maxSide] at hv
+  have hlen : a.length < 2 ^ 32 := by
+    have : n * n ≤ 2048 * 2048 := Nat.mul_le_mul hv.2 hv.2
+    omega
+  simp only [Ir.F32IndexedProgram.runWith, flushProgram]
+  simp only [eq_true (show [a].length = [("heights", true)].length ∧
+      ([a].all fun x => x.length == n * n) = true from ⟨rfl, by simp [ha]⟩), ↓reduceIte]
+  rw [show [a] = [fmid ops a 0] by rw [fmid_zero], ← ha,
+    execFIStmts_cons ops _ _ _ _ _ ((Ir.FIStmt.exec_loop ops _ _ _ _ _).trans
+      (flush_loop ops a hlen a.length (Nat.le_refl _)))]
+  simp only [Ir.execFIStmts, Option.map_some, fmid_all]
+
+end Flush
+
+def flushName : String := "water_flush"
+
+theorem flush_checked : (flushProgram side).checked = true := by decide
+
+/-- The Rust function `water_flush` replaces every height `x` by `flushValue x`, over every
+binary32 interface; no index panics. -/
+theorem flushRust_map {F : Type} (ops : Binary32Ops F) (n : Nat) (hn : valid n = true)
+    (f : Rust.FIndexedFnDef) (hf : (flushProgram n).toRust? flushName = .ok f) (a : List F)
+    (ha : a.length = n * n) :
+    f.run ops [a] = some [a.map (flushValue ops)] := by
+  rw [(flushProgram n).toRust?_runWith ops flushName f hf, flush_runWith ops n hn a ha]
+
+/-- The WGSL function `water_flush` does the same, for every outcome of an out-of-bounds access. -/
+theorem flushWgsl_map {F : Type} (ops : Binary32Ops F) (n : Nat) (hn : valid n = true)
+    (f : Wgsl.FIndexedFnDef) (hf : (flushProgram n).toWgsl? flushName = .ok f) (o : OobOf F)
+    (a : List F) (ha : a.length = n * n) :
+    f.run ops o [a] = some [a.map (flushValue ops)] := by
+  rw [(flushProgram n).toWgsl?_runWith ops flushName f hf o, flush_runWith ops n hn a ha]
+
+/-! ### The flush on binary32 bit patterns -/
+
+theorem tiny_bits : Binary32.rne.ofDecimal tinyDec.1 tinyDec.2 = 0x00800000 := by decide
+
+theorem zero_bits : Binary32.rne.ofDecimal 0 0 = 0 := by decide
+
+theorem units_of_expField_zero (x : BitVec 32) (h : Binary32.expField x = 0) :
+    Binary32.units x = Binary32.fracField x := by
+  simp [Binary32.units, h]
+
+theorem units_of_expField_ne (x : BitVec 32) (h : Binary32.expField x ≠ 0) :
+    2 ^ 23 ≤ Binary32.units x := by
+  simp only [Binary32.units, if_neg h]
+  exact Nat.le_trans (Nat.le_add_right _ _) (Nat.le_mul_of_pos_right _ (Nat.two_pow_pos _))
+
+theorem lt_iff (x y : BitVec 32) (hx : Binary32.isNaN x = false) (hy : Binary32.isNaN y = false) :
+    Binary32.lt x y = decide (Binary32.signedUnits x < Binary32.signedUnits y) := by
+  simp [Binary32.lt, hx, hy]
+
+/-- Claim `flush_keeps_normal`: under `Binary32.rne`, every value with a nonzero exponent field
+(`2^-126 ≤ |x|`: every normal number, `±inf` and every NaN) keeps its bits. -/
+theorem flushValue_of_normal (x : BitVec 32) (h : Binary32.expField x ≠ 0) :
+    flushValue Binary32.rne x = x := by
+  have hu := units_of_expField_ne x h
+  have htn : Binary32.isNaN (0x00800000 : BitVec 32) = false := by decide
+  have hnt : Binary32.isNaN (Binary32.neg 0x00800000) = false := by decide
+  have hst : Binary32.signedUnits (0x00800000 : BitVec 32) = 2 ^ 23 := by decide
+  have hsn : Binary32.signedUnits (Binary32.neg 0x00800000) = -2 ^ 23 := by decide
+  simp only [flushValue, tinyOf, tiny_bits]
+  show (if Binary32.lt x 0x00800000 then
+      (if Binary32.lt (Binary32.neg 0x00800000) x then _ else x) else x) = x
+  cases hn : Binary32.isNaN x
+  · rw [lt_iff x _ hn htn, lt_iff _ x hnt hn, hst, hsn]
+    unfold Binary32.signedUnits Binary32.signBit
+    repeat' split
+    all_goals (try simp only [decide_eq_true_eq] at *) <;> first | rfl | (exfalso; omega)
+  · simp [Binary32.lt, hn]
+
+/-- A zero or subnormal `x` times `+0` is the zero of the sign of `x`, under `Binary32.rne`. -/
+theorem mul_zero_of_small (x : BitVec 32) (h : Binary32.expField x = 0) :
+    Binary32.rne.mul x 0 = if Binary32.signBit x then 0x80000000 else 0 := by
+  have hxn : Binary32.isNaN x = false := by simp [Binary32.isNaN, h]
+  have hxi : Binary32.isInf x = false := by simp [Binary32.isInf, h]
+  have h0n : Binary32.isNaN (0 : BitVec 32) = false := by decide
+  have h0i : Binary32.isInf (0 : BitVec 32) = false := by decide
+  have h0s : Binary32.signBit (0 : BitVec 32) = false := by decide
+  have h0u : Binary32.units (0 : BitVec 32) = 0 := by decide
+  have hr : Binary32.roundMag 0 (2 ^ 149) = 0 := by decide
+  show Binary32.mulWith Binary32.ofRat x 0 = _
+  simp only [Binary32.mulWith, hxn, h0n, hxi, h0i, h0s, h0u, Bool.or_false, Bool.false_eq_true,
+    ↓reduceIte, Nat.mul_zero, Binary32.ofRat, hr, Binary32.signed]
+  cases Binary32.signBit x <;> decide
+
+/-- Claim `flush_zeroes_subnormal`: under `Binary32.rne`, every value with a zero exponent field
+(`±0` and every subnormal number) becomes the zero of its sign: `-0` (`0x80000000`) if its sign
+bit is set, `+0` otherwise. So `±0` keep their bits. -/
+theorem flushValue_of_small (x : BitVec 32) (h : Binary32.expField x = 0) :
+    flushValue Binary32.rne x = if Binary32.signBit x then 0x80000000 else 0 := by
+  have hu := units_of_expField_zero x h
+  have hxn : Binary32.isNaN x = false := by simp [Binary32.isNaN, h]
+  have htn : Binary32.isNaN (0x00800000 : BitVec 32) = false := by decide
+  have hnt : Binary32.isNaN (Binary32.neg 0x00800000) = false := by decide
+  have hst : Binary32.signedUnits (0x00800000 : BitVec 32) = 2 ^ 23 := by decide
+  have hsn : Binary32.signedUnits (Binary32.neg 0x00800000) = -2 ^ 23 := by decide
+  simp only [flushValue, tinyOf, tiny_bits, zero, zero_bits]
+  show (if Binary32.lt x 0x00800000 then
+      (if Binary32.lt (Binary32.neg 0x00800000) x then Binary32.rne.mul x 0 else x) else x) = _
+  rw [mul_zero_of_small x h, lt_iff x _ hxn htn, lt_iff _ x hnt hxn, hst, hsn]
+  unfold Binary32.signedUnits Binary32.signBit
+  rw [hu]
+  -- x is ±0 or subnormal: its pattern is below 2^23, or 2^31 plus a number below 2^23.
+  have hx := x.isLt
+  have hexp : x.toNat / 2 ^ 23 % 2 ^ 8 = 0 := h
+  unfold Binary32.fracField
+  repeat' split
+  all_goals (try simp only [decide_eq_true_eq] at *) <;> first | rfl | (exfalso; omega)
+
 end KoukanEvident.Water

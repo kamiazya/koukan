@@ -170,6 +170,23 @@ for a 128 × 128 grid; the caller swaps.
 | Generated vs the copy of the private `tick` | test | 1000 grids and 4 runs of 200 steps (58,982,400 cells): equal on every result that is not NaN in both; on finite inputs equal everywhere; where both are NaN the payload or sign may differ (counts below) |
 | Generated Rust vs the Lean model | test | hashes equal on 4 grids |
 | GPU (lavapipe) vs generated Rust | test | 10 finite grids (163,840 cells) bit-identical; about 5 minutes on lavapipe |
+| `water_flush` keeps every value with a nonzero exponent field (normal numbers, infinities, NaNs) bit for bit, and turns every zero or subnormal value into the zero of its sign; the Rust and WGSL trees apply it to every cell | proof | `flushValue_of_normal`, `flushValue_of_small` (under `Binary32.rne`), `flushRust_map`, `flushWgsl_map` |
+| Generated `water_flush` vs the Lean model and vs the rule on the bits | test | 4 arrays of model vectors; all 2^32 bit patterns (release); 20 boundary patterns one by one |
+| With `water_flush` on both arrays every N steps, the damped field reaches zero | test | one start (a unit spike in the middle, `keep = 0.97`): all zero from step 5505, 5504, 5568, 5632 for N = 1, 16, 64, 256; without the flush not zero, all subnormal, at step 6000 |
+| The original's 1200-step runs with `water_flush` after every step | test | 2 × 19,660,800 heights still bit-identical: no height of those runs is subnormal |
+| A GPU that flushes subnormals | unknown | not run; a CPU emulation (koukan PR 44) keeps a normal residual up to 9.0e-38, which `water_flush` does not remove |
+
+In f32 the damped field does not reach zero by itself: below about 16 · 2^-149, `x * 0.97`
+rounds back to `x`, and the heights stay at subnormal values (koukan #30). `water_tick` keeps the
+original's expression; the caller runs `water_flush(now)` and `water_flush(before)` after every
+N-th step. On one machine (a KVM guest, Xeon @ 2.10 GHz, rustc 1.97.1, release; 1000-step blocks,
+9 interleaved rounds, three processes, the ratio per round against the same call path without the
+flush), the median cost per step on an all-normal field changed by -4.5% to +1.7% for N = 256,
+-3.8% to +6.8% for N = 64, +1.0% to +9.8% for N = 16 and +90% to +106% for N = 1; flushing the
+result inside the step instead (`|r| < 2^-126` to the zero of its sign) cost +44% to +54%. Steps
+11,001 to 12,000 from the spike cost about 50 times an early step without the flush (318,793 ns
+against about 6,300 ns) and 6,659 ns with N = 256, where the field is zero. These are
+measurements on one machine, not claims.
 
 Not ported: `GridWater::tick_fine` (other Courant numbers, viscous damping, 9-point stencil),
 `poke`, `advance`, `slopes`.

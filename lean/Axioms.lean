@@ -147,6 +147,14 @@ import KoukanEvident
 #print axioms KoukanEvident.Water.side_checked
 #print axioms KoukanEvident.Water.stepRust_next
 #print axioms KoukanEvident.Water.stepWgsl_next
+#print axioms KoukanEvident.Water.flush_runWith
+#print axioms KoukanEvident.Water.flush_checked
+#print axioms KoukanEvident.Water.flushRust_map
+#print axioms KoukanEvident.Water.flushWgsl_map
+#print axioms KoukanEvident.Water.tiny_bits
+#print axioms KoukanEvident.Water.flushValue_of_normal
+#print axioms KoukanEvident.Water.mul_zero_of_small
+#print axioms KoukanEvident.Water.flushValue_of_small
 #print axioms Evidentc.Ir.Exp.program_evalWith
 #print axioms KoukanEvident.Sumi.k_bits
 #print axioms KoukanEvident.Sumi.programs_checked
