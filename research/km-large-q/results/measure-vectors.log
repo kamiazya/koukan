@@ -1,0 +1,12 @@
+== vectors $SCRATCH/vec/v-dom.bin dom | numpy 2.5.3, python 3.13.18
+   vectors: 645114 rows
+   vectors finished in 1s
+== vectors $SCRATCH/vec/v-x.bin x | numpy 2.5.3, python 3.13.18
+   vectors: 2000000 rows
+   vectors finished in 1s
+== vectors $SCRATCH/vec/v e | numpy 2.5.3, python 3.13.18
+   pg_body vectors: 2000004 rows
+   vectors finished in 0s
+== vectors $SCRATCH/vec/v-dom.bin dom | numpy 2.5.3, python 3.13.18
+   vectors: 645114 rows
+   vectors finished in 1s

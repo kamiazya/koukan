@@ -1,0 +1,50 @@
+{
+ "step1 r finite and positive at the domain extremes": true,
+ "step1 r at max": 1.4693680261090186e-39,
+ "T": {
+  "n": 10000,
+  "disagree": 0,
+  "decided_exactly": 0,
+  "examples": []
+ },
+ "N": {
+  "n": 10000,
+  "disagree": 0,
+  "decided_exactly": 0,
+  "examples": []
+ },
+ "planted oracle error": {
+  "q": "0x31d827b4",
+  "detected": true
+ },
+ "V1": {
+  "n": 10000,
+  "disagree": 0,
+  "decided_exactly": 0,
+  "examples": []
+ },
+ "V2": {
+  "n": 10000,
+  "disagree": 0,
+  "decided_exactly": 0,
+  "examples": []
+ },
+ "V3": {
+  "n": 10000,
+  "disagree": 0,
+  "decided_exactly": 0,
+  "examples": []
+ },
+ "V4": {
+  "n": 10000,
+  "disagree": 0,
+  "decided_exactly": 0,
+  "examples": []
+ },
+ "E2 (real q)": {
+  "n": 10000,
+  "disagree": 0,
+  "decided_exactly": 0,
+  "examples": []
+ }
+}

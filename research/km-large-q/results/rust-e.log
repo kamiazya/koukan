@@ -1,0 +1,9 @@
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running tests/km_large_q.rs ($SCRATCH/target/release/deps/km_large_q-bb36087a97391789)
+
+running 1 test
+pg_body samples: 2000004 pairs; differences q 0, pg_body 0, A C D F F2 P [0, 0, 0, 0, 0, 0]
+test cross_check_pg_body_samples ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.10s
+

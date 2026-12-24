@@ -1,0 +1,14 @@
+    Finished `release` profile [optimized] target(s) in 0.07s
+     Running tests/km_large_q_gpu.rs ($SCRATCH/target/release/deps/km_large_q_gpu-0cef1e568436193d)
+
+running 1 test
+adapter: name "llvmpipe (LLVM 20.1.2, 256 bits)", driver "llvmpipe", driver info "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)"
+rows: 645114
+COUNT	A	N	1129	0
+COUNT	A	V1	3387	0
+COUNT	A	X	2	0
+lavapipe vs rust: 4518 value differences, 0 NaN-payload differences
+test km_large_q_on_gpu ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.29s
+

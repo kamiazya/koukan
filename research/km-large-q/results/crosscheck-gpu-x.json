@@ -1,0 +1,335 @@
+{
+ "kind": "gpu",
+ "part": "x",
+ "rows": 2000000,
+ "value-difference records": 64890,
+ "per column and domain": {
+  "A": {
+   "X": {
+    "n": 64890,
+    "kinds": {
+     "value": 64890
+    },
+    "max ulp between them (numbers)": 30,
+    "examples": [
+     {
+      "q": "0xc27b0496",
+      "got": "0xc2f70071",
+      "reference": "0xc2f70070"
+     },
+     {
+      "q": "0xc287ea90",
+      "got": "0xc305e8a6",
+      "reference": "0xc305e8a7"
+     },
+     {
+      "q": "0xc6d89d71",
+      "got": "0xc7589b71",
+      "reference": "0xc7589b72"
+     },
+     {
+      "q": "0xc00f6f6c",
+      "got": "0xbffcf9d5",
+      "reference": "0xbffcf9d4"
+     },
+     {
+      "q": "0xc2879434",
+      "got": "0xc305924a",
+      "reference": "0xc3059249"
+     }
+    ]
+   }
+  }
+ },
+ "counts (value, NaN payload) per column and domain": [
+  [
+   "A",
+   "X",
+   "64890",
+   "0"
+  ]
+ ],
+ "unselected branch non-finite (GPU base values)": {
+  "CF@2^10": {
+   "total_nonfinite": 1000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 1000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CF@2^16": {
+   "total_nonfinite": 1000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 1000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CF@2^20": {
+   "total_nonfinite": 1000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 1000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CF@2^24": {
+   "total_nonfinite": 1000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 1000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CF@2^32": {
+   "total_nonfinite": 1000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 1000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CF@2^48": {
+   "total_nonfinite": 1000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 1000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CF@2^60": {
+   "total_nonfinite": 1000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 1000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CF2@2^10": {
+   "total_nonfinite": 1000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 1000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CF2@2^16": {
+   "total_nonfinite": 1000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 1000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CF2@2^20": {
+   "total_nonfinite": 1000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 1000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CF2@2^24": {
+   "total_nonfinite": 1000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 1000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CF2@2^32": {
+   "total_nonfinite": 1000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 1000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CF2@2^48": {
+   "total_nonfinite": 1000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 1000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CF2@2^60": {
+   "total_nonfinite": 1000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 1000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CD@2^10": {
+   "total_nonfinite": 2000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 2000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CD@2^16": {
+   "total_nonfinite": 2000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 2000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CD@2^20": {
+   "total_nonfinite": 2000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 2000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CD@2^24": {
+   "total_nonfinite": 2000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 2000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CD@2^32": {
+   "total_nonfinite": 2000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 2000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CD@2^48": {
+   "total_nonfinite": 2000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 2000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CD@2^60": {
+   "total_nonfinite": 2000000,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 2000000,
+     "n": 2000000
+    }
+   }
+  },
+  "CP@2^10": {
+   "total_nonfinite": 0,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 0,
+     "n": 2000000
+    }
+   }
+  },
+  "CP@2^16": {
+   "total_nonfinite": 0,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 0,
+     "n": 2000000
+    }
+   }
+  },
+  "CP@2^20": {
+   "total_nonfinite": 0,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 0,
+     "n": 2000000
+    }
+   }
+  },
+  "CP@2^24": {
+   "total_nonfinite": 0,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 0,
+     "n": 2000000
+    }
+   }
+  },
+  "CP@2^32": {
+   "total_nonfinite": 0,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 0,
+     "n": 2000000
+    }
+   }
+  },
+  "CP@2^48": {
+   "total_nonfinite": 0,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 0,
+     "n": 2000000
+    }
+   }
+  },
+  "CP@2^60": {
+   "total_nonfinite": 0,
+   "per_domain": {
+    "X": {
+     "inf": 0,
+     "nan": 0,
+     "n": 2000000
+    }
+   }
+  }
+ },
+ "oracle": {}
+}

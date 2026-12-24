@@ -1,0 +1,212 @@
+{
+ "overflow": {
+  "A": {
+   "q*q": {
+    "first_q": "0x5f800000",
+    "q": 1.8446744073709552e+19,
+    "log2_q": 64.0,
+    "monotone_within_2^16": true,
+    "monotone_on_every_256th": true
+   },
+   "2*q": {
+    "first_q": "0x7f000000",
+    "q": 1.7014118346046923e+38,
+    "log2_q": 127.0,
+    "monotone_within_2^16": true,
+    "monotone_on_every_256th": true
+   },
+   "q*q+2*q": {
+    "first_q": "0x5f800000",
+    "q": 1.8446744073709552e+19,
+    "log2_q": 64.0,
+    "monotone_within_2^16": true,
+    "monotone_on_every_256th": true
+   },
+   "sqrt": {
+    "first_q": "0x5f800000",
+    "q": 1.8446744073709552e+19,
+    "log2_q": 64.0,
+    "monotone_within_2^16": true,
+    "monotone_on_every_256th": true
+   },
+   "result": {
+    "first_q": "0x5f800000",
+    "q": 1.8446744073709552e+19,
+    "log2_q": 64.0,
+    "monotone_within_2^16": true,
+    "monotone_on_every_256th": true
+   }
+  },
+  "C": {
+   "q*(q+2)": {
+    "first_q": "0x5f800000",
+    "q": 1.8446744073709552e+19,
+    "log2_q": 64.0,
+    "monotone_within_2^16": true,
+    "monotone_on_every_256th": true
+   },
+   "sqrt": {
+    "first_q": "0x5f800000",
+    "q": 1.8446744073709552e+19,
+    "log2_q": 64.0,
+    "monotone_within_2^16": true,
+    "monotone_on_every_256th": true
+   },
+   "den": {
+    "first_q": "0x5f800000",
+    "q": 1.8446744073709552e+19,
+    "log2_q": 64.0,
+    "monotone_within_2^16": true,
+    "monotone_on_every_256th": true
+   }
+  },
+  "D": {
+   "den": {
+    "first_q": "0x7f000000",
+    "q": 1.7014118346046923e+38,
+    "log2_q": 127.0,
+    "monotone_within_2^16": true,
+    "monotone_on_every_256th": true
+   }
+  },
+  "F": {
+   "r=1/q (below)": {
+    "last_q": "0x00200000",
+    "q": 2.938735877055719e-39,
+    "note": "holds for every q up to this one (bisection, monotone assumed)"
+   },
+   "u=2/q (below)": {
+    "last_q": "0x00400000",
+    "q": 5.877471754111438e-39,
+    "note": "holds for every q up to this one (bisection, monotone assumed)"
+   },
+   "1+r (below)": {
+    "last_q": "0x00200000",
+    "q": 2.938735877055719e-39,
+    "note": "holds for every q up to this one (bisection, monotone assumed)"
+   },
+   "1+u (below)": {
+    "last_q": "0x00400000",
+    "q": 5.877471754111438e-39,
+    "note": "holds for every q up to this one (bisection, monotone assumed)"
+   },
+   "sqrt (below)": {
+    "last_q": "0x00400000",
+    "q": 5.877471754111438e-39,
+    "note": "holds for every q up to this one (bisection, monotone assumed)"
+   },
+   "den (below)": {
+    "last_q": "0x00400000",
+    "q": 5.877471754111438e-39,
+    "note": "holds for every q up to this one (bisection, monotone assumed)"
+   }
+  },
+  "F2": {
+   "r=1/q (below)": {
+    "last_q": "0x00200000",
+    "q": 2.938735877055719e-39,
+    "note": "holds for every q up to this one (bisection, monotone assumed)"
+   },
+   "2*r (below)": {
+    "last_q": "0x00400000",
+    "q": 5.877471754111438e-39,
+    "note": "holds for every q up to this one (bisection, monotone assumed)"
+   },
+   "1+r (below)": {
+    "last_q": "0x00200000",
+    "q": 2.938735877055719e-39,
+    "note": "holds for every q up to this one (bisection, monotone assumed)"
+   },
+   "1+2*r (below)": {
+    "last_q": "0x00400000",
+    "q": 5.877471754111438e-39,
+    "note": "holds for every q up to this one (bisection, monotone assumed)"
+   },
+   "sqrt (below)": {
+    "last_q": "0x00400000",
+    "q": 5.877471754111438e-39,
+    "note": "holds for every q up to this one (bisection, monotone assumed)"
+   },
+   "den (below)": {
+    "last_q": "0x00400000",
+    "q": 5.877471754111438e-39,
+    "note": "holds for every q up to this one (bisection, monotone assumed)"
+   }
+  },
+  "P": {}
+ },
+ "zero": {
+  "A": {
+   "q*q (below)": {
+    "last_q": "0x1a000000",
+    "q": 2.6469779601696886e-23,
+    "note": "holds for every q up to this one (bisection, monotone assumed)"
+   }
+  },
+  "C": {
+   "result": {
+    "first_q": "0x5f800000",
+    "q": 1.8446744073709552e+19,
+    "log2_q": 64.0,
+    "monotone_within_2^16": true,
+    "monotone_on_every_256th": true
+   }
+  },
+  "D": {
+   "result": {
+    "first_q": "0x7f000000",
+    "q": 1.7014118346046923e+38,
+    "log2_q": 127.0,
+    "monotone_within_2^16": true,
+    "monotone_on_every_256th": true
+   }
+  },
+  "F": {},
+  "F2": {},
+  "P": {}
+ },
+ "absorption": {
+  "1+q == q": {
+   "first_q": "0x4b800000",
+   "from_q_on_in_range": "0x4c000000",
+   "range_checked": "[2^20, 2^28) exhaustive; above, the spacing of q is >= 32"
+  },
+  "q+2 == q": {
+   "first_q": "0x4c000000",
+   "from_q_on_in_range": "0x4c800000",
+   "range_checked": "[2^20, 2^28) exhaustive; above, the spacing of q is >= 32"
+  },
+  "1+r == 1 (r = 1/q)": {
+   "first_q": "0x4b800000",
+   "from_q_on_in_range": "0x4b800000",
+   "range_checked": "[2^22, 2^30) exhaustive; above, 1/q only decreases"
+  },
+  "1+u == 1 (u = 2/q)": {
+   "first_q": "0x4c000000",
+   "from_q_on_in_range": "0x4c000000",
+   "range_checked": "[2^22, 2^30) exhaustive; above, 1/q only decreases"
+  },
+  "1+2*r == 1": {
+   "first_q": "0x4c000000",
+   "from_q_on_in_range": "0x4c000000",
+   "range_checked": "[2^22, 2^30) exhaustive; above, 1/q only decreases"
+  },
+  "r=1/q subnormal": {
+   "first_q": "0x7e800001",
+   "q": 8.507060187143942e+37,
+   "until": "max finite"
+  },
+  "u=2/q subnormal": {
+   "first_q": "0x7f000001",
+   "q": 1.7014120374287884e+38,
+   "until": "max finite"
+  },
+  "2*r subnormal": {
+   "first_q": "0x7f000002",
+   "q": 1.7014122402528844e+38,
+   "until": "max finite"
+  }
+ },
+ "monotone_check": {},
+ "oracle_subnormal_from": "0x7e000001"
+}

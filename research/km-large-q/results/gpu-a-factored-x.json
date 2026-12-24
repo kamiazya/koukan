@@ -1,0 +1,1 @@
+{"rows": 2000000, "gpu A differs from numpy A": 64890, "gpu A equals the factored form": 2000000, "gpu A differs from the factored form": 0}
