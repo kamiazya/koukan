@@ -7,8 +7,12 @@
 //! of these tests) and `t` in [0, 1]; for `pg_ks` every f32; for `pg_body` `k` in [0, 10] and `s`
 //! from 1e-5 to 10, with the bit patterns next to the floor 1e-4. NaN, ±0 and ±inf are a separate
 //! edge set. Prints the measurements of pigment-manifest.json and asserts the claims stated there.
+//!
+//! The calls of the reading through `black_box` keep a comparison at run time where the compiler
+//! would otherwise prove both sides equal and remove it.
 
 use koukan_evident_rng::pigment::{pg_body, pg_body_stable, pg_km_b, pg_km_g, pg_km_r, pg_km_stable_b, pg_km_stable_g, pg_km_stable_r, pg_ks};
+use std::hint::black_box;
 use std::thread;
 
 #[path = "common/brush_reading.rs"]
@@ -204,7 +208,7 @@ fn stable_matches_candidate_c() {
         let mut bad = 0u64;
         for b in lo..hi {
             let q = f32::from_bits(b as u32);
-            if !same(pg_body_stable(q, 1.0), refl_c_stable(q)) {
+            if !same(pg_body_stable(q, 1.0), black_box(refl_c_stable as fn(f32) -> f32)(q)) {
                 bad += 1;
             }
         }
@@ -214,7 +218,13 @@ fn stable_matches_candidate_c() {
     let ratio = |k: f32, s: f32| k / brush_orig::max(s, 1e-4);
     let mut body = body_inputs();
     body.extend(body_edges());
-    let bbad = body.iter().filter(|p| !same(pg_body_stable(p[0], p[1]), refl_c_stable(ratio(p[0], p[1])))).count();
+    let bbad = body
+        .iter()
+        .filter(|p| {
+            let q = black_box(ratio as fn(f32, f32) -> f32)(p[0], p[1]);
+            !same(pg_body_stable(p[0], p[1]), black_box(refl_c_stable as fn(f32) -> f32)(q))
+        })
+        .count();
     let edges = km_edges();
     let n = KM_GRID + KM_RANDOM;
     let kparts = par(n + edges.len() as u64, |lo, hi| {

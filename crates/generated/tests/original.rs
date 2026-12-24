@@ -3,9 +3,13 @@
 //! (`lake exe generate vectors`). Written by hand.
 //!
 //! Run with `cargo test --release` (the large loops are slow without optimization).
+//!
+//! The uses of `black_box` on the reference keep a comparison at run time where the compiler
+//! would otherwise prove both sides equal and remove it.
 
 use koukan_evident_rng as generated;
 use koukan_util::rng as reference;
+use std::hint::black_box;
 
 /// SplitMix64 from `seed`, used only to spread test inputs (written here so that the inputs
 /// do not depend on either implementation under test).
@@ -77,9 +81,9 @@ fn free_functions_equal_reference() {
         assert_eq!(generated::mix64(v), reference::mix64(v), "mix64 {v:#x}");
         assert_eq!(generated::unit_of(v).to_bits(), reference::unit_of(v).to_bits(), "unit_of {v:#x}");
         let w = v as u32;
-        assert_eq!(generated::mix32(w), reference::mix32(w), "mix32 {w:#x}");
+        assert_eq!(generated::mix32(w), black_box(reference::mix32 as fn(u32) -> u32)(w), "mix32 {w:#x}");
         let (mut a, mut b) = (w, w);
-        assert_eq!(generated::xorshift32(&mut a), reference::xorshift32(&mut b), "xorshift32 {w:#x}");
+        assert_eq!(generated::xorshift32(&mut a), black_box(reference::xorshift32 as fn(&mut u32) -> u32)(&mut b), "xorshift32 {w:#x}");
         assert_eq!(a, b);
         let (mut a, mut b) = (v, v);
         assert_eq!(generated::xorshift64(&mut a), reference::xorshift64(&mut b), "xorshift64 {v:#x}");
@@ -105,11 +109,15 @@ fn free_functions_equal_reference() {
 /// expressions of the reference implementation, by bits.
 #[test]
 fn f32_tails_exhaustive() {
+    let tails = |u: u32| {
+        let unit = (u >> 8) as f32 * (1.0 / 16_777_216.0);
+        [unit, unit * 2.0 - 1.0]
+    };
     for v in 0u32..(1 << 24) {
         let u = (v << 8) | (v.wrapping_mul(0x9e37_79b9) >> 24);
-        let unit = (u >> 8) as f32 * (1.0 / 16_777_216.0);
+        let [unit, signed] = black_box(tails as fn(u32) -> [f32; 2])(u);
         assert_eq!(generated::xoshiro128pp_unit_f32(u).to_bits(), unit.to_bits(), "unit {u:#x}");
-        assert_eq!(generated::xoshiro128pp_signed_f32(u).to_bits(), (unit * 2.0 - 1.0).to_bits(), "signed {u:#x}");
+        assert_eq!(generated::xoshiro128pp_signed_f32(u).to_bits(), signed.to_bits(), "signed {u:#x}");
     }
     for n in 0u32..(1 << 16) {
         let expected = f32::from(n as u16) / 65_536.0;
