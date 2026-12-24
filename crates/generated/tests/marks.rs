@@ -201,6 +201,66 @@ fn marks_match_reading() {
     assert!(fails.is_empty(), "generated marks differ from the reading: {fails:?}");
 }
 
+/// `soft` of `outline_soft_boundary` where the f32 precondition of `smoothstep(-soft, 0.0, sd)`,
+/// `0 + soft > 0`, fails: +0 and -0.
+const OUTLINE_SOFT_FAILS: [u32; 2] = [0x0000_0000, 0x8000_0000];
+
+/// `soft > 0` that the random inputs (multiples of 2^-24) and the edge rows of `marks_match_reading`
+/// do not reach: the smallest and largest subnormal, the smallest normal, 2^-26 and 2^-25.
+const OUTLINE_SOFT_HOLDS: [u32; 5] = [0x0000_0001, 0x007F_FFFF, 0x0080_0000, 0x3280_0000, 0x3300_0000];
+
+/// The f32 precondition of `smoothstep(-soft, 0.0, sd)` in `cv_stroke_outline`: its rounded edges
+/// differ, `0 - (-soft) > 0`, as the generated code computes it, `0 + soft > 0`.
+fn outline_edges_differ(soft: f32) -> bool {
+    0.0 + soft > 0.0
+}
+
+/// The f32 precondition of the smoothstep of `cv_stroke_outline`, `0 + soft > 0` (its edges are
+/// `-soft` and 0, and `0 - (-soft)` is written `0 + soft`), holds for every f32 `soft` in
+/// [-1, 1] exactly when `soft > 0`. On `cv_stroke_outline(u, 0, 1, 2, soft, 0, 0, 0.3)`, where
+/// `sd = |u| - 2`, at `soft` in `OUTLINE_SOFT_FAILS` and `OUTLINE_SOFT_HOLDS` and `u` around 2: the
+/// generated function equals the reading bit for bit (NaN: both NaN), and is NaN exactly at
+/// `sd = 0` with `soft = ±0`; with `soft > 0` it is 0 at `sd = 0`, and with `soft <= 2^-25` a hard
+/// 1 below and 0 above.
+#[test]
+fn outline_soft_boundary() {
+    let wrong: u64 = par(1 << 32, |lo, hi| {
+        (lo..hi)
+            .filter(|&b| {
+                let w = f32::from_bits(b as u32);
+                (-1.0..=1.0).contains(&w) && outline_edges_differ(w) != (w > 0.0)
+            })
+            .count() as u64
+    })
+    .into_iter()
+    .sum();
+    assert_eq!(wrong, 0, "0 + soft > 0 differs from soft > 0");
+    let softs = OUTLINE_SOFT_FAILS.iter().chain(&OUTLINE_SOFT_HOLDS);
+    let (mut n, mut nan) = (0u64, 0u64);
+    for &w in softs {
+        let soft = f32::from_bits(w);
+        for u in [2.0f32, -2.0, 1.999, 2.001, f32::from_bits(0x3FFF_FFFF), f32::from_bits(0x4000_0001), 0.0, 3.0] {
+            let g = cv_stroke_outline(u, 0.0, 1.0, 2.0, soft, 0.0, 0.0, 0.3);
+            let o = orig::cv_stroke_outline(u, 0.0, 1.0, 2.0, soft, 0.0, 0.0, 0.3);
+            assert!(same(g, o), "cv_stroke_outline at u = {u:?}, soft {w:08x}: generated {g:?}, reading {o:?}");
+            let at_zero = u.abs() == 2.0;
+            assert_eq!(g.is_nan(), at_zero && !outline_edges_differ(soft), "cv_stroke_outline at u = {u:?}, soft {w:08x} = {g:?}");
+            if soft > 0.0 && at_zero {
+                assert_eq!(g.to_bits(), 0, "cv_stroke_outline at u = {u:?}, soft {w:08x} = {g:?}");
+            }
+            if soft <= f32::from_bits(0x3300_0000) && !at_zero {
+                let want = if u.abs() < 2.0 { 1.0f32 } else { 0.0 };
+                assert_eq!(g.to_bits(), want.to_bits(), "cv_stroke_outline at u = {u:?}, soft {w:08x} = {g:?}");
+            }
+            n += 1;
+            nan += u64::from(g.is_nan());
+        }
+    }
+    println!("marks outline soft boundary: {n} inputs equal the reading, {nan} NaN (sd = 0 with soft = +0 or -0)");
+    assert_eq!(n, 56);
+    assert_eq!(nan, 4);
+}
+
 /// The composed `cv_stroke_paint` equals the reading of the original with the model's choices
 /// (`pow(w, 2.0)` as `w * w`, `exp` as evidentc's program with the clamp at 87) bit for bit, and
 /// is within `MAX_PAINT_ABS` of the reading with Rust's `powf` and `exp`; both against the same

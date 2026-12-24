@@ -25,8 +25,11 @@ literal and operation. The built-ins are written as in the existing kernels:
 * `smoothstep(lo, hi, x)` as `u = clamp((x - lo) / (hi - lo), 0, 1)`, then `(u · u) · (3 - 2 u)`,
   with `KoukanEvident.Brush.clamp01` and `cubicR` (GAPS.md 35).
 
-WGSL leaves `smoothstep` indeterminate when `lo ≥ hi`, that is for `soft ≤ 0`; the formula is
-defined there (`nan_at_half` shows a NaN it gives at `soft = 0`).
+WGSL leaves `smoothstep` indeterminate when `lo ≥ hi`. Over the real numbers that is `soft ≤ 0`;
+in `f32` the edges are rounded, and under `Binary32.rne` both are `0.5` for every
+`0 < soft ≤ 2^-26` as well (tested, not proved: `rounded_edges_threshold` in
+`crate/tests/print.rs`). The formula is defined there and gives NaN where `fract(s) = 1/2`;
+`nan_at_half` proves one such NaN, at `soft = 0`.
 
 This module depends on Lean core and evidentc only (no mathlib).
 -/
@@ -115,7 +118,9 @@ theorem ends :
   native_decide
 
 /-- Claim `nan_at_half`: at `soft = 0` the formula is NaN where `fract(s) = 1/2`, here
-`print_steps(1/8, 4, 0)` (`s = 1/2`, `0 / 0` in the `smoothstep`). -/
+`print_steps(1/8, 4, 0)` (`s = 1/2`, `0 / 0` in the `smoothstep`). About `soft = 0` only: the same
+NaN occurs wherever the rounded edges coincide and `fract(s) = 1/2`, and the formula gives 0 or 1
+elsewhere (claim `edges_f32_precondition`). -/
 theorem nan_at_half :
     Binary32.isNaN (stepsR Binary32.rne (Brush.frac 1 3) (Binary32.rne.ofDecimal 4 0)
       (Binary32.rne.ofDecimal 0 0)) = true := by
