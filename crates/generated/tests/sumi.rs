@@ -73,6 +73,9 @@ fn k_is_rust_ln_of_the_quotient() {
     }
 }
 
+/// The number of v outside [0, 1] in the vectors (`sumiEdges` of the generator).
+const EDGE_V: usize = 38;
+
 /// The Lean model's bits (Binary32.rne, compiled Lean) equal the generated Rust's.
 #[test]
 fn model_vectors_equal_generated() {
@@ -86,7 +89,7 @@ fn model_vectors_equal_generated() {
         assert_eq!(format!("{:08x}", got.to_bits()), f[5], "line {line}");
         n += 1;
     }
-    assert_eq!(n, 3 * 2 * 513);
+    assert_eq!(n, 3 * 2 * (513 + EDGE_V));
     println!("sumi model vectors: {n} equal");
 }
 
@@ -290,5 +293,145 @@ fn line_on_random_inputs() {
             at
         );
         assert!(max <= MAX_ULP_ORIGINAL_LINE, "channel {}: beyond {MAX_ULP_ORIGINAL_LINE} ULP", c.name);
+    }
+}
+
+/// `exp_ir(87)`, the transmittance from `(-v) * K = 87` on (found by evaluating the generated
+/// code at v = -1e6; asserted in `ink_every_f32_v`, finite and above 6e37).
+fn top(c: &Channel) -> f32 {
+    (c.generated)(1.0, 1.0, -1.0e6)
+}
+
+/// Counts of the cases of `ink_every_f32_v`, over the bit patterns of one range of v.
+#[derive(Default, Clone, Copy)]
+struct Cases {
+    /// -87 < a < 87: T finite and positive.
+    inside: u64,
+    /// a >= 87: T is exp_ir(87).
+    top: u64,
+    /// a <= -87 and v not a NaN: the result is +0.
+    below: u64,
+    /// v a NaN: the result is +0.
+    nan: u64,
+}
+
+fn cases(c: &Channel, lo: u64, hi: u64) -> Cases {
+    let k = f32::from_bits(c.k_bits);
+    let top = top(c);
+    let mut n = Cases::default();
+    for b in lo..hi {
+        let b = b as u32;
+        let v = f32::from_bits(b);
+        // The exponent, computed as the generated code computes it.
+        let a = (-v) * k;
+        let one = (c.generated)(1.0, 1.0, v);
+        let big = (c.generated)(f32::MAX, f32::MAX, v);
+        let zero = (c.generated)(0.0, 0.0, v);
+        for r in [one, big, zero] {
+            assert!(!r.is_nan() && r.to_bits() >> 31 == 0, "channel {}: v = {b:#010x} gives {:#010x}", c.name, r.to_bits());
+        }
+        if -87.0 < a {
+            // With paper = wash = 1 the result is T itself (1 * 1 = 1, 1 * T = T).
+            assert!(one.is_finite() && one > 0.0, "channel {}: v = {b:#010x}: T = {one}", c.name);
+            assert_eq!(big, f32::INFINITY, "channel {}: v = {b:#010x}", c.name);
+            assert_eq!(zero.to_bits(), 0, "channel {}: v = {b:#010x}", c.name);
+            if a < 87.0 {
+                n.inside += 1;
+            } else {
+                assert_eq!(one.to_bits(), top.to_bits(), "channel {}: v = {b:#010x}", c.name);
+                n.top += 1;
+            }
+        } else {
+            for r in [one, big, zero] {
+                assert_eq!(r.to_bits(), 0, "channel {}: v = {b:#010x}", c.name);
+            }
+            if v.is_nan() {
+                n.nan += 1;
+            } else {
+                n.below += 1;
+            }
+        }
+        if b <= ONE_BITS {
+            // v in [0, 1]: the clamp changes nothing (KoukanEvident.Sumi.ink_of_within).
+            assert!(-87.0 < a && a < 87.0, "channel {}: v = {b:#010x}, a = {a}", c.name);
+        }
+    }
+    n
+}
+
+/// Every f32 bit pattern v (2^32 per channel, NaNs included). With paper = wash = 1 the result is
+/// the transmittance T(v): with a = (-v) * K_c, it is finite and positive where -87 < a (the
+/// premise of the Lean theorem KoukanEvident.Sumi.ink_not_negative), exp_ir(87) from a = 87 on,
+/// and +0 where -87 < a is false, NaN v included (ink_zero_below, ink_of_nan); on v in [0, 1],
+/// -87 < a < 87 (the premise of ink_of_within). With paper = wash = f32::MAX (paper * wash =
+/// +inf) and with paper = wash = 0 the result is +inf or +0 where -87 < a and +0 elsewhere. No
+/// result is a NaN or has its sign bit set.
+#[test]
+fn ink_every_f32_v() {
+    const THREADS: u64 = 4;
+    const ALL: u64 = 1 << 32;
+    for c in &CHANNELS {
+        let t = top(c);
+        assert!(t.is_finite() && t > 6.0e37, "channel {}: exp_ir(87) = {t}", c.name);
+        let n = thread::scope(|sc| {
+            let hs: Vec<_> = (0..THREADS)
+                .map(|i| sc.spawn(move || cases(c, ALL * i / THREADS, ALL * (i + 1) / THREADS)))
+                .collect();
+            hs.into_iter().map(|h| h.join().unwrap()).fold(Cases::default(), |a, b| Cases {
+                inside: a.inside + b.inside,
+                top: a.top + b.top,
+                below: a.below + b.below,
+                nan: a.nan + b.nan,
+            })
+        });
+        println!(
+            "sumi {} every f32 v: {} with -87 < a < 87, {} with a >= 87 (T = exp_ir(87) = {t:e}), {} with a <= -87 (+0), {} NaN (+0)",
+            c.name, n.inside, n.top, n.below, n.nan
+        );
+        assert_eq!(n.inside + n.top + n.below + n.nan, ALL);
+        assert_eq!(n.nan, 2 * ((1 << 23) - 1));
+    }
+}
+
+/// The edges of the clamp and of the old wrapping, with paper = wash = 1, per channel: the v
+/// where the bit construction of exp used to give its first +inf and its first negative value for
+/// each channel (about -27.22 and -27.64 for red, -27.99 and -28.43 for green, -30.71 and -31.19
+/// for blue), or a NaN (from 3.7554052e12 for red), the infinities, the largest and smallest
+/// normal and subnormal numbers, and NaNs. Expected: +0 above about 26.79 / 27.55 / 30.23 (r, g,
+/// b), exp_ir(87) below about -26.79 / -27.55 / -30.23, +0 for a NaN, and a finite positive value
+/// at the other channels' thresholds that lie inside the clamp.
+#[test]
+fn ink_edge_points() {
+    // The first +inf and the first negative value of the earlier program, per channel.
+    const OWN: [[u32; 2]; 3] = [[0xc1d9_bd3c, 0xc1dd_27bb], [0xc1df_e8a7, 0xc1e3_6bee], [0xc1f5_aa30, 0xc1f9_84b6]];
+    for (i, c) in CHANNELS.iter().enumerate() {
+        let t = top(c).to_bits();
+        let zero = 0u32;
+        let one = 0x3f80_0000u32;
+        let points: [(u32, u32); 14] = [
+            (0x545a_97e5, zero), // 3.7554050e12
+            (0x545a_97e6, zero), // 3.7554052e12
+            (0x5f00_0000, zero), // 9.22e18
+            (0x7f80_0000, zero), // +inf
+            (0xff80_0000, t), // -inf
+            (0x7f7f_ffff, zero), // f32::MAX
+            (0xff7f_ffff, t), // -f32::MAX
+            (0x7fc0_0000, zero), // NaN
+            (0xffc0_0000, zero), // NaN with the sign bit
+            (0x7f80_0001, zero), // signalling NaN
+            (0x0080_0000, one), // the smallest normal: T = 1
+            (0x8080_0000, one),
+            (0x0000_0001, one), // the smallest subnormal
+            (0x8000_0001, one),
+        ];
+        for (v, want) in points.into_iter().chain(OWN[i].map(|v| (v, t))) {
+            let got = (c.generated)(1.0, 1.0, f32::from_bits(v)).to_bits();
+            assert_eq!(got, want, "channel {}: v = {v:#010x} gives {got:#010x}", c.name);
+        }
+        // The other channels' thresholds lie inside the clamp for this channel or above it.
+        for v in OWN.iter().enumerate().filter(|&(j, _)| j != i).flat_map(|(_, p)| *p) {
+            let got = (c.generated)(1.0, 1.0, f32::from_bits(v));
+            assert!(got.is_finite() && got > 0.0 && got.to_bits() <= t, "channel {}: v = {v:#010x} gives {got}", c.name);
+        }
     }
 }

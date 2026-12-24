@@ -113,9 +113,9 @@
     "generated/sumi": {
       "source": "src/sumi.wesl",
       "functions": {
-        "sumi_ink_b": {"static": {"f32.add": 8, "f32.bitcast_from_u32": 1, "f32.mul": 14, "f32.neg": 1, "f32.sub": 3, "f32.trunc": 1, "u32.from_f32": 1, "u32.shl": 1}, "calls": {}, "expressions": 30, "lanes": 30},
-        "sumi_ink_g": {"static": {"f32.add": 8, "f32.bitcast_from_u32": 1, "f32.mul": 14, "f32.neg": 1, "f32.sub": 3, "f32.trunc": 1, "u32.from_f32": 1, "u32.shl": 1}, "calls": {}, "expressions": 30, "lanes": 30},
-        "sumi_ink_r": {"static": {"f32.add": 8, "f32.bitcast_from_u32": 1, "f32.mul": 14, "f32.neg": 1, "f32.sub": 3, "f32.trunc": 1, "u32.from_f32": 1, "u32.shl": 1}, "calls": {}, "expressions": 30, "lanes": 30}
+        "sumi_ink_b": {"static": {"f32.add": 8, "f32.bitcast_from_u32": 1, "f32.lt": 3, "f32.mul": 14, "f32.neg": 1, "f32.select": 3, "f32.sub": 3, "f32.trunc": 1, "u32.from_f32": 1, "u32.shl": 1}, "calls": {}, "expressions": 36, "lanes": 36},
+        "sumi_ink_g": {"static": {"f32.add": 8, "f32.bitcast_from_u32": 1, "f32.lt": 3, "f32.mul": 14, "f32.neg": 1, "f32.select": 3, "f32.sub": 3, "f32.trunc": 1, "u32.from_f32": 1, "u32.shl": 1}, "calls": {}, "expressions": 36, "lanes": 36},
+        "sumi_ink_r": {"static": {"f32.add": 8, "f32.bitcast_from_u32": 1, "f32.lt": 3, "f32.mul": 14, "f32.neg": 1, "f32.select": 3, "f32.sub": 3, "f32.trunc": 1, "u32.from_f32": 1, "u32.shl": 1}, "calls": {}, "expressions": 36, "lanes": 36}
       }
     },
     "generated/color": {
@@ -224,10 +224,10 @@
       "kernel": "sumi ink (ENTRY_SUMI / ENTRY_SUMI_ORIGINAL)",
       "module": "sumi",
       "original": {"roots": ["original_ink"], "functions": ["original_ink"], "total": {"static": {"f32.neg": 1, "vec3<f32>.exp": 1, "vec3<f32>.mul": 3}, "calls": {}, "expressions": 5, "lanes": 13}},
-      "generated": {"roots": ["sumi_ink_r", "sumi_ink_g", "sumi_ink_b"], "functions": ["sumi_ink_b", "sumi_ink_g", "sumi_ink_r"], "total": {"static": {"f32.add": 24, "f32.bitcast_from_u32": 3, "f32.mul": 42, "f32.neg": 3, "f32.sub": 9, "f32.trunc": 3, "u32.from_f32": 3, "u32.shl": 3}, "calls": {}, "expressions": 90, "lanes": 90}},
-      "lanes_generated_over_original": 6.923,
-      "expressions_generated_over_original": 18.000,
-      "generated_more": {"f32.add": "24 > 0", "f32.bitcast_from_u32": "3 > 0", "f32.mul": "42 > 0", "f32.neg": "3 > 1", "f32.sub": "9 > 0", "f32.trunc": "3 > 0", "u32.from_f32": "3 > 0", "u32.shl": "3 > 0"},
+      "generated": {"roots": ["sumi_ink_r", "sumi_ink_g", "sumi_ink_b"], "functions": ["sumi_ink_b", "sumi_ink_g", "sumi_ink_r"], "total": {"static": {"f32.add": 24, "f32.bitcast_from_u32": 3, "f32.lt": 9, "f32.mul": 42, "f32.neg": 3, "f32.select": 9, "f32.sub": 9, "f32.trunc": 3, "u32.from_f32": 3, "u32.shl": 3}, "calls": {}, "expressions": 108, "lanes": 108}},
+      "lanes_generated_over_original": 8.308,
+      "expressions_generated_over_original": 21.600,
+      "generated_more": {"f32.add": "24 > 0", "f32.bitcast_from_u32": "3 > 0", "f32.lt": "9 > 0", "f32.mul": "42 > 0", "f32.neg": "3 > 1", "f32.select": "9 > 0", "f32.sub": "9 > 0", "f32.trunc": "3 > 0", "u32.from_f32": "3 > 0", "u32.shl": "3 > 0"},
       "original_more": {"vec3<f32>.exp": "1 > 0", "vec3<f32>.mul": "3 > 0"}
     },
     {
