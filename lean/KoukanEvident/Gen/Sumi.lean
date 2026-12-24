@@ -33,7 +33,7 @@ def sumiWeslModule : String :=
 /-- `sumi c paper wash v result`: the model's bits (`Binary32.rne`) for each channel, on 513
 values of `v` spread over the bit patterns of `[0, 1]` (`i · 0x3F800000 / 512`), with the
 original's paper constant of the channel and `wash` = 1 and 0.3. -/
-def sumiVectorLines : List String :=
+def sumiVectorLines (_ : Unit) : List String :=
   channels.flatMap fun c =>
     let paper := Binary32.rne.ofDecimal c.paperM c.constE
     let k := Binary32.rne.ofDecimal c.kM c.kE

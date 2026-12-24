@@ -30,7 +30,7 @@ def skyWeslModule : String :=
   bandWgsl.print ++ "\n\n" ++ nmWgsl.print ++ "\n"
 
 /-- `band k bits`: the model's binary32 bits (round to nearest even) of each band. -/
-def skyVectorLines : List String :=
+def skyVectorLines (_ : Unit) : List String :=
   (List.range 10).map fun k => s!"band {k} {(bandBits k).toNat}"
 
 example := @skyPrograms_checked

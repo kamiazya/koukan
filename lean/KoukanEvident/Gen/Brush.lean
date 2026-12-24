@@ -30,7 +30,7 @@ def brushWeslModule : String :=
 
 /-- `brush <function> <arguments> <result>` in hex bits: the model's results under
 `Binary32.rne` (`liftR`, `widthR`) on grids (see `crate/tests/brush.rs`). -/
-def brushVectorLines : List String :=
+def brushVectorLines (_ : Unit) : List String :=
   let line (n : String) (args : List (BitVec 32)) (r : BitVec 32) : String :=
     s!"brush {n} {" ".intercalate (args.map hex32)} {hex32 r}"
   let speeds := (List.range 33).map fun i => colorArg i 5

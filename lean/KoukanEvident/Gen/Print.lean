@@ -31,7 +31,7 @@ def printWeslModule : String :=
 `Binary32.rne` (`stepsR`) on a grid (see `crate/tests/print.rs`): `l` in `{0, 1/64, ..., 1}` and
 `-0`, `1.5`, `-0.25`, `±inf`, NaN; `steps` in `{3, 4, 5, 6, 8}`; `soft` in
 `{0, 1/64, 1/16, 1/8, 1/4, 15/32}` (2130 lines). -/
-def printVectorLines : List String :=
+def printVectorLines (_ : Unit) : List String :=
   let ls := (List.range 65).map (fun i => colorArg i 6) ++
     [0x80000000, colorArg 3 1, colorArg 1 2 true, 0x7F800000, 0xFF800000, 0x7FC00000]
   let steps := [3, 4, 5, 6, 8].map fun n => colorArg n 0

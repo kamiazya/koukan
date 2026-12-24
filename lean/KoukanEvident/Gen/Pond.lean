@@ -33,7 +33,7 @@ def pondWeslModule : String :=
 model's results under `Binary32.rne` on a grid (see `crate/tests/pond.rs`): colour components in
 `{0, 1/4, 1/2, 1}`, `p` in `{(0, 0), (517.25, 1033.5)}`, `(pond_x, pond_y)` in
 `{(1/2, 1), (1, 24)}`, `night` in `{0, 1}`; three functions (1536 lines). -/
-def pondVectorLines : List String :=
+def pondVectorLines (_ : Unit) : List String :=
   let cs := [colorArg 0 0, colorArg 1 2, colorArg 1 1, colorArg 1 0]
   let ps := [(colorArg 0 0, colorArg 0 0), (colorArg 2069 2, colorArg 2067 1)]
   let ws := [(colorArg 1 1, colorArg 1 0), (colorArg 1 0, colorArg 24 0)]

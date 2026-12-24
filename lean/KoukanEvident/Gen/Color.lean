@@ -46,7 +46,7 @@ def cbrtArgs : List (BitVec 32) :=
 
 /-- `color <function> <arguments> <result>` in hex bits: the model's results under
 `Binary32.rne` on grids of each function (see `crate/tests/color.rs`). -/
-def colorVectorLines : List String :=
+def colorVectorLines (_ : Unit) : List String :=
   let unit := colorGrid 9 3 0
   let lab := colorGrid 9 4 0
   let ab := colorGrid 9 4 0 |>.map (fun b => Binary32.rne.sub b (Binary32.rne.ofDecimal 25 2))

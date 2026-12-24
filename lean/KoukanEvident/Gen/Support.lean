@@ -55,12 +55,14 @@ def resolvedEvidentcRev : IO String := do
 
 /-- The four commands of an area, `<area>-rust`, `-wesl`, `-manifest` and `-vectors`, each with
 the action that prints its output and returns the exit code. `Main` dispatches on the names and
-prints them as its usage. -/
+prints them as its usage. The vectors are a function of `Unit` run by
+`IO.lazyPure`: a constant, or `vectorLines ()` in the loop, would be computed at every start of the
+generator, whatever the command. -/
 def areaCommands (area rustModule weslModule : String) (manifest : String → String)
-    (vectorLines : List String) : List (String × IO UInt32) := [
+    (vectorLines : Unit → List String) : List (String × IO UInt32) := [
   (s!"{area}-rust", do IO.print rustModule; pure 0),
   (s!"{area}-wesl", do IO.print weslModule; pure 0),
   (s!"{area}-manifest", do IO.println (manifest (← resolvedEvidentcRev)); pure 0),
   (s!"{area}-vectors", do
-    for l in vectorLines do IO.println l
+    for l in ← IO.lazyPure vectorLines do IO.println l
     pure 0)]
