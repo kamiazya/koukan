@@ -644,7 +644,7 @@ step_gpu() {
   fi
   cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml --target-dir out/target \
     --features gpu-test --test gpu -- --nocapture 2>&1 | tee out/gpu.txt | grep -E '^adapter|^gpu |test result'
-  grep -q 'test result: ok. 12 passed' out/gpu.txt
+  grep -q 'test result: ok. 14 passed' out/gpu.txt
 }
 
 step_gpu_neg() {
@@ -765,6 +765,22 @@ step_gpu_neg() {
     grep -q "beyond the tolerance from the generated Rust: \[\"$bad\"\]" "out/neg-gpu-$name.txt" \
       || { cat "out/neg-gpu-$name.txt"; echo "GPU negative control $name: the failure does not name $bad alone" >&2; exit 1; }
     echo "GPU negative control $name: detected ($(grep -E "^gpu $kernel generated-gpu-vs-cpu $bad:" "out/neg-gpu-$name.txt" | sed -E 's/.*: ([0-9]+ words, [0-9]+ mismatched).*/\1/'))"
+  done
+  echo "== GPU negative controls of the tests on further inputs"
+  # test | variable | changed module, written above | the line that must report mismatches
+  fmutants=(
+    "sumi_points_on_gpu|SUMI_WESL|sumi-k|sumi-points"
+    "vignette_radius_fine_on_gpu|GRADING_WESL|grading-vignette|grading-fine generated-gpu-vs-cpu vignette_radius"
+  )
+  for m in "${fmutants[@]}"; do
+    IFS='|' read -r t var name line <<< "$m"
+    if env "$var=$PWD/out/neg-gpu-$name.wesl" cargo test --release --locked --offline --manifest-path crates/generated/Cargo.toml \
+      --target-dir out/target --features gpu-test --test gpu "$t" -- --exact --nocapture > "out/neg-gpu-$t.txt" 2>&1; then
+      echo "GPU negative control $t: the GPU test passed on the changed WESL" >&2; exit 1
+    fi
+    grep -qE "^gpu $line: [0-9]+ words, [1-9][0-9]* mismatched" "out/neg-gpu-$t.txt" && grep -q 'ULP from the generated Rust' "out/neg-gpu-$t.txt" \
+      || { cat "out/neg-gpu-$t.txt"; echo "GPU negative control $t: it did not fail on the distance" >&2; exit 1; }
+    echo "GPU negative control $t: detected ($(sed -nE "s/^gpu $line: ([0-9]+ words, [0-9]+ mismatched, max [0-9]+ ULP).*/\1/p" "out/neg-gpu-$t.txt"))"
   done
   echo "== GPU print negative control"
   # One function only, so there is no function that must report no mismatch.

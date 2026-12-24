@@ -558,6 +558,71 @@ fn sumi_on_gpu() {
     assert_eq!(bad, 0, "GPU sumi ink differs from the generated Rust");
 }
 
+/// The two `v` in [0, 1] of `sumi_points_on_gpu`, as f32 bit patterns: about 0.5488 and 0.1204.
+/// `sumi_on_gpu` tests neither.
+const SUMI_POINTS: [u32; 2] = [0x3F0C_7E05, 0x3DF6_A13E];
+
+/// The tolerated distance of the generated WESL from the generated Rust at `SUMI_POINTS` on
+/// lavapipe, in ULP: the measured maximum. A measurement at two points, not a bound.
+const SUMI_POINTS_TOLERANCE_ULP: u32 = 1;
+
+/// The generated sumi ink on the GPU against the generated Rust at `SUMI_POINTS` with
+/// paper = wash = 1, where lavapipe does not give the bits of the generated Rust. Asserts
+/// `SUMI_POINTS_TOLERANCE_ULP`; only prints the comparison with the CPU reading whose first two
+/// literals, `K` and `log2 e`, are multiplied first. SUMI_WESL as in `sumi_on_gpu`.
+#[test]
+fn sumi_points_on_gpu() {
+    use koukan_evident_rng::sumi::{sumi_ink_b, sumi_ink_g, sumi_ink_r};
+    let module = match std::env::var("SUMI_WESL") {
+        Ok(path) => std::fs::read_to_string(&path).expect("cannot read SUMI_WESL"),
+        Err(_) => include_str!("../src/sumi.wesl").to_string(),
+    };
+    let one = 1f32.to_bits();
+    let input: Vec<u32> = SUMI_POINTS.iter().flat_map(|&v| [one, one, v]).collect();
+    let each = |f: &dyn Fn(f32) -> [f32; 3]| -> Vec<u32> {
+        SUMI_POINTS
+            .iter()
+            .flat_map(|&v| f(f32::from_bits(v)).map(f32::to_bits))
+            .collect()
+    };
+    let cpu = each(&|v| {
+        [
+            sumi_ink_r(1.0, 1.0, v),
+            sumi_ink_g(1.0, 1.0, v),
+            sumi_ink_b(1.0, 1.0, v),
+        ]
+    });
+    let regrouped = each(&|v| {
+        [3.2470467f32, 3.1575754, 2.8779492].map(|k_c| {
+            let x = -v * k_c;
+            let t = -v * (k_c * std::f32::consts::LOG2_E) + 127.5;
+            let k = t.trunc() - 127.0;
+            let r = (x - k * 0.693_145_75) - k * 0.000_001_428_606_8;
+            let c = [
+                1.0 / 5040.0,
+                1.0 / 720.0,
+                1.0 / 120.0,
+                1.0 / 24.0,
+                1.0 / 6.0,
+                0.5,
+                1.0,
+                1.0f32,
+            ];
+            c[1..].iter().fold(c[0], |p, c| c + r * p) * f32::from_bits((t as u32) << 23)
+        })
+    });
+    let n = SUMI_POINTS.len();
+    let gpu = Gpu::new().run(
+        &format!("{module}\n{ENTRY_HEADER}\n{ENTRY_SUMI}"),
+        &input,
+        n,
+        3 * n,
+    );
+    let max = report_ulp("sumi-points", &input, &gpu, &cpu);
+    report_ulp("sumi-points-vs-regrouped-cpu", &input, &gpu, &regrouped);
+    assert!(max <= SUMI_POINTS_TOLERANCE_ULP, "GPU sumi ink beyond {SUMI_POINTS_TOLERANCE_ULP} ULP from the generated Rust at the two points");
+}
+
 /// Speed of the generated sumi ink (src/sumi.wesl) against the original line
 /// (tests/sumi_original.wgsl) on the GPU, on the random inputs of `sumi_on_gpu` (2^20 pixels):
 /// the median over 31 dispatches of the time from submitting one dispatch to the end of the
@@ -1154,6 +1219,71 @@ fn grading_on_gpu() {
         failed.push("vignette_aspect");
     }
     assert!(failed.is_empty(), "GPU grading beyond the tolerance from the generated Rust: {failed:?}");
+}
+
+/// The tolerated distance of the generated `vignette_radius` from the generated Rust on lavapipe
+/// on the inputs of `vignette_radius_fine_on_gpu`, in ULP: the measured maximum. A measurement on
+/// these inputs, not a bound.
+const VIGNETTE_RADIUS_FINE_TOLERANCE_ULP: u32 = 4;
+
+/// `vignette_radius` on the GPU against the generated Rust on 2^20 random (roundness, feather) in
+/// [0, 1)^2 on the grid 2^-24. The inputs of `grading_on_gpu` are on the grid 2^-15, where the two
+/// are equal; on this grid they are not. Asserts `VIGNETTE_RADIUS_FINE_TOLERANCE_ULP`; only prints
+/// the comparison with the CPU reading that computes `1 - (1 + 4 (1 - feather))` as
+/// `-4 (1 - feather)`. GRADING_WESL as in `grading_on_gpu`.
+#[test]
+fn vignette_radius_fine_on_gpu() {
+    let module = match std::env::var("GRADING_WESL") {
+        Ok(path) => std::fs::read_to_string(&path).expect("cannot read GRADING_WESL"),
+        Err(_) => include_str!("../src/grading.wesl").to_string(),
+    };
+    let unit = |w: u32| (w >> 8) as f32 * (1.0 / 16_777_216.0);
+    let n = 1 << 20;
+    let x: Vec<[f32; 2]> = words(&spread(0x7261_6469, n))
+        .chunks_exact(2)
+        .map(|w| [unit(w[0]), unit(w[1])])
+        .collect();
+    // mid_point, width and height are not used by vignette_radius.
+    let input: Vec<u32> = x
+        .iter()
+        .flat_map(|[r, f]| [0, r.to_bits(), f.to_bits(), 1, 1])
+        .collect();
+    let out = Gpu::new().run(
+        &format!("{module}\n{ENTRY_HEADER}\n{VIGNETTE_ENTRY}"),
+        &input,
+        n,
+        3 * n,
+    );
+    let gpu: Vec<f32> = out.chunks_exact(3).map(|c| f32::from_bits(c[1])).collect();
+    let cpu: Vec<f32> = x
+        .iter()
+        .map(|&[r, f]| koukan_evident_rng::grading::vignette_radius(r, f))
+        .collect();
+    let regrouped: Vec<f32> = x
+        .iter()
+        .map(|&[r, f]| {
+            let oval = (if r < 0.5 { r } else { 0.5 }) * 2.0;
+            let rnd = (1.0 - oval) * 6.0 + oval;
+            rnd * ((1.0 + 4.0 * (1.0 - f)) + (-4.0 * (1.0 - f)) * oval.sqrt())
+        })
+        .collect();
+    let stats = report_named(
+        "grading-fine generated-gpu-vs-cpu",
+        &["vignette_radius"],
+        &gpu,
+        &cpu,
+    );
+    report_named(
+        "grading-fine generated-gpu-vs-regrouped-cpu",
+        &["vignette_radius"],
+        &gpu,
+        &regrouped,
+    );
+    let tol = VIGNETTE_RADIUS_FINE_TOLERANCE_ULP;
+    assert!(
+        stats[0].1 <= tol,
+        "GPU vignette_radius beyond {tol} ULP from the generated Rust on the fine inputs"
+    );
 }
 
 /// The compute entry of a stroke-mark kernel: item `i` reads `inw` arguments `a0, a1, ...` from

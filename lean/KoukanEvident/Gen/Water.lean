@@ -123,7 +123,7 @@ def waterClaims : List Claim := [
   ⟨"rust_semantics_faithful", .assumed, "Rust reference (indexing, assignment, as-casts, for loops over ranges, u32 wrapping_add and wrapping_mul, f32 arithmetic and literals)",
     "Evidentc.Rust.FIndexedFnDef.run agrees with rustc on the emitted subset; f32 +, -, * are IEEE 754 binary32 with round to nearest even and are not fused. Rust does not fix the bits of a NaN result (see nan_bits)"⟩,
   ⟨"wgsl_semantics_faithful", .assumed, "WGSL specification (§ 8.8, § 6.5.7, § 9.4.4, § 15.7.4)",
-    "Evidentc.Wgsl.FIndexedFnDef.run agrees with WGSL on the emitted subset over some binary32 interface; WGSL's +, -, * are rounded up or down, subnormals may be flushed, NaN and infinities are not guaranteed, so WGSL does not fix the bits a GPU computes"⟩,
+    "Evidentc.Wgsl.FIndexedFnDef.run agrees with WGSL on the emitted subset over some binary32 interface, on an implementation that evaluates the operations as written, without reassociation or fusion (GAPS.md 33); WGSL's +, -, * are rounded up or down, subnormals may be flushed, NaN and infinities are not guaranteed, so WGSL does not fix the bits a GPU computes"⟩,
   ⟨"printers_faithful", .assumed, "none: the evidentc printers are not proven to print text that parses back to the same AST",
     "the printed water_tick (src/water.rs, src/water.wesl) is the AST the proofs are about; check.sh only compiles and validates it"⟩,
   ⟨"model_matches_generated", .tested, "crate/tests/water.rs generated_matches_model_vectors, against `lake exe generate water-vectors` (the IR program evaluated by compiled Lean in binary32 with round to nearest even)",
