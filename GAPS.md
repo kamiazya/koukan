@@ -961,9 +961,10 @@ These come from porting both functions of koukan-art's `brush.wgsl` (`cv_stroke_
   `native_decide`), so no result changed;
 * reassociation (item 33, takakazu #443): on lavapipe, the generated `grading_in` and
   `white_balance` differ from the generated Rust by up to 1.606e-6, `vignette_aspect` by one
-  ULP of 16384 after a cancellation; the brush stroke, `grading_out`, `vignette_mid_point` and
-  `vignette_radius` agree bit for bit. Whether lavapipe fuses or reassociates here is not
-  isolated.
+  ULP of 16384 after a cancellation; the brush stroke and `grading_out` agree bit for bit, and so do
+  `vignette_mid_point` and `vignette_radius` on 2^20 random inputs on the grid 2^-15, not tested
+  on every `f32` (`vignette_radius` differs on a finer grid; README, Measurements). Whether lavapipe fuses or
+  reassociates here is not isolated.
 
 ## 35. No `mix` or `smoothstep` with a fixed formula
 
@@ -1057,8 +1058,8 @@ the port generates the parts around them (`cv_stroke_paint_along`, `_exponent`, 
 `_start_heap`, `_end_heap`, `_compose`) and every caller composes them with the target's `pow` and
 `sin`, in Rust and in WGSL alike. Tested: the composition with Rust's `powf` and `sin` equals the
 reading of the original with the model's choices bit for bit on 15,764,801 inputs; on lavapipe each
-generated part equals the generated Rust bit for bit. The composition itself is outside every
-proof.
+generated part equals the generated Rust bit for bit on 2^20 random inputs. The composition itself
+is outside every proof.
 
 Request: an `FExpr` node for a call of a named target built-in, printed as the built-in in both
 targets and evaluated through a function supplied with the interface, so that the lowering

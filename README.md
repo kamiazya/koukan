@@ -89,7 +89,7 @@ The steps:
    fail a test.
 7. `gpu`: the GPU test on lavapipe.
 8. `gpu-neg`: GPU negative controls on lavapipe (17 changed WESL modules) that must fail with
-   mismatches only in the expected kernels.
+   mismatches only in the expected kernels; two of them must also fail the tests on further inputs.
 9. `speed`: generated / original speed (below). A measurement; it fails only if it cannot run.
 
 Needs: elan (Lean `v4.36.0`, from `lean/lean-toolchain`), Rust 1.97.1, naga-cli 30.0.2, the crates
@@ -148,7 +148,7 @@ wavelength.
 | On the 10 bands, generated vs real `K / λ⁴` within 4u relative (3u fails for band 8) | proof (`native_decide`) | `band_error_bound`, `band_error_bound_tight`; assumes Rust rounds binary32 to nearest |
 | For every f32 in 1 to 10^6 nm, CPU `rayleigh_nm` vs the real value below 9.0001u relative | assumption (argument) | the standard floating-point model |
 | Measured on every f32 in 360 to 830 nm | test | at most 7.9534u relative, 6.9529 ULP (the measured maxima, rounded up) |
-| CPU vs GPU within 42 ULP on any conforming WGSL implementation | assumption (argument) | from the WGSL accuracy rules; no theorem |
+| CPU vs GPU within 42 ULP on any WGSL implementation that meets the accuracy rules, does not fuse or reassociate so as to change the operation count, and keeps intermediates normal | assumption (argument) | from the WGSL accuracy rules; no theorem |
 | CPU vs GPU on lavapipe | test | within 42 ULP on all 10,190,849 f32 in 360 to 830 nm and the 10 bands; the bands also at 0 ULP (measured distances below) |
 | Generated vs original, original built without optimization | test | all 10 bands bit-identical |
 | Generated vs original, original built with optimization | test | at most 1 ULP apart on every band (which bands differ: below); the generated code gives the model's bits in both profiles |
@@ -238,7 +238,7 @@ accurate than the original there (measurements below).
 | `from_oklab` on a 256³ grid of the Lab box of the sRGB cube; `luma` on the sRGB grid | test | bit for bit equal to the original's CPU reading; within 2.8e-6 and 9.8e-8 of the real numbers (the measured maxima, rounded up) |
 | `hash21`, `value_noise` on 2^26 points, and `value_noise(x, 0.5)` on every `f32` `x` | test | bit for bit equal to the original's CPU reading; every result in [0, 1] |
 | lavapipe evaluates the generated WGSL as written, with round to nearest even | disproved (observed, not asserted) | `from_oklab` differs from the generated Rust, while `wgsl_evalF32` and `rust_evalF32` give the two ASTs one value under round to nearest even (with the assumption that rustc computes that, tested by the model vectors); the cause (reassociation, GAPS.md 33) is an observation not in this repository |
-| Generated WESL on lavapipe vs generated Rust | test | `hash21`, `value_noise`, `luma` bit for bit; `oklab` within 2.4e-7, `from_oklab` within 9.6e-7, the cube root within 1 ULP and of the same sign (the measured maxima; how many differ: below) |
+| Generated WESL on lavapipe vs generated Rust | test | `hash21`, `value_noise`, `luma` bit for bit; `oklab` within 2.4e-7, `from_oklab` within 9.6e-7, the cube root within 1 ULP and of the same sign (the measured maxima on the tested inputs, rounded up; not a bound; how many differ: below) |
 | Other GPUs and drivers | unknown | |
 
 ### Brush stroke
@@ -286,7 +286,7 @@ and `LUMINANCE_REC2020` are not ported.
 | The original computes in glam 0.33's order, without fused multiply-add | assumption | glam's source, read by hand |
 | `grading_in`, `white_balance`, `grading_out` vs the original | test | bit for bit on 133,234,698 temperatures (every 16th f32 in [-1, 1], every 2^16-th bit pattern, the edges) |
 | Vignette parameters vs the original | test | bit for bit on 10,004,096 inputs, including NaN, sizes 0 and `u32::MAX` |
-| GPU (lavapipe) vs generated Rust | test | `grading_out`, `vignette_mid_point`, `vignette_radius` bit for bit (asserted: no mismatch); matrix entries within 1.7e-6, `vignette_aspect` within 2.0e-3 (the measured maxima, rounded up; not a bound) |
+| GPU (lavapipe) vs generated Rust | test | `grading_out` bit for bit, `vignette_mid_point` and `vignette_radius` bit for bit on 2^20 random inputs on the grid 2^-15, not tested on every `f32` (asserted: no mismatch); on 2^20 random inputs on the grid 2^-24, `vignette_radius` within 4 ULP (the measured maximum; not a bound); matrix entries within 1.7e-6, `vignette_aspect` within 2.0e-3 (the measured maxima, rounded up; not a bound) |
 | Other GPUs | unknown | |
 
 ### Stroke marks
@@ -317,7 +317,7 @@ non-integer exponent (GAPS.md 38). Six generated parts (`cv_stroke_paint_along`,
 | `cv_stroke_bend`, `cv_stroke_split`, `cv_stroke_outline` vs the CPU reading of the original | test | bit for bit on 10^7 random inputs each (every argument random) and every combination of seven edge values for every argument but `ragged` |
 | The composed `cv_stroke_paint` vs the CPU reading with the model's `pow(w, 2.0)` and `exp` | test | bit for bit on 15,764,801 inputs |
 | The composed `cv_stroke_paint` vs the CPU reading with Rust's `powf` and `exp` | test | never NaN in only one; within 32768 ULP, and within 1.2e-7 on the inputs in the test's ranges (the measured maxima, rounded up; not a bound) |
-| GPU (lavapipe) vs generated Rust | test | `cv_stroke_bend` and the six paint parts bit for bit; `cv_stroke_split` within 571 ULP, `cv_stroke_outline` within 65536 ULP (the measured maxima; not a bound) |
+| GPU (lavapipe) vs generated Rust | test | on 2^20 random inputs: `cv_stroke_bend` and the six paint parts bit for bit; `cv_stroke_split` within 571 ULP, `cv_stroke_outline` within 65536 ULP (the measured maxima; not a bound) |
 | Other GPUs | unknown | |
 
 ### Tone steps of a woodblock print
@@ -478,6 +478,9 @@ them would fail on a correct one. The tables above state only what the tests ass
 - Sumi on lavapipe: the original line differs from its CPU reading on 13,601,436 of 15,630,339
   values, by at most 11 ULP, and from the generated code by at most 11 ULP. On the `v` sweep its
   relative error against the real value reaches 8.8537u, that of the generated code 4.1553u.
+  At two `v` outside those inputs, with the bit patterns `0x3F0C7E05` and `0x3DF6A13E` (paper and
+  wash 1), the generated WESL differs from the generated Rust by 1 ULP, in g and in b; there it
+  equals the CPU reading that multiplies the two literals `K` and `log2 e` first (GAPS.md 33).
 - Colour, the cube root on every finite `x > 0`: the largest error against the real cube root is
   0.9502 ULP (at x = 6.37039e-39, a subnormal), and the result is the f32 nearest to it for
   88.41% of `x`. The original's `pow(x, 1.0 / 3.0)`, read as Rust's `powf` with the f32 exponent
@@ -531,7 +534,9 @@ them would fail on a correct one. The tables above state only what the tests ass
   Rust on 8% to 99% of 524,295 temperatures, by at most 1.606e-6; entries near 0 change sign.
   `vignette_aspect` differs on 118,378 of 2^20 inputs, at most 1.953e-3 (one ULP of a quotient
   near 16384, after a cancellation). Whether lavapipe fuses or reassociates is not isolated
-  (GAPS.md 33).
+  (GAPS.md 33). `vignette_radius` differs on 108,917 of 2^20 random (roundness, feather) in
+  [0, 1)² on the grid 2^-24, by at most 4 ULP (3.815e-6); on these inputs it equals the CPU
+  reading with the two literals of `1 - (1 + 4 (1 - feather))` cancelled.
 - Brush and grading speed (CPU, one run): the brush stroke takes 1.27 times as long as the
   original's reading; the nine `white_balance` entries 6.7 times as long as the original's
   `Mat3` (each entry recomputes the product, GAPS.md 31); the three vignette parameters 0.86
