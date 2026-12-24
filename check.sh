@@ -468,7 +468,8 @@ step_cpu() {
   echo "== CPU water test, debug profile"
   RUSTFLAGS="-D warnings" cargo test --locked --offline --manifest-path crates/generated/Cargo.toml \
     --target-dir out/target-debug --test water -- --nocapture 2>&1 | tee out/water-debug.txt | grep -E '^water|test result'
-  grep -q 'test result: ok. 5 passed' out/water-debug.txt
+  # flush_every_f32 (all 2^32 bit patterns) is ignored in the debug profile.
+  grep -q 'test result: ok. 9 passed; 0 failed; 1 ignored' out/water-debug.txt
 }
 
 step_cpu_neg() {
@@ -532,6 +533,8 @@ step_cpu_neg() {
   wmutants=(
     "water-half|s/\* (0.5)/* (0.51)/|* (0.51)"
     "water-north|s/wrapping_add(4294967168u32)/wrapping_add(4294967169u32)/|wrapping_add(4294967169u32)"
+    "water-flush-off|/fn water_flush/,/^}/s/heights\[k as usize\] = if .*;\$/heights[k as usize] = x;/|heights[k as usize] = x;"
+    "water-flush-edge|/fn water_flush/,/^}/s/if (x) < (0.0000/if (x) <= (0.0000/|if (x) <= (0.0000"
   )
   for m in "${wmutants[@]}"; do
     IFS='|' read -r name expr mark <<< "$m"

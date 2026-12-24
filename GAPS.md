@@ -57,7 +57,7 @@ operation count of every generated function; this project records it for its fun
 in `crate/cost.json` (`Evidentc.Cost`), with the per-word functions that the multi-word functions
 replaced as the baseline. Items 12 to 18 come
 from the sky formula and are in the second part; item 19 from proving the generator's `f32`
-functions exact; items 20 to 23 from the water surface grid, in the third part; items 24 to 28
+functions exact; items 20 to 23 from the water surface grid, in the third part (item 45 from its subnormal floor, also there); items 24 to 28
 from the painting-medium shaders of koukan-art (the ink absorption of the ink-wash medium), in the
 fourth part; items 29 to 33 from the colour and noise helpers of the same shaders (OKLab, luma,
 hash and value noise), in the fifth part; item 34 from moving the pin to `f6d7372`; items 35 to 37
@@ -115,6 +115,7 @@ that tracks or resolved the item; whether an issue is open or closed is as of 20
 | 42. `smoothstep` with edges that are not literals has no precondition | new (related: item 35); the formula is used and its value where WGSL has none is recorded; the same lack for parameter ranges in `vignette_radius` and the pond is worked around with guards (koukan #33) |
 | 43. The kernel check of `F32Program.checked` grows to about 10 GB for a spliced program | closed: takakazu #460 by #468 and #477 (names compared through their codes; related: items 28, 31); the module is still built alone; at the pin `6c33f2d` it peaked at 2.80 GiB in one run |
 | 44. `max` of two variables has no form that keeps the original's value on a NaN | partly available at the pin (`FExpr.maxNum`, takakazu #479; #453 is still open; related: items 24, 37); not used here; WGSL's definition is used and what it gives on a NaN is proved and measured |
+| 45. No flush-to-zero arithmetic and no statement about underflow | new (koukan #30; related: item 23); worked around with a separate flush of the subnormal heights, proven under `Binary32.rne` only |
 
 ## 1. The straight-line IR has no wrapping addition or multiplication
 
@@ -644,6 +645,30 @@ an indexed program to fields on `ℤ × ℤ`.
 Request: an exact instance (item 18), and a lemma that turns a statement about an indexed
 program over row-major arrays into one about fields on `ℤ × ℤ` with zero outside the updated
 cells.
+
+## 45. No flush-to-zero arithmetic and no statement about underflow
+
+Status: new (koukan #30; related: item 23).
+
+The damped water step does not reach zero in binary32: for a subnormal `x = k · 2^-149` with
+`k ≤ 16`, `x * 0.97` rounds back to `x`, and the heights stay at subnormal values (koukan PR 44
+measured such a state from a central spike up to 10^6 steps), on which a step is about 50 to 70
+times slower on the tested CPU. The stability theorems are over the reals and say nothing about
+this. The port keeps `water_tick` and adds `water_flush`, which the caller runs every N steps: it
+keeps every value with a nonzero exponent field and turns every zero or subnormal value into the
+zero of its sign (`KoukanEvident.Water.flushValue_of_normal`, `flushValue_of_small`, under
+`Binary32.rne`). That the field then reaches zero is tested on one start, not proven.
+
+The WGSL assumption allows a GPU to flush subnormal operands and results, but evidentc has no
+`Binary32Ops` instance that does, so nothing can be stated about what such a GPU computes here. A
+CPU emulation of flush-to-zero arithmetic (koukan PR 44, not a GPU) keeps about 4,950 normal heights
+up to 9.0e-38 instead of reaching zero; `water_flush` keeps normal values and does not remove them,
+so the CPU with the flush and a flushing GPU differ on long runs.
+
+Request: a flush-to-zero (inputs and results) `Binary32Ops` instance, with the facts that a
+comparison and a choice need, so that a port can state what a flushing target computes; and a way
+to state, for an indexed program iterated by the caller, that the state is zero after finitely many
+steps.
 
 # Gaps found while porting a painting-medium step (koukan-art)
 

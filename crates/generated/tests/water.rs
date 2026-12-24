@@ -10,7 +10,7 @@
 //!   path dependency) is run step by step with `advance(Seconds(step))` (one tick each), and its
 //!   heights are compared with the generated step run on the same state.
 
-use koukan_evident_rng::water::water_tick;
+use koukan_evident_rng::water::{water_flush, water_tick};
 use koukan_nature::water::grid::{Cover, GridWater, N, STEP};
 use koukan_nature::water::ripple::Ripples;
 use koukan_util::units::Seconds;
@@ -108,13 +108,20 @@ fn vector_inputs() -> Vec<(&'static str, Vec<f32>, Vec<f32>, Vec<f32>)> {
     ]
 }
 
+/// The lines of water-vectors.txt that start with `kind` (`water` or `flush`); every line is one
+/// of the two.
+fn vector_lines(kind: &str) -> Vec<&'static str> {
+    let text = include_str!("water-vectors.txt");
+    assert!(text.lines().all(|l| l.starts_with("water ") || l.starts_with("flush ")), "unexpected line");
+    text.lines().filter(|l| l.split(' ').next() == Some(kind)).collect()
+}
+
 /// The generated function leaves the model's bits (`lake exe generate water-vectors`, the IR
 /// program evaluated in binary32 with round-to-nearest-even) in `before`.
 #[test]
 fn generated_matches_model_vectors() {
-    let text = include_str!("water-vectors.txt");
-    let expected: Vec<(String, u64)> = text
-        .lines()
+    let expected: Vec<(String, u64)> = vector_lines("water")
+        .into_iter()
         .map(|l| {
             let f: Vec<&str> = l.split(' ').collect();
             assert_eq!((f[0], f[2]), ("water", "16384"), "unexpected line {l}");
@@ -131,6 +138,160 @@ fn generated_matches_model_vectors() {
         println!("water model vector {name}: generated fnv1a64 {h:016x}, model {ehash:016x}");
         assert_eq!(h, ehash, "vector {name}");
     }
+}
+
+/// The generated flush on one array of N² heights.
+fn generated_flush(v: &mut [f32]) {
+    let a: &mut [f32; N2] = v.try_into().expect("N² cells");
+    water_flush(a);
+}
+
+/// The bit patterns of `flushSpecials` in KoukanEvident/Gen/Water.lean.
+const FLUSH_SPECIALS: [u32; 20] = [
+    0x0000_0000, 0x8000_0000, 0x0000_0001, 0x8000_0001, 0x007F_FFFF, 0x807F_FFFF, 0x0080_0000, 0x8080_0000,
+    0x0080_0001, 0x8080_0001, 0x3F80_0000, 0xBF80_0000, 0x7F7F_FFFF, 0xFF7F_FFFF, 0x7F80_0000, 0xFF80_0000,
+    0x7FC0_0000, 0xFFC0_0000, 0x7F80_0001, 0xFFC0_0005,
+];
+
+/// The inputs of `flushInputs` in KoukanEvident/Gen/Water.lean, as bit patterns.
+fn flush_inputs() -> Vec<(&'static str, Vec<u32>)> {
+    vec![
+        ("raw", xs_words(N2, 9)),
+        ("small", xs_words(N2, 10).into_iter().map(|w| w & 0x807F_FFFF).collect()),
+        ("edge", (0..N2 as u32).map(|k| (if k % 2 == 0 { 0 } else { 1 << 31 }) + 0x007F_F000 + k / 2).collect()),
+        ("special", (0..N2).map(|k| FLUSH_SPECIALS[k % FLUSH_SPECIALS.len()]).collect()),
+    ]
+}
+
+/// The expected flush of one bit pattern (`flushValue_of_normal`, `flushValue_of_small`), written
+/// on the bits: kept if the exponent field is not zero, else the zero of the sign.
+fn flush_bits(x: u32) -> u32 {
+    if x & 0x7F80_0000 != 0 { x } else { x & 0x8000_0000 }
+}
+
+/// The generated flush leaves the model's bits (the `flush` lines of water-vectors.txt).
+#[test]
+fn flush_matches_model_vectors() {
+    let expected = vector_lines("flush");
+    let inputs = flush_inputs();
+    assert_eq!(inputs.len(), expected.len());
+    for ((name, words), line) in inputs.into_iter().zip(expected) {
+        let f: Vec<&str> = line.split(' ').collect();
+        assert_eq!((f[1], f[2]), (name, "16384"), "unexpected line {line}");
+        let ehash = u64::from_str_radix(f[3], 16).expect("hex hash");
+        let mut v: Vec<f32> = words.iter().map(|w| f32::from_bits(*w)).collect();
+        generated_flush(&mut v);
+        let h = fnv1a(bits(&v));
+        println!("water flush model vector {name}: generated fnv1a64 {h:016x}, model {ehash:016x}");
+        assert_eq!(h, ehash, "flush vector {name}");
+    }
+}
+
+/// The boundary of the flush, pattern by pattern: 2^-126 and its neighbours with both signs, the
+/// least subnormal, the zeros, the infinities, the largest finite values, and quiet and
+/// signalling NaNs with payloads (their bits are kept).
+#[test]
+fn flush_boundaries() {
+    let cases: [(u32, u32); 20] = [
+        (0x0080_0000, 0x0080_0000), // 2^-126, the least normal: kept
+        (0x8080_0000, 0x8080_0000), // -2^-126: kept
+        (0x0080_0001, 0x0080_0001), // above 2^-126: kept
+        (0x8080_0001, 0x8080_0001),
+        (0x007F_FFFF, 0x0000_0000), // the largest subnormal: +0
+        (0x807F_FFFF, 0x8000_0000), // its negative: -0
+        (0x0000_0001, 0x0000_0000), // the least subnormal, 2^-149: +0
+        (0x8000_0001, 0x8000_0000), // -2^-149: -0
+        (0x0000_0019, 0x0000_0000), // 25 · 2^-149, the floor of koukan #30: +0
+        (0x0000_0000, 0x0000_0000), // +0 kept
+        (0x8000_0000, 0x8000_0000), // -0 kept
+        (0x7F80_0000, 0x7F80_0000), // +inf
+        (0xFF80_0000, 0xFF80_0000), // -inf
+        (0x7F7F_FFFF, 0x7F7F_FFFF), // f32::MAX
+        (0xFF7F_FFFF, 0xFF7F_FFFF),
+        (0x3F80_0000, 0x3F80_0000), // 1
+        (0x7FC0_0000, 0x7FC0_0000), // quiet NaN
+        (0xFFC0_0005, 0xFFC0_0005), // negative quiet NaN with a payload
+        (0x7F80_0001, 0x7F80_0001), // signalling NaN
+        (0xFFBF_FFFF, 0xFFBF_FFFF), // negative signalling NaN, largest payload
+    ];
+    let mut v = vec![0.0f32; N2];
+    for (i, (x, _)) in cases.iter().enumerate() {
+        v[i * 811] = f32::from_bits(*x);
+    }
+    generated_flush(&mut v);
+    for (i, (x, want)) in cases.iter().enumerate() {
+        assert_eq!(v[i * 811].to_bits(), *want, "flush of {x:08x}");
+        assert_eq!(flush_bits(*x), *want, "flush_bits of {x:08x}");
+    }
+    assert!(v.iter().enumerate().all(|(k, h)| k % 811 == 0 || h.to_bits() == 0), "other cells changed");
+    println!("water flush boundaries: {} patterns", cases.len());
+}
+
+/// Every one of the 2^32 bit patterns, in arrays of N² cells: the generated flush keeps the
+/// pattern if its exponent field is not zero and gives the zero of its sign otherwise. Release
+/// only (about 4.3·10^9 cells).
+#[test]
+#[cfg_attr(debug_assertions, ignore)]
+fn flush_every_f32() {
+    let mut v = vec![0.0f32; N2];
+    let mut changed = 0u64;
+    for block in 0..(1u64 << 32) / N2 as u64 {
+        let base = (block * N2 as u64) as u32;
+        for (k, h) in v.iter_mut().enumerate() {
+            *h = f32::from_bits(base + k as u32);
+        }
+        generated_flush(&mut v);
+        for (k, h) in v.iter().enumerate() {
+            let x = base + k as u32;
+            assert_eq!(h.to_bits(), flush_bits(x), "flush of {x:08x}");
+            changed += u64::from(h.to_bits() != x);
+        }
+    }
+    println!("water flush every f32: 4294967296 patterns, {changed} changed (the nonzero subnormals)");
+    assert_eq!(changed, 2 * ((1 << 23) - 1));
+}
+
+/// The first step at which every height of both arrays is zero, from a unit spike in the middle of
+/// a bowl with `keep = 0.97` (0 on the border), with `water_flush` on both arrays after every
+/// `every`-th step (`None`: never), up to `limit` steps; and the state at the end.
+fn steps_to_zero(every: Option<usize>, limit: usize) -> (Option<usize>, Vec<f32>) {
+    let mut keep = vec![0.0f32; N2];
+    for j in 1..N - 1 {
+        for i in 1..N - 1 {
+            keep[j * N + i] = 0.97;
+        }
+    }
+    let mut now = vec![0.0f32; N2];
+    let mut before = vec![0.0f32; N2];
+    now[(N / 2) * N + N / 2] = 1.0;
+    for s in 1..=limit {
+        generated_tick(&mut now, &mut before, &keep);
+        if every.is_some_and(|e| s % e == 0) {
+            generated_flush(&mut now);
+            generated_flush(&mut before);
+        }
+        if now.iter().chain(&before).all(|h| *h == 0.0) {
+            return (Some(s), now);
+        }
+    }
+    (None, now)
+}
+
+/// With the flush the damped field reaches zero (one start, the spike of koukan #30); without it,
+/// it does not, and stays at subnormal values.
+#[test]
+fn flush_reaches_zero() {
+    for (every, want) in [(1, 5505), (16, 5504), (64, 5568), (256, 5632)] {
+        let (got, _) = steps_to_zero(Some(every), 7000);
+        println!("water flush every {every} steps: all zero from step {got:?}");
+        assert_eq!(got, Some(want), "flush every {every}");
+    }
+    let (got, now) = steps_to_zero(None, 6000);
+    let nonzero = now.iter().filter(|h| **h != 0.0).count();
+    let subnormal = now.iter().filter(|h| **h != 0.0 && h.abs() < f32::MIN_POSITIVE).count();
+    println!("water without flush: step 6000, {nonzero} nonzero heights in now, {subnormal} of them subnormal");
+    assert_eq!(got, None);
+    assert!(nonzero > 0 && subnormal == nonzero);
 }
 
 /// Fields for the comparison with the copy: per kind, `count` triples (now, before, keep).
@@ -254,7 +415,12 @@ fn nan_bits_depend_on_operand_order() {
 /// `advance(Seconds(g.step()))`, poking the original every `every` steps at `pokes` in turn
 /// (a poke changes `now` only: `lag` is 0 for these grids); returns the number of mismatched
 /// heights over all steps and cells.
-fn follow(mut g: GridWater, pokes: &[(f32, f32, f32)], steps: usize, every: usize) -> (usize, usize) {
+fn follow(g: GridWater, pokes: &[(f32, f32, f32)], steps: usize, every: usize) -> (usize, usize) {
+    follow_flushing(g, pokes, steps, every, false)
+}
+
+/// `follow`, and with `flush` also `water_flush` on both generated arrays after every step.
+fn follow_flushing(mut g: GridWater, pokes: &[(f32, f32, f32)], steps: usize, every: usize, flush: bool) -> (usize, usize) {
     let n = g.side();
     assert_eq!(n, N);
     let keep: Vec<f32> = g.keep().to_vec();
@@ -271,6 +437,10 @@ fn follow(mut g: GridWater, pokes: &[(f32, f32, f32)], steps: usize, every: usiz
         }
         g.advance(Seconds(g.step()));
         generated_tick(&mut now, &mut before, &keep);
+        if flush {
+            generated_flush(&mut now);
+            generated_flush(&mut before);
+        }
         bad += bits(&read(&g)).zip(bits(&now)).filter(|(x, y)| x != y).count();
         compared += N2;
     }
@@ -294,6 +464,23 @@ fn generated_follows_original_grid() {
     println!("water physical: step {} s, courant {}", p.step(), p.courant());
     let (c2, b2) = follow(p, &pokes, 1200, 41);
     println!("water original grid: new {c1} heights, {b1} mismatched; physical {c2} heights, {b2} mismatched");
+    assert_eq!(b1 + b2, 0);
+}
+
+/// The harness of `generated_follows_original_grid` with `water_flush` after every step: no height
+/// of these runs is subnormal, so the flush changes nothing and the heights still equal the
+/// original's bit for bit.
+#[test]
+fn generated_follows_original_grid_with_flush() {
+    let mut g = GridWater::new(0.99);
+    g.cover(&[Cover { x: 0.3, z: 0.2, r: 0.15 }, Cover { x: -0.4, z: -0.1, r: 0.1 }]);
+    g.wall(&[[0.0, -0.5, 0.08]]);
+    let border = (g.coord(N / 2), g.coord(0));
+    let pokes = [(0.05, -0.02, 0.01), (0.3, 0.2, 0.02), (-0.6, 0.3, 0.005), (border.0, border.1, 0.01)];
+    let (c1, b1) = follow_flushing(g, &pokes, 1200, 37, true);
+    let p = GridWater::physical(1.0, Ripples::new(0.225), N);
+    let (c2, b2) = follow_flushing(p, &pokes, 1200, 41, true);
+    println!("water original grid with flush: new {c1} heights, {b1} mismatched; physical {c2} heights, {b2} mismatched");
     assert_eq!(b1 + b2, 0);
 }
 
