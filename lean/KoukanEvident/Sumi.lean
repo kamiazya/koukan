@@ -31,10 +31,31 @@ the shared IR (`Evidentc.Ir.F32Program`):
   The original computes it in the shader, where the WGSL `log` is accurate to 3 ULP
   (outside `[0.5, 2]`), so the original's own constant is implementation-dependent.
 * `-v` is the IR's negation (`FExpr.neg`, the sign bit flipped), as in the original.
+* The exponent `a = (-v) · K_c` is clamped to `[-87, 87]` before `exp`, as the heaps of
+  `KoukanEvident.Marks` are: `exp` is only claimed on `|x| ≤ 87`, and further out its bit
+  construction of `2^k` wraps (`a` from about `88.4` up, as `v` from about `-27.2` down for red:
+  `+inf`, then `-0` and negative values) or its reduction stops reducing (`a` from about `-1.2e13`
+  down, `v` from about `3.76e12` up for red: `±inf · 0`, a NaN). The argument is
+  `x = a` for `-87 < a < 87`, `87` from `87` on, and `-87` otherwise (`a ≤ -87` or a NaN), and
+  the result is `+0` unless `-87 < a`. So:
+  - on `v ∈ [0, 1]` (`a ∈ [-3.25, 0]`) nothing changes (`ink_of_within`);
+  - for `a ≤ -87` (ink denser than about `27` for red, `v ≥ 87 / K_c`) the result is `+0`, where
+    the real value `paper · wash · e^a` is below `e^-87 · paper · wash`; `exp(-87) ≈ 1.6e-38`;
+  - for a NaN `v` (so a NaN `a`) the result is `+0` too (`ink_of_nan`), as for the heaps; the
+    original's `exp` would give a NaN;
+  - for `a ≥ 87` (a negative density below about `-26.8`, which the shader's clamp of `v` to
+    `[0, 1]` excludes) `T` stays at `exp_ir(87) ≈ 6.1e37`, finite and positive, so a zero
+    `paper · wash` gives `+0`, not the NaN of `0 · inf`, and the result is never negative: the
+    original's direction (large values) without its `+inf`.
+  Over `Binary32.rne`, for `paper` and `wash` finite with the sign bit clear, the result is
+  neither a NaN nor has its sign bit set for every `v` (`ink_not_negative`), given that
+  `exp_ir` of the clamped argument is finite and positive wherever `-87 < a`; that premise is a
+  fact about `2^32` values of `v` per channel, checked by the exhaustive test of
+  `crate/tests/sumi.rs` (`ink_every_f32_v`), not proven here.
 
 One program per channel (`sumi_ink_r`, `sumi_ink_g`, `sumi_ink_b`), each with the `f32`
-parameters `paper`, `wash` and `v` and the result `(paper · wash) · T_c(v)`, in the order of
-operations of the original (WGSL's `*` is left-associative).
+parameters `paper`, `wash` and `v` and the result `(paper · wash) · T_c(v)` (where `-87 < a`),
+in the order of operations of the original (WGSL's `*` is left-associative).
 
 This module depends on Lean core and evidentc only (no mathlib).
 -/
@@ -79,23 +100,48 @@ variable {F : Type} (ops : Binary32Ops F)
 /-- The exponent `(-v) · K`. -/
 def exponent (k v : F) : F := ops.mul (ops.neg v) k
 
-/-- The transmittance `T(v) = exp((-v) · K)`, with evidentc's `exp` program (`none` where
-that program has none: outside `|x| ≤ 87` the conversion or the bit cast may fail). -/
-def transmit (k v : F) : Option F := Exp.value ops (exponent ops k v)
+/-- The bound `87` of the argument of `exp`. -/
+def lim : F := ops.ofDecimal 87 0
 
-/-- The colour `(paper · wash) · T(v)`. -/
+/-- `-87`. -/
+def negLim : F := ops.neg (lim ops)
+
+/-- `-87 < a`: the exponent `a` is above the lower bound (false on a NaN). -/
+def above (a : F) : Bool := ops.lt (negLim ops) a
+
+/-- The argument of `exp`: `a` clamped to `[-87, 87]`, `-87` where `-87 < a` is false (also on a
+NaN). -/
+def clampArg (a : F) : F :=
+  if above ops a then (if ops.lt a (lim ops) then a else lim ops) else negLim ops
+
+/-- The transmittance `T(v) = exp(clamp((-v) · K))`, with evidentc's `exp` program (`none` where
+that program has none; the clamped argument is in `[-87, 87]`, where it is claimed). -/
+def transmit (k v : F) : Option F := Exp.value ops (clampArg ops (exponent ops k v))
+
+/-- The colour `(paper · wash) · T(v)` where `-87 < (-v) · K`, and `+0` otherwise (also for a
+NaN `v`). -/
 def ink (k paper wash v : F) : Option F :=
-  (transmit ops k v).map (ops.mul (ops.mul paper wash))
+  (transmit ops k v).map fun e =>
+    if above ops (exponent ops k v) then ops.mul (ops.mul paper wash) e else ops.ofDecimal 0 0
 
 end Reading
 
 /-! ## The IR programs -/
 
+/-- `-87` as an expression. -/
+def negLimE : FExpr := .neg (.lit 87 0)
+
+/-- The exponent `a = (-v) · K_c`, the argument `x` (`a` clamped to `[-87, 87]`, `-87` where
+`-87 < a` is false), evidentc's `exp` of `x`, and the result `(paper · wash) · exp(x)` where
+`-87 < a`, otherwise `0`. -/
 def program (c : Channel) : F32Program where
   params := [("paper", .f32), ("wash", .f32), ("v", .f32)]
   body := []
-  decls := ("x", .mul (.neg (.var "v")) (.lit c.kM c.kE)) :: Exp.program.decls
-  result := .mul (.mul (.var "paper") (.var "wash")) Exp.program.result
+  decls := ("a", .mul (.neg (.var "v")) (.lit c.kM c.kE)) ::
+    ("x", .selectLt negLimE (.var "a") (.selectLt (.var "a") (.lit 87 0) (.var "a") (.lit 87 0))
+      negLimE) :: Exp.program.decls
+  result := .selectLt negLimE (.var "a")
+    (.mul (.mul (.var "paper") (.var "wash")) Exp.program.result) (.lit 0 0)
 
 theorem programs_checked : channels.all (fun c => (program c).checked) = true := by decide
 
@@ -104,19 +150,20 @@ theorem program_evalWith {F : Type} (ops : Binary32Ops F) (c : Channel) (paper w
     (program c).evalWith ops [.inr paper, .inr wash, .inr v] =
       ink ops (ops.ofDecimal c.kM c.kE) paper wash v := by
   have h : (program c).evalWith ops [.inr paper, .inr wash, .inr v] =
-      (((((ops.toU32 (Exp.tVal ops (exponent ops (ops.ofDecimal c.kM c.kE) v))).bind
+      ((((((ops.toU32 (Exp.tVal ops (clampArg ops (exponent ops (ops.ofDecimal c.kM c.kE) v)))).bind
         fun w => pure (w <<< 23)).bind ops.ofBits).bind
-        fun s => pure (ops.mul (Exp.pVal ops (Exp.rVal ops (exponent ops (ops.ofDecimal c.kM c.kE) v)
-            (Exp.kVal ops (Exp.tVal ops (exponent ops (ops.ofDecimal c.kM c.kE) v))))) s)).bind
-        fun q => pure (ops.mul (ops.mul paper wash) q)) := rfl
+        fun s => pure (ops.mul (Exp.pVal ops (Exp.rVal ops
+            (clampArg ops (exponent ops (ops.ofDecimal c.kM c.kE) v))
+            (Exp.kVal ops (Exp.tVal ops (clampArg ops (exponent ops (ops.ofDecimal c.kM c.kE) v))))))
+            s)).bind
+        fun q => pure (ops.mul (ops.mul paper wash) q)).bind
+        fun vt => pure (if above ops (exponent ops (ops.ofDecimal c.kM c.kE) v) then vt
+          else ops.ofDecimal 0 0)) := rfl
   rw [h]
   simp only [ink, transmit, Exp.value, Exp.sVal]
-  cases ops.toU32 (Exp.tVal ops (exponent ops (ops.ofDecimal c.kM c.kE) v)) with
+  cases ops.toU32 (Exp.tVal ops (clampArg ops (exponent ops (ops.ofDecimal c.kM c.kE) v))) with
   | none => rfl
-  | some w =>
-    show (((ops.ofBits (w <<< 23)).bind fun s => some (ops.mul _ s)).bind
-        fun q => some (ops.mul _ q)) = ((ops.ofBits (w <<< 23)).map _).map _
-    cases ops.ofBits (w <<< 23) <;> rfl
+  | some w => cases hb : ops.ofBits (w <<< 23) <;> simp [Option.bind, hb]
 
 /-- Under the IR's semantics (binary32, round to nearest even). -/
 theorem program_eval (c : Channel) (paper wash v : BitVec 32) :
@@ -199,5 +246,121 @@ theorem transmit_not_monotone :
     transmit Binary32.rne red.kBits 0x3C1D3DF4 = some 0x3F782534 ∧
     transmit Binary32.rne red.kBits 0x3C1D3DF5 = some 0x3F782535 := by
   native_decide
+
+/-! ## Outside the contract: the clamp of the exponent -/
+
+section Clamp
+
+variable {F : Type} (ops : Binary32Ops F)
+
+/-- Where `-87 < a < 87` (`a = (-v) · K`), the clamp changes nothing: the colour is
+`(paper · wash) · exp_ir(a)`, the reading without the clamp, over every binary32 interface. -/
+theorem ink_of_within (k paper wash v : F) (h₁ : above ops (exponent ops k v) = true)
+    (h₂ : ops.lt (exponent ops k v) (lim ops) = true) :
+    ink ops k paper wash v =
+      (Exp.value ops (exponent ops k v)).map (ops.mul (ops.mul paper wash)) := by
+  simp [ink, transmit, clampArg, h₁, h₂]
+
+/-- Where `-87 < a` is false, the colour is the literal `0`, wherever `exp_ir(-87)` has a value,
+over every binary32 interface. -/
+theorem ink_of_not_above (k paper wash v : F) (h : above ops (exponent ops k v) = false) :
+    ink ops k paper wash v = (Exp.value ops (negLim ops)).map fun _ => ops.ofDecimal 0 0 := by
+  simp [ink, transmit, clampArg, h]
+
+end Clamp
+
+/-- `exp_ir(-87)` and `exp_ir(87)` have values under `Binary32.rne` (`decide +kernel`). -/
+theorem exp_limits :
+    (Exp.value Binary32.rne (negLim Binary32.rne)).isSome = true ∧
+    (Exp.value Binary32.rne (lim Binary32.rne)).isSome = true := by
+  decide +kernel
+
+/-- Claim `ink_zero_below`: under `Binary32.rne`, wherever `-87 < (-v) · K_c` is false, every
+channel returns exactly `+0`, whatever `paper` and `wash` are (even a NaN or an infinity). -/
+theorem ink_zero_below (c : Channel) (paper wash v : BitVec 32)
+    (h : above Binary32.rne (exponent Binary32.rne (Binary32.rne.ofDecimal c.kM c.kE) v) = false) :
+    (program c).eval [.inr paper, .inr wash, .inr v] = some 0x00000000 := by
+  rw [program_eval, ink_of_not_above _ _ _ _ _ h]
+  obtain ⟨e, he⟩ := Option.isSome_iff_exists.mp exp_limits.1
+  rw [he]
+  exact congrArg some (show Binary32.rne.ofDecimal 0 0 = 0x00000000 by decide +kernel)
+
+/-- Claim `ink_nan`: under `Binary32.rne`, a NaN `v` gives `+0` in every channel, whatever
+`paper` and `wash` are. -/
+theorem ink_of_nan (c : Channel) (paper wash v : BitVec 32) (hv : Binary32.isNaN v = true) :
+    (program c).eval [.inr paper, .inr wash, .inr v] = some 0x00000000 := by
+  refine ink_zero_below c paper wash v ?_
+  have hn : Binary32.isNaN (Binary32.rne.neg v) = true := by
+    show Binary32.isNaN (Binary32.neg v) = true
+    rw [Binary32.neg_isNaN, hv]
+  have ha : Binary32.isNaN (exponent Binary32.rne (Binary32.rne.ofDecimal c.kM c.kE) v) = true := by
+    show Binary32.isNaN (Binary32.mulWith Binary32.ofRat (Binary32.rne.neg v) _) = true
+    simp [Binary32.mulWith, hn]
+    decide
+  exact Binary32.lt_of_isNaN_right _ ha
+
+/-- Not a NaN and the sign bit clear: `+0`, a positive number or `+inf`. -/
+def NotNeg (x : BitVec 32) : Bool := !Binary32.isNaN x && !Binary32.signBit x
+
+/-- The bits of a magnitude up to that of `+inf`, with the sign bit clear, are not negative. -/
+theorem notNeg_ofNat (n : Nat) (h : n ≤ Binary32.infMag) : NotNeg (BitVec.ofNat 32 n) = true := by
+  unfold Binary32.infMag at h
+  have hn : n % 2 ^ 32 = n := Nat.mod_eq_of_lt (by omega)
+  by_cases h1 : n = 0x7F800000
+  · subst h1; decide
+  · have h2 : n / 2 ^ 23 % 2 ^ 8 ≠ 255 := by omega
+    have h3 : ¬ 2 ^ 31 ≤ n := by omega
+    simp [NotNeg, Binary32.isNaN, Binary32.signBit, Binary32.expField, Binary32.fracField,
+      BitVec.toNat_ofNat, hn, h2, h3]
+
+/-- Under `Binary32.rne`, the product of two values that are not negative is not negative, unless
+it is `inf · 0` (a NaN). -/
+theorem mul_notNeg (a b : BitVec 32) (ha : NotNeg a = true) (hb : NotNeg b = true)
+    (hab : Binary32.isInf a = true → Binary32.isZero b = false)
+    (hba : Binary32.isInf b = true → Binary32.isZero a = false) :
+    NotNeg (Binary32.rne.mul a b) = true := by
+  simp only [NotNeg, Bool.and_eq_true, Bool.not_eq_true'] at ha hb
+  have hinf : NotNeg (Binary32.inf false) = true := by decide
+  show NotNeg (Binary32.mulWith Binary32.ofRat a b) = true
+  unfold Binary32.mulWith
+  rw [ha.1, hb.1, ha.2, hb.2]
+  by_cases h2 : Binary32.isInf b = true
+  · rw [h2, hba h2, Binary32.not_isZero_of_isInf h2]
+    simp only [Bool.or_false, Bool.or_true, Bool.false_eq_true, ↓reduceIte, bne_self_eq_false]
+    exact hinf
+  by_cases h1 : Binary32.isInf a = true
+  · rw [h1, hab h1, Binary32.not_isZero_of_isInf h1]
+    simp only [Bool.or_false, Bool.true_or, Bool.false_eq_true, ↓reduceIte, bne_self_eq_false]
+    exact hinf
+  rw [Bool.not_eq_true] at h1 h2
+  rw [h1, h2]
+  simp only [Bool.or_false, Bool.false_eq_true, ↓reduceIte, bne_self_eq_false]
+  unfold Binary32.ofRat Binary32.signed
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  exact notNeg_ofNat _ (by unfold Binary32.roundMag; exact Nat.min_le_right _ _)
+
+/-- Claim `ink_not_negative`: under `Binary32.rne`, for `paper` and `wash` finite and not
+negative (sign bit clear), every channel returns a value that is neither a NaN nor has its sign
+bit set (no `-0`), for every `v`, NaN included, given that `exp_ir` of the clamped exponent is
+finite and positive wherever `-87 < (-v) · K_c`. That premise is about the `2^32` values of `v`;
+it is not proven here, and `crate/tests/sumi.rs` (`ink_every_f32_v`) checks it on every `v`. -/
+theorem ink_not_negative (c : Channel) (paper wash v : BitVec 32)
+    (hp : NotNeg paper = true) (hpf : Binary32.isFinite paper = true)
+    (hw : NotNeg wash = true) (hwf : Binary32.isFinite wash = true)
+    (hT : above Binary32.rne (exponent Binary32.rne (Binary32.rne.ofDecimal c.kM c.kE) v) = true →
+      ∃ e, transmit Binary32.rne (Binary32.rne.ofDecimal c.kM c.kE) v = some e ∧
+        Binary32.isFinite e = true ∧ Binary32.signBit e = false ∧ Binary32.isZero e = false) :
+    ∃ r, (program c).eval [.inr paper, .inr wash, .inr v] = some r ∧ NotNeg r = true := by
+  cases hA : above Binary32.rne (exponent Binary32.rne (Binary32.rne.ofDecimal c.kM c.kE) v) with
+  | false => exact ⟨0x00000000, ink_zero_below c paper wash v hA, by decide⟩
+  | true =>
+    obtain ⟨e, he, hef, hes, hez⟩ := hT hA
+    refine ⟨Binary32.rne.mul (Binary32.rne.mul paper wash) e, ?_, ?_⟩
+    · rw [program_eval]; simp [ink, he, hA]
+    · have hpw := mul_notNeg paper wash hp hw
+        (fun h => absurd h (by simp [Binary32.not_isInf_of_isFinite hpf]))
+        (fun h => absurd h (by simp [Binary32.not_isInf_of_isFinite hwf]))
+      exact mul_notNeg _ e hpw (by simp [NotNeg, Binary32.not_isNaN_of_isFinite hef, hes])
+        (fun _ => hez) (fun h => absurd h (by simp [Binary32.not_isInf_of_isFinite hef]))
 
 end KoukanEvident.Sumi

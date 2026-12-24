@@ -109,7 +109,7 @@ that tracks or resolved the item; whether an issue is open or closed is as of 20
 | 36. Arithmetic on literals alone needs a declaration | closed: takakazu #452, by documenting the idiom of a declaration per literal operand (#474), which is the workaround used here |
 | 37. No IEEE 754 `maxNum` / `minNum` (Rust's `f32::max`, `f32::min`) | available at the pin (`FExpr.maxNum` and `FExpr.minNum`, takakazu #479; #453 is still open); not used here; worked around where one operand is a literal |
 | 38. A missing built-in keeps a whole function out of the IR | partly available at the pin (`Evidentc.Assumed`, takakazu #488; #454 is still open): calls of one argument, so `sin` but not `pow`; not used here (related: items 26, 28, 30); worked around by generating the parts around `pow` and `sin` |
-| 39. `Exp.program` has no value a little below `-87` | available at the pin (`Evidentc.Ir.ExpTotal`, takakazu #656; #455 closed); not used here: worked around with a clamp and a selection |
+| 39. `Exp.program` has no value a little below `-87` | available at the pin (`Evidentc.Ir.ExpTotal`, takakazu #656; #455 closed); not used here: worked around with a clamp and a selection (the stroke-mark heaps and the sumi ink) |
 | 40. No `≤` comparison, so no `step` that holds on NaN | resolved by takakazu #473 (#456 closed; related: item 24): `FExpr.selectLe` and `FExpr.step` available at the pin, not used here; worked around with the literal after `0.5` |
 | 41. `Exp.program` cannot be spliced twice into one program | resolved by takakazu #472 (#457 closed; related: item 28): declarations can be renamed and `exp` spliced under a prefix, at the pin, not used here; worked around with one program per exponential |
 | 42. `smoothstep` with edges that are not literals has no precondition | new (related: item 35); the formula is used and its value where WGSL has none is recorded; the same lack for parameter ranges in `vignette_radius` and the pond is worked around with guards (koukan #33) |
@@ -1093,6 +1093,24 @@ spliced in directly. The port clamps the argument (`x = -min(s, 87)`) and select
 `Option`-valued (`KoukanEvident.Marks.heapExp`), because no theorem of the library says that
 `Exp.value` has a value on `[-87, 0]` (`Binary32Real.exp_f32_error` says it on `|x| ≤ 87`, but it is
 in takakazu's `experiments/binary32-real` and needs mathlib).
+
+The sumi ink (`KoukanEvident.Sumi`) spliced `Exp.program` with the argument `(-v) · K_c`
+unclamped, which is in `[-3.25, 0]` on the original's `v ∈ [0, 1]` but not elsewhere, and "no value
+in the model" did not become "a defined value in the code" (koukan #38): the generated code still returned
+a number, with the wrong sign or a NaN. The bit construction `u32(t) << 23` of `2^k` overflowed
+into the sign bit from `(-v) · K_c` about `88.4` up (`v` from about `-27.2` down for red: `+inf`,
+then `-0`, then negative values), and for `(-v) · K_c` from about `-1.2e13` down (`v` from
+`3.7554050e12` up for red) the reduction `x - k · ln 2` stopped reducing, the polynomial
+overflowed and the result was `±inf · 0` (`-0`, then a NaN). The port now clamps it as the heaps
+do, at both ends: `x = (-v) · K_c` inside `(-87, 87)`, `87` from `87` on, `-87` otherwise, and the
+result is `+0` unless `-87 < (-v) · K_c` (also for a NaN `v`). On `v ∈ [0, 1]` no bit changes
+(`ink_of_within`). Two values differ from what the formula without the clamp would give where it
+has one: where `(-v) · K_c` is exactly `-87` (`v = 0x41d6593f`, `0x41dc6c1b`, `0x41f1d6c0` for
+r, g, b) the result is `+0` instead of `exp_ir(-87) · paper · wash` (about `1.6e-38` times
+`paper · wash`), and a NaN `v` gives `+0` where the original's `exp` gives a NaN. Above, `T` stays at `exp_ir(87)`, finite, so a zero `paper · wash` gives `+0`
+and not the NaN of `0 · inf` that `ExpTotal`'s `+inf` would give. The result is not a NaN and has
+its sign bit clear for every `v` (`ink_not_negative`), given that `exp_ir` is finite and positive
+on the clamped arguments, which is tested on every `f32` `v` and not proven, for the reason above.
 
 Request: a variant of `Exp.program` that is total on all `f32` (`+0` or the subnormal below the
 normal range, `+inf` above, NaN for NaN), or the theorem that `Exp.value` is `some` on
