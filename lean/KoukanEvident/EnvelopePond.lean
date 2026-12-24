@@ -22,6 +22,15 @@ refl  = mix(water, sky, cloud)
 out   = max(from_oklab(mix(lab, refl, pond.x (1 - 0.6 night))), 0)
 ```
 
+The port adds one guard (koukan #33): `pond.y` is divided by, and the original gives a NaN in
+every component for `pond.y = ±0` and tiny positive values (`1e-38`), even with the weight
+`pond.x = 0`. No range of `pond.y` is written down in the original or here (the field belongs to
+a parameter struct that the library does not set; the tests use `[0.5, 64]`), so the port floors
+it: `pond.y` becomes `0.001` where `0 ≤ pond.y < 0.001` or `pond.y` is a NaN, and is unchanged
+otherwise, so on `[0.5, 64]` (and every `pond.y` above `0.001`) no bit changes
+(`pond_kept_of_le_half`), and a negative `pond.y` keeps its earlier value, a NaN included
+(`floorY_of_kept`).
+
 Only this arithmetic is modelled. The texture reads (`textureDimensions`, `bundle_at`, `kind_of`,
 `sb_base`, `sb_under`) and the decision they feed stay with the caller, which calls the generated
 functions only where the original applies the reflection. `pond.x`, `pond.y` (which the library
@@ -60,8 +69,16 @@ def d (k : Nat × Nat) : F := ops.ofDecimal k.1 k.2
 /-- `FExpr.clamp x lo hi`: `hi` if `hi < x`, otherwise `lo` if `x < lo`, otherwise `x`. -/
 def clampR (x lo hi : F) : F := if ops.lt hi x then hi else if ops.lt x lo then lo else x
 
-/-- The colour in OKLab after the reflection is mixed in: `mix(lab, refl, pond.x (1 - 0.6 night))`. -/
-def mixedLab (cr cg cb px py pondX pondY night : F) : F × F × F :=
+/-- The size of the clouds `pond.y` after its floor (koukan #33): `pond.y` where `0.001 < pond.y`
+or `pond.y < 0`, and `0.001` otherwise, that is for `0 ≤ pond.y < 0.001` (`-0` included) and a
+NaN. The original divides by `pond.y` unguarded, so `±0` and tiny positive values give a NaN in
+every component; a negative `pond.y` keeps the value it had. -/
+def floorY (y : F) : F :=
+  if ops.lt (d ops (1, 3)) y then y else if ops.lt y (ops.ofDecimal 0 0) then y else d ops (1, 3)
+
+/-- The colour in OKLab after the reflection is mixed in: `mix(lab, refl, pond.x (1 - 0.6 night))`,
+with `pond.y` as given (the reading of the original). -/
+def mixedLabAt (cr cg cb px py pondX pondY night : F) : F × F × F :=
   let r := Color.maxZero ops cr
   let g := Color.maxZero ops cg
   let b := Color.maxZero ops cb
@@ -78,6 +95,10 @@ def mixedLab (cr cg cb px py pondX pondY night : F) : F × F × F :=
   let reflB := Color.mixR ops (ops.neg (d ops (7, 2))) (d ops (12, 3)) cloud
   let w := ops.mul pondX (ops.sub (Color.one ops) (ops.mul (d ops (6, 1)) night))
   (Color.mixR ops labL reflL w, Color.mixR ops labA reflA w, Color.mixR ops labB reflB w)
+
+/-- The mixed colour of the port: `mixedLabAt` with `pond.y` after `floorY`. -/
+def mixedLab (cr cg cb px py pondX pondY night : F) : F × F × F :=
+  mixedLabAt ops cr cg cb px py pondX (floorY ops pondY) night
 
 /-- The red of `max(from_oklab(mixedLab), 0)`. -/
 def pondR (cr cg cb px py pondX pondY night : F) : F :=
@@ -108,8 +129,10 @@ def decls : List (String × FExpr) :=
   Color.oklabDecls ++
   [("lab_l", Color.oklabLProgram.result), ("lab_a", Color.oklabAProgram.result),
    ("lab_b", Color.oklabBProgram.result),
-   ("sy", .mul (l (45, 2)) (v "pond_y")),
-   ("nx", .add (.div (v "px") (v "pond_y")) (l (911, 0))),
+   ("ys", .selectLt (l (1, 3)) (v "pond_y") (v "pond_y")
+      (.selectLt (v "pond_y") lit0 (v "pond_y") (l (1, 3)))),
+   ("sy", .mul (l (45, 2)) (v "ys")),
+   ("nx", .add (.div (v "px") (v "ys")) (l (911, 0))),
    ("ny", .add (.div (v "py") (v "sy")) (l (911, 0)))] ++
   Color.noiseDecls "n_" "nx" "ny" ++
   [("nz", Color.noiseResult "n_"),
@@ -212,5 +235,106 @@ theorem zero_weight :
         pondG o r g b px py 0 ps nt == Color.fromOklabG o L A B &&
         pondB o r g b px py 0 ps nt == Color.fromOklabB o L A B) = true := by
   native_decide
+
+/-! ## The floor of `pond.y` -/
+
+section Floor
+
+variable {F : Type} (ops : Binary32Ops F)
+
+/-- Where `0.001 < pond.y` or `pond.y < 0`, the floor changes nothing, over every binary32
+interface. -/
+theorem floorY_of_kept (y : F)
+    (h : ops.lt (d ops (1, 3)) y = true ∨ ops.lt y (ops.ofDecimal 0 0) = true) :
+    floorY ops y = y := by
+  rcases h with h | h
+  · simp [floorY, h]
+  · cases h1 : ops.lt (d ops (1, 3)) y <;> simp [floorY, h, h1]
+
+/-- Where neither holds, `pond.y` becomes `0.001`, over every binary32 interface. -/
+theorem floorY_of_low (y : F) (h1 : ops.lt (d ops (1, 3)) y = false)
+    (h2 : ops.lt y (ops.ofDecimal 0 0) = false) :
+    floorY ops y = d ops (1, 3) := by
+  simp [floorY, h1, h2]
+
+end Floor
+
+/-- The three components of the port, as a triple. -/
+def pond (o : Binary32Ops (BitVec 32)) (cr cg cb px py pondX pondY night : BitVec 32) :
+    BitVec 32 × BitVec 32 × BitVec 32 :=
+  (pondR o cr cg cb px py pondX pondY night, pondG o cr cg cb px py pondX pondY night,
+    pondB o cr cg cb px py pondX pondY night)
+
+/-- The same from `mixedLabAt`, the reading of the original with `pond.y` as given. -/
+def pondAt (o : Binary32Ops (BitVec 32)) (cr cg cb px py pondX pondY night : BitVec 32) :
+    BitVec 32 × BitVec 32 × BitVec 32 :=
+  let m := mixedLabAt o cr cg cb px py pondX pondY night
+  (Color.maxZero o (Color.fromOklabR o m.1 m.2.1 m.2.2),
+    Color.maxZero o (Color.fromOklabG o m.1 m.2.1 m.2.2),
+    Color.maxZero o (Color.fromOklabB o m.1 m.2.1 m.2.2))
+
+theorem pond_of_floorY (o : Binary32Ops (BitVec 32)) (cr cg cb px py pondX pondY night : BitVec 32) :
+    pond o cr cg cb px py pondX pondY night = pondAt o cr cg cb px py pondX (floorY o pondY) night :=
+  rfl
+
+/-- `<` is asymmetric. -/
+theorem lt_asymm {x y : BitVec 32} (h : Binary32.lt x y = true) : Binary32.lt y x = false := by
+  simp only [Binary32.lt, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at h
+  simp only [Binary32.lt, h.1.1, h.1.2, Bool.not_false, Bool.true_and, decide_eq_false_iff_not]
+  omega
+
+/-- Claim `floor_unchanged_from_half`: under `Binary32.rne`, for every `pond.y` with
+`0.5 ≤ pond.y` (IEEE 754 `compareQuietLessEqual`, so not a NaN; the tests' `[0.5, 64]` among
+them) the three components are those of the reading without the floor, bit for bit. -/
+theorem pond_kept_of_le_half (cr cg cb px py pondX pondY night : BitVec 32)
+    (h : Binary32.le 0x3F000000 pondY = true) :
+    pond Binary32.rne cr cg cb px py pondX pondY night =
+      pondAt Binary32.rne cr cg cb px py pondX pondY night := by
+  rw [pond_of_floorY, floorY_of_kept]
+  left
+  have hd : Binary32.lt (d Binary32.rne (1, 3)) 0x3F000000 = true := by decide
+  simp only [Binary32.le, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at h
+  simp only [Binary32.lt, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at hd
+  show Binary32.lt (d Binary32.rne (1, 3)) pondY = true
+  simp only [Binary32.lt, hd.1.1, h.1.2, Bool.not_false, Bool.true_and, decide_eq_true_eq]
+  omega
+
+/-- Claim `floor_negative_unchanged`: under `Binary32.rne`, for every `pond.y < 0` (a negative
+number or `-inf`) the components are those of the reading without the floor (a NaN where it
+gives one). -/
+theorem pond_kept_of_neg (cr cg cb px py pondX pondY night : BitVec 32)
+    (h : Binary32.lt pondY 0 = true) :
+    pond Binary32.rne cr cg cb px py pondX pondY night =
+      pondAt Binary32.rne cr cg cb px py pondX pondY night := by
+  rw [pond_of_floorY, floorY_of_kept]
+  right
+  rw [show Binary32.rne.ofDecimal 0 0 = 0 by decide]
+  exact h
+
+/-- `floorY` keeps `0.001` itself. -/
+theorem floorY_floor : floorY Binary32.rne (d Binary32.rne (1, 3)) = d Binary32.rne (1, 3) :=
+  floorY_of_low _ _ (by decide) (by decide)
+
+/-- Claim `floor_low`: under `Binary32.rne`, for every `pond.y` with `0 ≤ pond.y < 0.001` (`±0`,
+the subnormal numbers, `1e-38`, up to the `f32` below `0.001`) the three components are those at
+`pond.y = 0.001`, bit for bit. -/
+theorem pond_floor_of_low (cr cg cb px py pondX pondY night : BitVec 32)
+    (h0 : Binary32.le 0 pondY = true) (h1 : Binary32.lt pondY (d Binary32.rne (1, 3)) = true) :
+    pond Binary32.rne cr cg cb px py pondX pondY night =
+      pond Binary32.rne cr cg cb px py pondX (d Binary32.rne (1, 3)) night := by
+  rw [pond_of_floorY, pond_of_floorY, floorY_floor, floorY_of_low _ _ (lt_asymm h1)]
+  rw [show Binary32.rne.ofDecimal 0 0 = 0 by decide]
+  rw [Binary32.le_eq_not_lt] at h0
+  simp only [Bool.and_eq_true, Bool.not_eq_true'] at h0
+  exact h0.2
+
+/-- Claim `floor_nan`: under `Binary32.rne`, a NaN `pond.y` gives the components at
+`pond.y = 0.001`, bit for bit. -/
+theorem pond_floor_of_nan (cr cg cb px py pondX pondY night : BitVec 32)
+    (h : Binary32.isNaN pondY = true) :
+    pond Binary32.rne cr cg cb px py pondX pondY night =
+      pond Binary32.rne cr cg cb px py pondX (d Binary32.rne (1, 3)) night := by
+  rw [pond_of_floorY, pond_of_floorY, floorY_floor,
+    floorY_of_low _ _ (Binary32.lt_of_isNaN_right _ h) (Binary32.lt_of_isNaN_left h _)]
 
 end KoukanEvident.EnvelopePond

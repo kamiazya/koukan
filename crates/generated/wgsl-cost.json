@@ -163,7 +163,7 @@
         "grading_out_22": {"static": {"f32.add": 2, "f32.mul": 3}, "calls": {}, "expressions": 5, "lanes": 5},
         "vignette_aspect": {"static": {"f32.add": 1, "f32.div": 1, "f32.from_u32": 2, "f32.lt": 1, "f32.mul": 2, "f32.select": 1, "f32.sub": 2, "u32.lt": 1, "u32.select": 1}, "calls": {}, "expressions": 12, "lanes": 12},
         "vignette_mid_point": {"static": {"f32.add": 1, "f32.lt": 1, "f32.mul": 5, "f32.select": 1, "f32.sub": 3}, "calls": {}, "expressions": 11, "lanes": 11},
-        "vignette_radius": {"static": {"f32.add": 3, "f32.lt": 1, "f32.mul": 5, "f32.select": 1, "f32.sqrt": 1, "f32.sub": 3}, "calls": {}, "expressions": 14, "lanes": 14},
+        "vignette_radius": {"static": {"f32.add": 3, "f32.lt": 2, "f32.mul": 5, "f32.select": 2, "f32.sqrt": 1, "f32.sub": 3}, "calls": {}, "expressions": 16, "lanes": 16},
         "white_balance_00": {"static": {"f32.add": 110, "f32.div": 5, "f32.lt": 5, "f32.mul": 170, "f32.select": 5, "f32.sub": 6}, "calls": {}, "expressions": 301, "lanes": 301},
         "white_balance_01": {"static": {"f32.add": 110, "f32.div": 5, "f32.lt": 5, "f32.mul": 170, "f32.select": 5, "f32.sub": 6}, "calls": {}, "expressions": 301, "lanes": 301},
         "white_balance_02": {"static": {"f32.add": 110, "f32.div": 5, "f32.lt": 5, "f32.mul": 170, "f32.select": 5, "f32.sub": 6}, "calls": {}, "expressions": 301, "lanes": 301},
@@ -184,9 +184,9 @@
     "generated/pond": {
       "source": "src/pond.wesl",
       "functions": {
-        "envelope_pond_b": {"static": {"f32.add": 65, "f32.div": 3, "f32.floor": 14, "f32.lt": 57, "f32.mul": 203, "f32.select": 57, "f32.sub": 61}, "calls": {}, "expressions": 460, "lanes": 460},
-        "envelope_pond_g": {"static": {"f32.add": 64, "f32.div": 3, "f32.floor": 14, "f32.lt": 57, "f32.mul": 203, "f32.select": 57, "f32.sub": 62}, "calls": {}, "expressions": 460, "lanes": 460},
-        "envelope_pond_r": {"static": {"f32.add": 65, "f32.div": 3, "f32.floor": 14, "f32.lt": 57, "f32.mul": 203, "f32.select": 57, "f32.sub": 61}, "calls": {}, "expressions": 460, "lanes": 460}
+        "envelope_pond_b": {"static": {"f32.add": 65, "f32.div": 3, "f32.floor": 14, "f32.lt": 59, "f32.mul": 203, "f32.select": 59, "f32.sub": 61}, "calls": {}, "expressions": 464, "lanes": 464},
+        "envelope_pond_g": {"static": {"f32.add": 64, "f32.div": 3, "f32.floor": 14, "f32.lt": 59, "f32.mul": 203, "f32.select": 59, "f32.sub": 62}, "calls": {}, "expressions": 464, "lanes": 464},
+        "envelope_pond_r": {"static": {"f32.add": 65, "f32.div": 3, "f32.floor": 14, "f32.lt": 59, "f32.mul": 203, "f32.select": 59, "f32.sub": 61}, "calls": {}, "expressions": 464, "lanes": 464}
       }
     },
     "generated/pigment": {
@@ -334,10 +334,10 @@
       "kernel": "pond reflection (POND_BODY / POND_BODY_ORIGINAL)",
       "module": "pond",
       "original": {"roots": ["envelope_pond"], "functions": ["envelope_pond", "from_oklab", "hash21", "oklab", "value_noise"], "total": {"static": {"f32.add": 4, "f32.clamp": 1, "f32.fract": 1, "f32.mix": 3, "f32.mul": 10, "f32.smoothstep": 1, "f32.sub": 5, "vec2<f32>.add": 6, "vec2<f32>.div": 1, "vec2<f32>.dot": 1, "vec2<f32>.floor": 1, "vec2<f32>.fract": 2, "vec2<f32>.mul": 4, "vec2<f32>.sub": 1, "vec3<f32>.dot": 9, "vec3<f32>.max": 4, "vec3<f32>.mix": 2, "vec3<f32>.mul": 2, "vec3<f32>.pow": 1}, "calls": {"from_oklab": 1, "hash21": 4, "oklab": 1, "value_noise": 1}, "expressions": 59, "lanes": 111}},
-      "generated": {"roots": ["envelope_pond_r", "envelope_pond_g", "envelope_pond_b"], "functions": ["envelope_pond_b", "envelope_pond_g", "envelope_pond_r"], "total": {"static": {"f32.add": 194, "f32.div": 9, "f32.floor": 42, "f32.lt": 171, "f32.mul": 609, "f32.select": 171, "f32.sub": 184}, "calls": {}, "expressions": 1380, "lanes": 1380}},
-      "lanes_generated_over_original": 12.432,
-      "expressions_generated_over_original": 23.390,
-      "generated_more": {"f32.add": "194 > 4", "f32.div": "9 > 0", "f32.floor": "42 > 0", "f32.lt": "171 > 0", "f32.mul": "609 > 10", "f32.select": "171 > 0", "f32.sub": "184 > 5"},
+      "generated": {"roots": ["envelope_pond_r", "envelope_pond_g", "envelope_pond_b"], "functions": ["envelope_pond_b", "envelope_pond_g", "envelope_pond_r"], "total": {"static": {"f32.add": 194, "f32.div": 9, "f32.floor": 42, "f32.lt": 177, "f32.mul": 609, "f32.select": 177, "f32.sub": 184}, "calls": {}, "expressions": 1392, "lanes": 1392}},
+      "lanes_generated_over_original": 12.541,
+      "expressions_generated_over_original": 23.593,
+      "generated_more": {"f32.add": "194 > 4", "f32.div": "9 > 0", "f32.floor": "42 > 0", "f32.lt": "177 > 0", "f32.mul": "609 > 10", "f32.select": "177 > 0", "f32.sub": "184 > 5"},
       "original_more": {"f32.clamp": "1 > 0", "f32.fract": "1 > 0", "f32.mix": "3 > 0", "f32.smoothstep": "1 > 0", "vec2<f32>.add": "6 > 0", "vec2<f32>.div": "1 > 0", "vec2<f32>.dot": "1 > 0", "vec2<f32>.floor": "1 > 0", "vec2<f32>.fract": "2 > 0", "vec2<f32>.mul": "4 > 0", "vec2<f32>.sub": "1 > 0", "vec3<f32>.dot": "9 > 0", "vec3<f32>.max": "4 > 0", "vec3<f32>.mix": "2 > 0", "vec3<f32>.mul": "2 > 0", "vec3<f32>.pow": "1 > 0"}
     },
     {

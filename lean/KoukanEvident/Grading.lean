@@ -172,13 +172,23 @@ def vMid (mid rd fe : F) : F :=
   ops.mul (ops.mul (ops.sub (one ops) mid) (ops.add e22 (ops.mul span oval)))
     (ops.sub (one ops) (ops.mul (d ops (1, 1)) fe))
 
-/-- The second, `roundness' · mix(1 + 4 (1 - feather), 1, sqrt(oval))` with
-`roundness' = (1 - oval) · 6 + oval`. -/
-def vRadius (rd fe : F) : F :=
-  let oval := ovalR ops rd
+/-- The lower end of the clamp of `roundness` to `[0, 1]` that upstream Filament applies
+(`saturate` in `FView::setVignetteOptions`; the original and its source `getVignetteParameters`
+have none): `0` where `roundness < 0`, and `roundness` itself otherwise, so `±0`, the values of
+`[0, 1]`, those above `1` and a NaN pass unchanged. The upper end is not written: from `0.5` on,
+and for a NaN, `ovalR`'s `min(·, 0.5)` already gives the `oval` of `1` (`vRadius_of_not_lt_half`). -/
+def lowR (rd : F) : F := if ops.lt rd (ops.ofDecimal 0 0) then ops.ofDecimal 0 0 else rd
+
+/-- `roundness' · mix(1 + 4 (1 - feather), 1, sqrt(oval))` with `roundness' = (1 - oval) · 6 +
+oval`, from `oval`. -/
+def radiusOf (oval fe : F) : F :=
   let rnd := ops.add (ops.mul (ops.sub (one ops) oval) (ops.ofDecimal 6 0)) oval
   let ma := ops.add (one ops) (ops.mul (ops.ofDecimal 4 0) (ops.sub (one ops) fe))
   ops.mul rnd (ops.add ma (ops.mul (ops.sub (one ops) ma) (ops.sqrt oval)))
+
+/-- The second, `radiusOf(oval)` of the roundness after `lowR`. Without `lowR` (the original), a
+negative roundness gives a negative `oval` and the `sqrt` a NaN (koukan #33). -/
+def vRadius (rd fe : F) : F := radiusOf ops (ovalR ops (lowR ops rd)) fe
 
 /-- The third, `mix(1, width as f32 / height.max(1) as f32, circle)`. -/
 def vAspect (rd : F) (w h : BitVec 32) : F :=
@@ -2000,7 +2010,8 @@ def vMidProgram : F32Program :=
 
 def vRadiusProgram : F32Program :=
   ⟨[("roundness", .f32), ("feather", .f32)], [],
-   [("oval", .mul (.selectLt (v "roundness") (l (5, 1)) (v "roundness") (l (5, 1))) (.lit 2 0)),
+   [("rc", .selectLt (v "roundness") lit0 lit0 (v "roundness")),
+    ("oval", .mul (.selectLt (v "rc") (l (5, 1)) (v "rc") (l (5, 1))) (.lit 2 0)),
     ("rnd", .add (.mul (.sub lit1 (v "oval")) (.lit 6 0)) (v "oval")),
     ("ma", .add lit1 (.mul (.lit 4 0) (.sub lit1 (v "feather"))))],
    .mul (v "rnd") (.add (v "ma") (.mul (.sub lit1 (v "ma")) (.sqrt (v "oval"))))⟩
@@ -2147,6 +2158,26 @@ theorem gradingIn_of_below (t : F) (h1 : ops.lt (one ops) t = false)
     gradingIn ops t = gradingK ops (negOne ops) := by
   simp [gradingIn, clampR, h, h1]
 
+/-- Where `roundness < 0` is false, the clamp of the roundness changes nothing: `vRadius` is the
+reading without it, `radiusOf(ovalR(roundness))`, over every binary32 interface. -/
+theorem vRadius_of_not_neg (rd fe : F) (h : ops.lt rd (ops.ofDecimal 0 0) = false) :
+    vRadius ops rd fe = radiusOf ops (ovalR ops rd) fe := by
+  simp [vRadius, lowR, h]
+
+/-- Where `roundness < 0`, the radius is that of the roundness `0`, over every binary32
+interface. -/
+theorem vRadius_of_neg (rd fe : F) (h : ops.lt rd (ops.ofDecimal 0 0) = true) :
+    vRadius ops rd fe = vRadius ops (ops.ofDecimal 0 0) fe := by
+  simp [vRadius, lowR, h]
+
+/-- Where neither `roundness < 0` nor `roundness < 0.5` holds (from `0.5` on, and a NaN), the
+radius is that of `oval = 0.5 · 2`, whatever the roundness: the upper end of the clamp to
+`[0, 1]` would change nothing. Over every binary32 interface. -/
+theorem vRadius_of_not_lt_half (rd fe : F) (h0 : ops.lt rd (ops.ofDecimal 0 0) = false)
+    (h : ops.lt rd (d ops (5, 1)) = false) :
+    vRadius ops rd fe = radiusOf ops (ops.mul (d ops (5, 1)) (ops.ofDecimal 2 0)) fe := by
+  simp [vRadius, lowR, ovalR, h0, h]
+
 end Props
 
 set_option maxRecDepth 100000 in
@@ -2176,6 +2207,55 @@ theorem gradingIn_unordered :
    gradingIn_of_unordered _ (by decide) (by decide) (by decide),
    gradingIn_of_unordered _ (by decide) (by decide) (by decide),
    gradingIn_of_unordered _ (by decide) (by decide) (by decide)⟩
+
+/-- `<` is asymmetric. -/
+theorem lt_asymm {x y : BitVec 32} (h : Binary32.lt x y = true) : Binary32.lt y x = false := by
+  simp only [Binary32.lt, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at h
+  simp only [Binary32.lt, h.1.1, h.1.2, Bool.not_false, Bool.true_and, decide_eq_false_iff_not]
+  omega
+
+/-- Claim `radius_unclamped_from_zero`: under `Binary32.rne`, for every roundness with `0 ≤
+roundness` (IEEE 754 `compareQuietLessEqual`: `±0`, all of `[0, 1]`, above `1`, `+inf`; not a
+NaN) the radius is the reading without the clamp, bit for bit. -/
+theorem vRadius_of_nonneg (rd fe : BitVec 32) (h : Binary32.le 0 rd = true) :
+    vRadius Binary32.rne rd fe = radiusOf Binary32.rne (ovalR Binary32.rne rd) fe := by
+  apply vRadius_of_not_neg
+  rw [show Binary32.rne.ofDecimal 0 0 = 0 by decide]
+  rw [Binary32.le_eq_not_lt] at h
+  simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
+  exact h.2
+
+/-- Claim `radius_below_zero`: under `Binary32.rne`, for every roundness below `0` (a negative
+number or `-inf`; not `-0`) the radius is that of the roundness `+0`. -/
+theorem vRadius_of_lt_zero (rd fe : BitVec 32) (h : Binary32.lt rd 0 = true) :
+    vRadius Binary32.rne rd fe = vRadius Binary32.rne 0 fe := by
+  have h0 : Binary32.rne.ofDecimal 0 0 = 0 := by decide
+  have := vRadius_of_neg Binary32.rne rd fe (by rw [h0]; exact h)
+  rwa [h0] at this
+
+/-- Claim `radius_above_one_and_nan`: under `Binary32.rne`, for every roundness above `1` and for
+every NaN the radius is that of the roundness `1`, as if the roundness were clamped to `[0, 1]`
+(and as the original and the reading without the clamp give). -/
+theorem vRadius_of_above_one (rd fe : BitVec 32) (h : Binary32.lt 0x3F800000 rd = true) :
+    vRadius Binary32.rne rd fe = vRadius Binary32.rne 0x3F800000 fe := by
+  have h0 : Binary32.rne.lt rd (Binary32.rne.ofDecimal 0 0) = false := by
+    cases hc : Binary32.rne.lt rd (Binary32.rne.ofDecimal 0 0)
+    · rfl
+    · have := Binary32.lt_trans h hc
+      exact absurd this (by decide)
+  have hh : Binary32.rne.lt rd (d Binary32.rne (5, 1)) = false := by
+    cases hc : Binary32.rne.lt rd (d Binary32.rne (5, 1))
+    · rfl
+    · have := Binary32.lt_trans h hc
+      exact absurd this (by decide)
+  rw [vRadius_of_not_lt_half _ _ _ h0 hh,
+    vRadius_of_not_lt_half _ _ _ (by decide) (by decide)]
+
+theorem vRadius_of_nan (rd fe : BitVec 32) (h : Binary32.isNaN rd = true) :
+    vRadius Binary32.rne rd fe = vRadius Binary32.rne 0x3F800000 fe := by
+  rw [vRadius_of_not_lt_half _ _ _ (Binary32.lt_of_isNaN_left h _)
+      (Binary32.lt_of_isNaN_left h _),
+    vRadius_of_not_lt_half _ _ _ (by decide) (by decide)]
 
 /-- Claim `neg_literals_exact`: under `Binary32.rne`, `0 - c` for every negative literal `-c` of
 the six matrices is the sign flip of the `f32` of `c`, which is `Binary32.neg` and how Rust reads

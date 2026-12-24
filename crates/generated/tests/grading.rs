@@ -133,7 +133,7 @@ fn model_vectors_equal_generated() {
         assert!(same(got, want), "line {line}: got {:08x}", got.to_bits());
         n += 1;
     }
-    assert_eq!(n, 1138);
+    assert_eq!(n, 1188);
     println!("grading model vectors: {n} equal");
 }
 
@@ -200,8 +200,18 @@ fn matrices_against_original() {
     assert_eq!(nan_bad, 0);
 }
 
+/// The original's radius (`vignette_parameters(..).y`).
+fn original_radius(r: f32, f: f32) -> f32 {
+    original::vignette_parameters(original::Vignette { mid_point: 0.0, roundness: r, feather: f }, 1, 1).y
+}
+
 /// The vignette parameters against the original's `vignette_parameters`, bit for bit (NaN: both
 /// NaN), on a grid and on random inputs, including values outside [0, 1] and sizes up to u32::MAX.
+/// The radius takes a negative roundness as `+0` (koukan #33; upstream Filament clamps the
+/// roundness to [0, 1], the original does not), so where `roundness < 0` it is compared with the
+/// original at roundness `+0`, and the original is asserted to give a NaN there: the earlier
+/// program equalled the original on these inputs too, NaN included, and the comparison is now as
+/// strict, against the value chosen instead of the NaN.
 #[test]
 fn vignette_against_original() {
     let mut s = 0x9E37_79B9_7F4A_7C15u64;
@@ -229,13 +239,59 @@ fn vignette_against_original() {
         let (w, h) = ((next() >> 50) as u32, (next() >> 50) as u32);
         inputs.push(([2.0 * a - 0.5, 2.0 * b - 0.5, 2.0 * c - 0.5], w, h));
     }
-    let mut bad = 0u64;
+    let (mut bad, mut clamped, mut not_nan) = (0u64, 0u64, 0u64);
     for &([m, r, f], w, h) in &inputs {
         let o = original::vignette_parameters(original::Vignette { mid_point: m, roundness: r, feather: f }, w, h);
+        let radius = if r < 0.0 {
+            clamped += 1;
+            not_nan += u64::from(!o.y.is_nan());
+            original_radius(0.0, f)
+        } else {
+            o.y
+        };
         bad += u64::from(!same(g::vignette_mid_point(m, r, f), o.x))
-            + u64::from(!same(g::vignette_radius(r, f), o.y))
+            + u64::from(!same(g::vignette_radius(r, f), radius))
             + u64::from(!same(g::vignette_aspect(r, w, h), o.z));
     }
-    println!("grading vignette: {} inputs x 3 parameters: {bad} differ from the original", inputs.len());
+    println!(
+        "grading vignette: {} inputs x 3 parameters: {bad} differ from the original (the radius at roundness +0 for the {clamped} with roundness < 0)",
+        inputs.len()
+    );
     assert_eq!(bad, 0);
+    assert!(clamped > 2_000_000, "too few negative roundness values: {clamped}");
+    assert_eq!(not_nan, 0, "the original radius is not a NaN at some roundness < 0");
+}
+
+/// `vignette_radius` on every f32 bit pattern of the roundness, with feather 0, 0.5 and 1: the
+/// original's radius on [0, 1] (`-0` included), the radius at `+0` below 0, the radius at 1 above
+/// 1 and for every NaN; never a NaN. The original gives a NaN below 0 (asserted).
+#[test]
+fn radius_every_roundness() {
+    for f in [0.0f32, 0.5, 1.0] {
+        let (at0, at1) = (original_radius(0.0, f), original_radius(1.0, f));
+        assert!(!at0.is_nan() && !at1.is_nan());
+        let parts = par(1 << 32, |lo, hi| {
+            let (mut bad, mut nan, mut orig_finite_below) = (0u64, 0u64, 0u64);
+            for b in lo..hi {
+                let r = f32::from_bits(b as u32);
+                let got = g::vignette_radius(r, f);
+                nan += u64::from(got.is_nan());
+                let want = if r < 0.0 {
+                    orig_finite_below += u64::from(!original_radius(r, f).is_nan());
+                    at0
+                } else if r <= 1.0 {
+                    original_radius(r, f)
+                } else {
+                    at1
+                };
+                bad += u64::from(got.to_bits() != want.to_bits());
+            }
+            (bad, nan, orig_finite_below)
+        });
+        let (bad, nan, ofb) = parts.iter().fold((0, 0, 0), |a, p| (a.0 + p.0, a.1 + p.1, a.2 + p.2));
+        println!("grading vignette_radius, feather {f}: every f32 roundness: {bad} differ from the chosen value, {nan} NaN; the original is finite at {ofb} roundness values below 0");
+        assert_eq!(bad, 0);
+        assert_eq!(nan, 0);
+        assert_eq!(ofb, 0);
+    }
 }

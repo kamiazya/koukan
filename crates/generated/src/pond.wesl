@@ -1,7 +1,8 @@
 // The reflection of sky and cloud on still water seen from above, of the "envelope" technique of
 // koukan-art's impressionist painting-style shaders (impression.wgsl): envelope_pond_r, _g, _b, the
-// components of the reflected colour. Generated from a Lean model by koukan-evident through the
-// shared IR of evidentc; do not edit. Claims: pond-manifest.json. WGSL only; no WESL-only syntax.
+// components of the reflected colour; pond_y is floored to 0.001 where 0 <= pond_y < 0.001 or it
+// is a NaN. Generated from a Lean model by koukan-evident through the shared IR of evidentc; do not
+// edit. Claims: pond-manifest.json. WGSL only; no WESL-only syntax.
 
 fn envelope_pond_r(cr: f32, cg: f32, cb: f32, px: f32, py: f32, pond_x: f32, pond_y: f32, night: f32) -> f32 {
     let r: f32 = select(cr, 0., (cr) < (0.));
@@ -82,8 +83,9 @@ fn envelope_pond_r(cr: f32, cg: f32, cb: f32, px: f32, py: f32, pond_x: f32, pon
     let lab_l: f32 = (((l_c) * (0.2104542553)) + ((m_c) * (0.7936177850))) - ((s_c) * (0.0040720468));
     let lab_a: f32 = (((l_c) * (1.9779984951)) - ((m_c) * (2.4285922050))) + ((s_c) * (0.4505937099));
     let lab_b: f32 = (((l_c) * (0.0259040371)) + ((m_c) * (0.7827717662))) - ((s_c) * (0.8086757660));
-    let sy: f32 = (0.45) * (pond_y);
-    let nx: f32 = ((px) / (pond_y)) + (911.);
+    let ys: f32 = select(select(0.001, pond_y, (pond_y) < (0.)), pond_y, (0.001) < (pond_y));
+    let sy: f32 = (0.45) * (ys);
+    let nx: f32 = ((px) / (ys)) + (911.);
     let ny: f32 = ((py) / (sy)) + (911.);
     let n_ix: f32 = floor(nx);
     let n_iy: f32 = floor(ny);
@@ -233,8 +235,9 @@ fn envelope_pond_g(cr: f32, cg: f32, cb: f32, px: f32, py: f32, pond_x: f32, pon
     let lab_l: f32 = (((l_c) * (0.2104542553)) + ((m_c) * (0.7936177850))) - ((s_c) * (0.0040720468));
     let lab_a: f32 = (((l_c) * (1.9779984951)) - ((m_c) * (2.4285922050))) + ((s_c) * (0.4505937099));
     let lab_b: f32 = (((l_c) * (0.0259040371)) + ((m_c) * (0.7827717662))) - ((s_c) * (0.8086757660));
-    let sy: f32 = (0.45) * (pond_y);
-    let nx: f32 = ((px) / (pond_y)) + (911.);
+    let ys: f32 = select(select(0.001, pond_y, (pond_y) < (0.)), pond_y, (0.001) < (pond_y));
+    let sy: f32 = (0.45) * (ys);
+    let nx: f32 = ((px) / (ys)) + (911.);
     let ny: f32 = ((py) / (sy)) + (911.);
     let n_ix: f32 = floor(nx);
     let n_iy: f32 = floor(ny);
@@ -384,8 +387,9 @@ fn envelope_pond_b(cr: f32, cg: f32, cb: f32, px: f32, py: f32, pond_x: f32, pon
     let lab_l: f32 = (((l_c) * (0.2104542553)) + ((m_c) * (0.7936177850))) - ((s_c) * (0.0040720468));
     let lab_a: f32 = (((l_c) * (1.9779984951)) - ((m_c) * (2.4285922050))) + ((s_c) * (0.4505937099));
     let lab_b: f32 = (((l_c) * (0.0259040371)) + ((m_c) * (0.7827717662))) - ((s_c) * (0.8086757660));
-    let sy: f32 = (0.45) * (pond_y);
-    let nx: f32 = ((px) / (pond_y)) + (911.);
+    let ys: f32 = select(select(0.001, pond_y, (pond_y) < (0.)), pond_y, (0.001) < (pond_y));
+    let sy: f32 = (0.45) * (ys);
+    let nx: f32 = ((px) / (ys)) + (911.);
     let ny: f32 = ((py) / (sy)) + (911.);
     let n_ix: f32 = floor(nx);
     let n_iy: f32 = floor(ny);

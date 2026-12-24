@@ -112,7 +112,7 @@ that tracks or resolved the item; whether an issue is open or closed is as of 20
 | 39. `Exp.program` has no value a little below `-87` | available at the pin (`Evidentc.Ir.ExpTotal`, takakazu #656; #455 closed); not used here: worked around with a clamp and a selection (the stroke-mark heaps and the sumi ink) |
 | 40. No `≤` comparison, so no `step` that holds on NaN | resolved by takakazu #473 (#456 closed; related: item 24): `FExpr.selectLe` and `FExpr.step` available at the pin, not used here; worked around with the literal after `0.5` |
 | 41. `Exp.program` cannot be spliced twice into one program | resolved by takakazu #472 (#457 closed; related: item 28): declarations can be renamed and `exp` spliced under a prefix, at the pin, not used here; worked around with one program per exponential |
-| 42. `smoothstep` with edges that are not literals has no precondition | new (related: item 35); the formula is used and its value where WGSL has none is recorded |
+| 42. `smoothstep` with edges that are not literals has no precondition | new (related: item 35); the formula is used and its value where WGSL has none is recorded; the same lack for parameter ranges in `vignette_radius` and the pond is worked around with guards (koukan #33) |
 | 43. The kernel check of `F32Program.checked` grows to about 10 GB for a spliced program | closed: takakazu #460 by #468 and #477 (names compared through their codes; related: items 28, 31); the module is still built alone; at the pin `6c33f2d` it peaked at 2.80 GiB in one run |
 | 44. `max` of two variables has no form that keeps the original's value on a NaN | partly available at the pin (`FExpr.maxNum`, takakazu #479; #453 is still open; related: items 24, 37); not used here; WGSL's definition is used and what it gives on a NaN is proved and measured |
 
@@ -1175,6 +1175,15 @@ Request: an `FExpr.smoothstep` (item 35) that records the precondition `low < hi
 its meaning (a claim the manifest lists, or a program-level assumption on the parameters), so
 that a port can say on which inputs it equals the built-in and on which it only follows the
 formula.
+
+The same lack came back for two parameters with no range written down (koukan #33): the
+`roundness` of `vignette_radius` (a NaN for every `roundness < 0`; upstream Filament clamps it to
+[0, 1]) and `pond.y` of the pond reflection (a NaN at `±0` and tiny positive values; a field of a
+parameter struct the library does not set). With no way to state the range as a precondition of
+the program, the port adds guards that change no bit inside the range: the roundness of the radius
+is taken as `+0` below `0`, and `pond.y` is floored to `0.001` where `0 ≤ pond.y < 0.001` or it is
+a NaN (`KoukanEvident.Grading.vRadius_of_nonneg`, `KoukanEvident.EnvelopePond.pond_kept_of_le_half`).
+The values outside the range are the port's choice, not the original's.
 
 # Gaps found while porting the pond reflection (koukan-art)
 
