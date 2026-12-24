@@ -22,7 +22,7 @@ specification, with one rounding per literal and operation:
 * `clamp(x, 0, 1)` as `FExpr.clamp` and `max(a, b)` as `FExpr.max` (WGSL's definitions with `<`);
 * `sqrt` and `/` as the IR's `sqrt` and `div`.
 
-Three rewrites, each exact under round to nearest even:
+Three rewrites, the first two exact under round to nearest even, the third not:
 
 * `t - (-1)` is written `t + 1` and `(-0.6) - (-1)` as `1 - 0.6`: IEEE 754 defines `a - b` as
   `a + (-b)`, and the literal `-0.6` is the negated `f32` of `0.6` (GAPS.md 32);
@@ -30,8 +30,9 @@ Three rewrites, each exact under round to nearest even:
   (`e06`); the value is the same;
 * `pow(w, 2.0)` is written `w · w` (`FExpr.pow w 2`). WGSL defines `pow(x, y)` only through
   `exp2(y · log2(x))` with an accuracy inherited from it, and the IR has no real power
-  (GAPS.md 30); `w · w` is the correctly rounded square. This is the one place where the
-  arithmetic of the original is not kept, and the difference is measured.
+  (GAPS.md 30); `w · w` is the correctly rounded square, and the target's `pow` need not be.
+  This is the one place where the arithmetic of the original is not kept, and the difference is
+  measured (brush-manifest.json, `width_measured_cpu`).
 
 This module depends on Lean core and evidentc only (no mathlib).
 -/

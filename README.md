@@ -258,7 +258,8 @@ uses Rust's `powf` for `pow`.
 | `cv_stroke_lift(0) = 0.5`, `cv_stroke_lift(1) = 0.05`; `cv_stroke_width(-1, ...) = 0x3F25E355` on 9216 grid points | proof (`native_decide`) | `lift_ends`, `width_at_entry` |
 | `t - (-1)` as `t + 1` | assumption (argument, tested) | IEEE 754 defines `a - b` as `a + (-b)` |
 | Generated vs the CPU reading with `pow` read as `w * w` | test | bit for bit: `cv_stroke_lift` on every f32, `cv_stroke_width` on a grid, 10^7 random inputs and every f32 `t` at one setting |
-| Generated vs the CPU reading with `pow` as Rust's `powf` | test | bit for bit on the grid and 10^7 random inputs (asserted 0 ULP); `powf(w, 2)` equals `w * w` for every f32 `w` in [0, 1] with this libm |
+| Generated vs the CPU reading with `pow` as Rust's `powf` | test | within 4 ULP on the grid and 10^7 random inputs (the measured maximum; not a bound); it differs on 484 of these 10,732,088 inputs (printed, not asserted) |
+| Rust's `powf(w, 2)` is `w * w` for every f32 `w` in [0, 1] with this libm | disproved (observed, not asserted) | correction: this file stated it as tested, and the row above as bit for bit (0 ULP). The compiler had replaced `powf(w, 2.0)` by `w * w`, so the test compared `w * w` with itself. With the call kept, 386,499 of the 1,065,353,217 `w` differ, each by 1 ULP |
 | GPU (lavapipe) vs generated Rust | test | bit for bit on 5,286,305 inputs, both functions |
 | The original WGSL on lavapipe gives the bits of its CPU reading | observed false (printed, not asserted; under `cpu_gpu_measured`) | it differs (below): lavapipe's `mix` and `smoothstep` are not the formula |
 | Other GPUs | unknown | |
@@ -522,10 +523,11 @@ them would fail on a correct one. The tables above state only what the tests ass
   would replace the seven stages.
 - Brush: on the grid and 10^7 random inputs, the largest relative error of `cv_stroke_width`
   against the same formula over the real numbers is 383.66u for the generated code and for the
-  original's reading (they are equal there); the error comes from the rounded corner near
-  `w = 1`, where `sqrt(1 - w²)` amplifies the rounding of `w`.
+  original's reading with `powf`; the error comes from the rounded corner near `w = 1`, where
+  `sqrt(1 - w²)` amplifies the rounding of `w`. The two differ on 484 of the 10,732,088 inputs: by
+  1 ULP on 369, 2 on 93, 3 on 19 and 4 on 3, the last with `w` between 0.995 and 0.999.
 - Brush on lavapipe: the hand copy of the original differs from its CPU reading on 316,991 of
-  5,286,305 results of `cv_stroke_lift` (at most 6 ULP) and on 143,107 of `cv_stroke_width`;
+  5,286,305 results of `cv_stroke_lift` (at most 6 ULP) and on 143,136 of `cv_stroke_width`;
   16,382 of these are a NaN `t`, where lavapipe gives 0.648 and the formula NaN.
 - Grading: the largest absolute error of an entry against the same formulas over the real
   numbers is 1.457e-6 (`grading_in`) and 1.693e-6 (`white_balance`), for the generated code and
@@ -537,23 +539,28 @@ them would fail on a correct one. The tables above state only what the tests ass
   (GAPS.md 33). `vignette_radius` differs on 108,917 of 2^20 random (roundness, feather) in
   [0, 1)² on the grid 2^-24, by at most 4 ULP (3.815e-6); on these inputs it equals the CPU
   reading with the two literals of `1 - (1 + 4 (1 - feather))` cancelled.
-- Brush and grading speed (CPU, one run): the brush stroke takes 1.27 times as long as the
-  original's reading; the nine `white_balance` entries 6.7 times as long as the original's
-  `Mat3` (each entry recomputes the product, GAPS.md 31); the three vignette parameters 0.86
-  times.
+- Brush speed (CPU, three runs): the brush stroke takes 0.92 to 0.94 times as long as the
+  original's reading, which here calls the libm's `powf`. An ordinary build compiles
+  `powf(w, 2.0)` to `w * w`, and the generated code then takes 1.36 to 1.41 times as long as the
+  reading. The 1.27 stated here before was measured that way. The generated code did not get faster.
+- Grading speed (CPU, one run): the nine `white_balance` entries take 6.7 times as long as the
+  original's `Mat3` (each entry recomputes the product, GAPS.md 31); the three vignette parameters
+  0.86 times.
 - Stroke marks, CPU: `cv_stroke_paint` composed from the generated parts with Rust's `powf` and
-  `sin` differs from the original's reading (which uses libm `exp`) on 57,769 of 15,764,801
-  inputs, by at most 32768 ULP and, on in-range inputs, at most 1.192e-7. Against a real-number
-  evaluation both have the same largest error, 3.243e-6.
+  `sin` differs from the original's reading (which uses libm `powf` and `exp`) on 58,181 of
+  15,764,801 inputs (57,769 with `pow(w, 2.0)` compiled to `w * w`, as stated here before), by at
+  most 32768 ULP and, on in-range inputs, at most 1.192e-7. Against a real-number evaluation both
+  have the same largest error, 3.243e-6.
 - Stroke marks on lavapipe (2^20 inputs per kernel): the generated `bend` and paint parts equal
   the generated Rust bit for bit; `split` differs on 3,142 inputs (at most 571 ULP, 1.07e-6) and
   `outline` on 3,959 (at most 65536 ULP, 7.73e-5). The original WGSL on lavapipe differs from its
-  own CPU reading on 0 (`bend`), 31,405 (`split`), 14,410 (`outline`) and 356,840 (`paint`)
+  own CPU reading on 0 (`bend`), 31,405 (`split`), 14,410 (`outline`) and 356,860 (`paint`)
   inputs. Paint composed with the GPU's `pow` and `sin` differs from the original on the GPU on
   222,624 inputs. Fusion or reassociation is not isolated.
-- Stroke marks speed (one run): on the CPU the generated code takes 1.01 (`bend`), 0.87
-  (`split`), 1.43 (`outline`) and 0.87 (`paint`) times as long as the original's reading; on
-  lavapipe 0.94, 1.23, 1.10 and 1.11 times as long as the original WGSL.
+- Stroke marks speed (one run; `paint` on the CPU three runs): on the CPU the generated code takes
+  1.01 (`bend`), 0.87 (`split`), 1.43 (`outline`) and 0.84 to 0.85 (`paint`) times as long as the
+  original's reading. The reading of `paint` calls the libm's `powf` here too; with `powf(w, 2.0)`
+  compiled to `w * w` the ratio is 0.99 to 1.04 (0.87 was stated here before). On lavapipe 0.94, 1.23, 1.10 and 1.11 times as long as the original WGSL.
 - Tone steps, CPU: on the 20,404,480 grid and random inputs with `soft > 0` among them, the
   largest absolute difference of the generated code (equal to the original's reading) from the
   same formula over the real numbers is 2.370e-5 (where it occurs is not printed).

@@ -16,7 +16,7 @@
 
 #![allow(dead_code)]
 
-use crate::brush_orig::{clamp, cv_stroke_lift, max, min, mix, smoothstep};
+use crate::brush_orig::{clamp, cv_stroke_lift, max, min, mix, pow_powf, smoothstep};
 
 fn value_noise(p: [f32; 2]) -> f32 {
     crate::color_orig::value_noise(p)
@@ -53,8 +53,9 @@ pub struct Builtins {
     pub sin: fn(f32) -> f32,
 }
 
-/// Rust's libm: `powf` for both powers, `exp`, `sin`.
-pub const LIBM: Builtins = Builtins { pow: f32::powf, square: |w| w.powf(2.0), exp: f32::exp, sin: f32::sin };
+/// Rust's libm: `powf` for both powers (`pow(w, 2.0)` as `brush_orig::pow_powf`, which keeps the
+/// compiler from replacing the call by `w * w`), `exp`, `sin`.
+pub const LIBM: Builtins = Builtins { pow: f32::powf, square: |w| pow_powf(w, 2.0), exp: f32::exp, sin: f32::sin };
 
 /// The generated code's choices: `pow(w, 2.0)` as `w * w`, `exp` as evidentc's `exp` program at
 /// `-min(s, 87)` and `0` from `s = 87` on (`exp_model`); `powf` and `sin` of Rust, as the caller

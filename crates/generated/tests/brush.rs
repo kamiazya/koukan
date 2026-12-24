@@ -14,7 +14,11 @@ const THREADS: u64 = 4;
 
 /// The largest distance, in ULP, of the generated width from the original's reading with `pow` as
 /// Rust's `powf` (brush-manifest.json, width_measured_cpu): the measured maximum.
-const MAX_POWF_ULP: u64 = 0;
+const MAX_POWF_ULP: u64 = 4;
+
+/// The largest distance, in ULP, of Rust's `powf(w, 2)` from `w * w` for `w` in [0, 1] (same
+/// claim): the measured maximum.
+const MAX_SQUARE_ULP: u64 = 1;
 
 fn ulps(a: f32, b: f32) -> u64 {
     let ord = |x: f32| {
@@ -120,18 +124,23 @@ fn width_rewrite_matches_reading() {
 }
 
 /// The generated width against the original's reading with `pow` as Rust's `powf`, and both against
-/// the real-number formula; `powf(w, 2)` against `w * w` on every f32 `w` in [0, 1], asserted equal
-/// (a property of this libm).
+/// the real-number formula; `powf(w, 2)` against `w * w` on every f32 `w` in [0, 1]. Both distances
+/// are properties of this libm; they are asserted to be at most the measured maxima. With `pow` read
+/// as `w * w` the generated width must be equal bit for bit on these inputs too.
 #[test]
 fn width_matches_original_reading() {
     let inputs: Vec<[f32; 4]> = grid().into_iter().chain(random(0x2545_F491_4F6C_DD1D, 10_000_000)).collect();
-    let (mut differ, mut max_ulp, mut real_g, mut real_o) = (0u64, 0u64, 0f64, 0f64);
+    let (mut differ, mut max_ulp, mut max_at, mut real_g, mut real_o) = (0u64, 0u64, [0f32; 4], 0f64, 0f64);
     for p in &inputs {
         let g = cv_stroke_width(p[0], p[1], p[2], p[3]);
+        let sq = orig::cv_stroke_width_with(p[0], p[1], p[2], p[3], orig::pow_square);
+        assert!(same(g, sq), "width at {p:?}: generated {g:?}, reading with pow as w * w {sq:?}");
         let o = orig::cv_stroke_width(p[0], p[1], p[2], p[3]);
         if !same(g, o) {
             differ += 1;
-            max_ulp = max_ulp.max(ulps(g, o));
+            if ulps(g, o) > max_ulp {
+                (max_ulp, max_at) = (ulps(g, o), *p);
+            }
         }
         let r = orig::cv_stroke_width_real(f64::from(p[0]), f64::from(p[1]), f64::from(p[2]), f64::from(p[3]));
         real_g = real_g.max((f64::from(g) - r).abs() / r.abs());
@@ -141,7 +150,7 @@ fn width_matches_original_reading() {
         let (mut d, mut m) = (0u64, 0u64);
         for b in lo..hi {
             let w = f32::from_bits(b as u32);
-            let (a, s) = (w.powf(2.0), w * w);
+            let (a, s) = (orig::pow_powf(w, 2.0), orig::pow_square(w, 2.0));
             if a.to_bits() != s.to_bits() {
                 d += 1;
                 m = m.max(ulps(a, s));
@@ -150,12 +159,12 @@ fn width_matches_original_reading() {
         (d, m)
     });
     let (pd, pm) = pw.iter().fold((0, 0), |(d, m), &(a, b)| (d + a, m.max(b)));
-    assert_eq!(pd, 0, "powf(w, 2) differs from w * w on {pd} f32 w in [0, 1], by up to {pm} ULP");
     println!(
-        "brush width: {} inputs, generated != original reading (powf) on {differ}, max {max_ulp} ULP; relative error against the real formula (in u = 2^-24): generated {:.4}, original reading {:.4}; powf(w, 2) != w * w on {pd} of the f32 w in [0, 1], max {pm} ULP",
+        "brush width: {} inputs, generated != original reading (powf) on {differ}, max {max_ulp} ULP (first at {max_at:?}); relative error against the real formula (in u = 2^-24): generated {:.4}, original reading {:.4}; powf(w, 2) != w * w on {pd} of the f32 w in [0, 1], max {pm} ULP",
         inputs.len(),
         real_g / f64::from(f32::EPSILON / 2.0),
         real_o / f64::from(f32::EPSILON / 2.0),
     );
     assert!(max_ulp <= MAX_POWF_ULP, "generated width beyond {MAX_POWF_ULP} ULP of the original reading");
+    assert!(pm <= MAX_SQUARE_ULP, "powf(w, 2) beyond {MAX_SQUARE_ULP} ULP of w * w on [0, 1]");
 }

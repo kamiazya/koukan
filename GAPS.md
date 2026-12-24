@@ -948,8 +948,14 @@ These come from porting both functions of koukan-art's `brush.wgsl` (`cv_stroke_
 (their state is in the items):
 
 * real `pow` (item 30, takakazu #440): `cv_stroke_width` computes `pow(w, 2.0)`, generated as
-  `w * w`; tested equal to Rust's `powf(w, 2.0)` on every `f32` `w` in `[0, 1]`, which is a
-  property of the libm, not of the WGSL `pow`. `vignette_at` raises to non-integer powers and is
+  `w * w`. This is a modelling choice and not an exact rewrite: `w * w` is the correctly rounded
+  square, while WGSL bounds `pow` only through `exp2(y * log2(x))`. Correction: this item stated
+  that `w * w` is tested equal to Rust's `powf(w, 2.0)` on every `f32` `w` in `[0, 1]`. That is
+  false. The compiler had replaced the call by `w * w`, so the test compared `w * w` with itself.
+  With the call kept (glibc 2.39), 386,499 of these `w` differ, each by 1 ULP, and the generated
+  `cv_stroke_width` differs from the original's reading with `powf` on 484 of 10,732,088 inputs, by
+  at most 4 ULP (measured, not a bound). The largest error of the two against the real formula on
+  these inputs is the same (README, Measurements). `vignette_at` raises to non-integer powers and is
   not ported;
 * one result per program (item 31, takakazu #441): `white_balance` is nine programs, each
   computing the whole matrix product for its entry. Measured on the CPU (rustc 1.97.1, release):

@@ -10,7 +10,8 @@
 //! ../original, and for sumi the CPU reading of the original WGSL line (the same expression in
 //! Rust `f32`, as in tests/sumi.rs), and for the colour helpers the CPU reading of the original
 //! WGSL in tests/common/color_reading.rs, for the brush stroke the CPU reading of the original WGSL
-//! in tests/common/brush_reading.rs (`pow` as Rust's `powf`), for the stroke marks the CPU reading of
+//! in tests/common/brush_reading.rs (`pow` as Rust's `powf`, its exponent 2 hidden by `black_box`, so
+//! that the libm is called; an ordinary build computes `w * w`), for the stroke marks the CPU reading of
 //! the original WGSL in tests/common/marks_reading.rs (Rust's `powf`, `exp` and `sin`; the generated
 //! `cv_stroke_paint` is its parts composed with Rust's `powf` and `sin`), and for the colour grading the copy
 //! of the original Rust (crates/original/koukan-art/src/grading.rs) on the glam stand-in
