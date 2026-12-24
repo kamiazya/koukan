@@ -9,7 +9,8 @@
 //! Android Open Source Project; shaders/src/inline_vignette.fs), licensed under the Apache
 //! License, Version 2.0
 //! (crates/original/koukan-art/LICENSE-Apache-2.0). Changed: ported to f32 programs, one
-//! function per matrix entry and vignette parameter.
+//! function per matrix entry and vignette parameter; `vignette_radius` takes a negative roundness
+//! as 0.
 
 #[must_use]
 pub fn grading_in_00(temperature: f32) -> f32 {
@@ -1812,7 +1813,8 @@ pub fn vignette_mid_point(mid_point: f32, roundness: f32, feather: f32) -> f32 {
 
 #[must_use]
 pub fn vignette_radius(roundness: f32, feather: f32) -> f32 {
-    let oval: f32 = (if (roundness) < (0.5) { roundness } else { 0.5 }) * (2.);
+    let rc: f32 = if (roundness) < (0.) { 0. } else { roundness };
+    let oval: f32 = (if (rc) < (0.5) { rc } else { 0.5 }) * (2.);
     let rnd: f32 = (((1.) - (oval)) * (6.)) + (oval);
     let ma: f32 = (1.) + ((4.) * ((1.) - (feather)));
     (rnd) * ((ma) + (((1.) - (ma)) * (oval.sqrt())))

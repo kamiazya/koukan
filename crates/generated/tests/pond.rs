@@ -133,7 +133,67 @@ fn model_vectors_equal_generated() {
     println!("pond model vectors: {n} equal");
 }
 
-const POND_VECTORS: usize = 1536;
+const POND_VECTORS: usize = 1608;
+
+/// `pond.y` around the floor (koukan #33), with the bit patterns of Lean's `pondEdges` and two
+/// more NaNs: `+0`, `-0`, subnormals, `1e-38`, the smallest normal and the `f32` below `0.001`
+/// (floored), then values that are kept.
+const FLOORED: [u32; 10] =
+    [0x0000_0000, 0x8000_0000, 0x0000_0001, 0x006C_E3EE, 0x0080_0000, 0x3A83_126E, 0x7FC0_0000, 0xFFC0_0000, 0x7F80_0001, 0xFFFF_FFFF];
+const KEPT: [u32; 6] = [0x3A83_126F, 0x3A83_1270, 0x3F00_0000, 0x4280_0000, 0x806C_E3EE, 0xBF00_0000];
+
+/// The floor of `pond.y`: at every `pond.y` of `FLOORED` the three components equal those at
+/// `0.001` bit for bit and are not NaN, while the reading of the original gives a NaN at `±0`;
+/// at every `pond.y` of `KEPT` (0.001, the `f32` after it, 0.5, 64, -1e-38, -0.5) they equal the
+/// reading with the generated cube root bit for bit (NaN: both NaN). Colours on
+/// {-0.25, 0, 1/2, 1, 1.25}^3, p in {(0, 0), (517.25, 1033.5), (4095, 4095)}, pond.x and night
+/// in {0, 1}.
+#[test]
+fn floor_boundary() {
+    let cs = [-0.25f32, 0.0, 0.5, 1.0, 1.25];
+    let ps = [[0.0f32, 0.0], [517.25, 1033.5], [4095.0, 4095.0]];
+    let floor = f32::from_bits(0x3A83_126F);
+    assert_eq!(floor, 0.001);
+    let (mut n, mut kept_nan) = (0u64, 0u64);
+    for &r in &cs {
+        for &g in &cs {
+            for &b in &cs {
+                for p in ps {
+                    for wx in [0.0f32, 1.0] {
+                        for night in [0.0f32, 1.0] {
+                            let at = |wy: f32| generated(&[r, g, b, p[0], p[1], wx, wy, night]);
+                            let base = at(floor);
+                            assert!(base.iter().all(|x| !x.is_nan()), "NaN at pond.y = 0.001: {r} {g} {b} {p:?} {wx} {night}");
+                            for &w in &FLOORED {
+                                let wy = f32::from_bits(w);
+                                let got = at(wy);
+                                for j in 0..3 {
+                                    assert_eq!(got[j].to_bits(), base[j].to_bits(), "pond.y {w:08x}, component {j}, {r} {g} {b} {p:?} {wx} {night}");
+                                }
+                                n += 1;
+                            }
+                            for wy in [0.0f32, -0.0] {
+                                let o = pond_orig::envelope_pond_with([r, g, b], p, [wx, wy], night, oklab_cbrt);
+                                assert!(o.iter().all(|x| x.is_nan()), "the original is not NaN at pond.y = {wy}");
+                            }
+                            for &w in &KEPT {
+                                let wy = f32::from_bits(w);
+                                let got = at(wy);
+                                let o = pond_orig::envelope_pond_with([r, g, b], p, [wx, wy], night, oklab_cbrt);
+                                for j in 0..3 {
+                                    assert!(same(got[j], o[j]), "pond.y {w:08x}, component {j}: generated {:?}, reading {:?}", got[j], o[j]);
+                                    kept_nan += u64::from(got[j].is_nan());
+                                }
+                                n += 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    println!("pond floor: {n} inputs around the floor of pond.y equal the value at 0.001 or the reading; {kept_nan} NaN components at kept negative pond.y, as in the reading");
+}
 
 /// Bit for bit against the reading with the generated cube root (`oklab_cbrt`) in place of the
 /// original's `pow(x, 1.0 / 3.0)`, on the grid and the random inputs. That reading differs from

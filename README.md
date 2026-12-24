@@ -278,6 +278,23 @@ compile the copy of the original (`crates/original/koukan-art/src/grading.rs`) o
 glam (`tests/common/glam_shim.rs`), which computes in glam's order. `vignette_at` (real powers)
 and `LUMINANCE_REC2020` are not ported.
 
+One value differs from the original on purpose (koukan #33). The original states no range for
+`roundness`, and for every `roundness < 0` its radius is a NaN (the `sqrt` of a negative `oval`),
+which as the exponent of a `powf` would make the whole frame NaN. Upstream Filament documents
+`roundness` on [0, 1] and clamps it (`saturate` in `FView::setVignetteOptions`); the port's
+source, `getVignetteParameters`, has no clamp. `vignette_radius` now takes a negative roundness
+as `+0`, the lower end of that clamp:
+
+- `roundness` in [0, 1], `-0` included (and every `0 ≤ roundness`): no bit changes.
+- `roundness < 0`, `-inf` included: the radius at `+0`, `6 (1 + 4 (1 - feather))` rounded as the
+  formula does, where the original gives a NaN.
+- `roundness > 1` and a NaN: the radius at 1, as before and as the original gives (its `min(·,
+  0.5)` already does what the upper end of the clamp would). Whether upstream's `saturate` maps a
+  NaN to 0 or to 1 is not checked here.
+
+`vignette_mid_point` and `vignette_aspect` still use the roundness as given, as the original does,
+so outside [0, 1] they extrapolate; they are finite there and are not changed.
+
 | Claim | Status | Evidence |
 |---|---|---|
 | The 30 IR programs and their Rust and WGSL trees return the model's f32 reading | proof | `gradingInProgram_evalWith`, `gradingOutProgram_evalWith`, `whiteBalanceProgram_evalWith`, `vMidProgram_evalWith`, `vRadiusProgram_evalWith`, `vAspectProgram_evalWith`, `rust_evalF32`, `wgsl_evalF32`, `wgsl_noConstArith` |
@@ -286,7 +303,9 @@ and `LUMINANCE_REC2020` are not ported.
 | `white_balance(0)` is not the identity (diagonal 1 + 1.55e-4, 1 - 5.2e-7, 1 + 5.4e-4) | proof (`native_decide`) | `white_balance_zero` |
 | The original computes in glam 0.33's order, without fused multiply-add | assumption | glam's source, read by hand |
 | `grading_in`, `white_balance`, `grading_out` vs the original | test | bit for bit on 133,234,698 temperatures (every 16th f32 in [-1, 1], every 2^16-th bit pattern, the edges) |
-| Vignette parameters vs the original | test | bit for bit on 10,004,096 inputs, including NaN, sizes 0 and `u32::MAX` |
+| Vignette parameters vs the original | test | bit for bit on 10,004,096 inputs, including NaN, sizes 0 and `u32::MAX`; the radius where `roundness < 0` against the original at roundness `+0` (the original gives a NaN there, asserted) |
+| The radius: unchanged where `0 ≤ roundness`; that at `+0` where `roundness < 0`; that at 1 above 1 and for every NaN | proof | `vRadius_of_not_neg`, `vRadius_of_neg`, `vRadius_of_not_lt_half` (every binary32 implementation); `vRadius_of_nonneg`, `vRadius_of_lt_zero`, `vRadius_of_above_one`, `vRadius_of_nan` (`Binary32.rne`) |
+| The same on every `f32` roundness, and no NaN | test (exhaustive over the roundness) | `radius_every_roundness`: all 2^32 bit patterns with feather 0, 0.5 and 1 |
 | GPU (lavapipe) vs generated Rust | test | `grading_out` bit for bit, `vignette_mid_point` and `vignette_radius` bit for bit on 2^20 random inputs on the grid 2^-15, not tested on every `f32` (asserted: no mismatch); on 2^20 random inputs on the grid 2^-24, `vignette_radius` within 4 ULP (the measured maximum; not a bound); matrix entries within 1.7e-6, `vignette_aspect` within 2.0e-3 (the measured maxima, rounded up; not a bound) |
 | Other GPUs | unknown | |
 
@@ -366,7 +385,14 @@ with the caller, which calls these functions only where the original applies the
 parameter struct that the library does not set, and `night` is a uniform in the original; all are
 arguments, and no values of the original's callers are used. The tests choose their own ranges:
 colour components in [-0.25, 1.25], `p` in [0, 4096)², `pond.x` in [0, 1], `pond.y` in [0.5, 64],
-`night` in [0, 1]. `oklab`, `from_oklab` and `value_noise` are spliced from the colour helpers'
+`night` in [0, 1]. The original divides by `pond.y`, so `pond.y = ±0` and tiny positive values
+(`1e-38`) give a NaN in every component, even with `pond.x = 0`, and nothing in the original or
+here bounds `pond.y` (koukan #33). The port floors it: where `0 ≤ pond.y < 0.001` (`-0` included)
+or `pond.y` is a NaN, `pond.y` becomes `0.001`, like the brush's `max(half_len, 0.001)`. Every
+other `pond.y` is used as given, so on [0.5, 64] (every `pond.y` from `0.5` up) no bit changes,
+and a negative `pond.y` keeps its earlier value, a NaN where it gave one (`-1e-38` with `p ≠ 0`);
+no claim is made for negative `pond.y`. The floor makes the components finite at the tests'
+positions; a `p` large enough that `p / 0.001` overflows is not tested. `oklab`, `from_oklab` and `value_noise` are spliced from the colour helpers'
 programs (so `pow(x, 1/3)` is their cube root and negative coefficients are subtractions),
 `smoothstep` and `clamp(x, 0, 1)` are the brush stroke's, `-0.07` is the IR's negation of `0.07`.
 Each component function recomputes the whole colour (three cube roots and the noise; GAPS.md 31).
@@ -379,6 +405,9 @@ v4.19.0, and the whole module 2.80 GiB at the pin `6c33f2d`, each measured once 
 | The three IR programs and their Rust and WGSL trees return the model's f32 reading | proof | `rProgram_evalWith`, `gProgram_evalWith`, `bProgram_evalWith`, `rust_evalF32`, `wgsl_evalF32`, `wgsl_noConstArith` (for every binary32 implementation) |
 | No component is below 0 | proof | `not_negative` (every interface on which `0 < 0` is false) |
 | With `pond.x = 0` the result is `from_oklab(oklab(c))`, on 1000 points | proof (`native_decide`) | `zero_weight` |
+| The floor of `pond.y` changes nothing where `0.001 < pond.y` or `pond.y < 0`; so from `0.5` on and for every negative `pond.y` the result is the reading without the floor | proof | `floorY_of_kept` (every binary32 implementation); `pond_kept_of_le_half`, `pond_kept_of_neg` (`Binary32.rne`) |
+| Where `0 ≤ pond.y < 0.001` and for a NaN, the result is that at `pond.y = 0.001` | proof | `floorY_of_low` (every binary32 implementation); `pond_floor_of_low`, `pond_floor_of_nan` (`Binary32.rne`) |
+| At those `pond.y` the result is not NaN, and the original's is NaN at `±0` | test | `floor_boundary`: 10 floored and 6 kept `pond.y` on 1,500 colour, position, weight and night combinations |
 | Negative coefficients as subtractions | assumption (argument, tested) | GAPS.md 32; tested through the whole function by the next row |
 | Generated vs the CPU reading of the original with its cube root line replaced by the generated cube root | test | bit for bit on 10,065,536 inputs in the ranges above (a grid of 65,536 and 10^7 random) |
 | Generated vs the CPU reading of the original (`pow` as Rust's `powf`) | test | no NaN; within 6.0e-6 per component on the same inputs (the measured maximum, rounded up; not a bound) |
@@ -653,7 +682,7 @@ once.
 | marks outline | 64 | 154 | 2.406 | f32 add, mul, sub, div, lt, select, sqrt, floor, neg |
 | marks paint (parts with the GPU's `pow`, `sin`) | 95 | 285 | 3.000 | f32 add, mul, sub, div, lt, select, floor, trunc; u32 shl; conversions |
 | print steps | 8 | 18 | 2.250 | f32 mul, sub, div, lt, select (original: `fract`, `smoothstep`) |
-| pond reflection (the three components) | 111 | 1380 | 12.432 | f32 add, mul, sub, div, lt, select, floor (original: `vec3<f32>` `pow`, `dot`, `max`, `mix`; `vec2<f32>` `floor`, `fract`; `smoothstep`, `clamp`) |
+| pond reflection (the three components) | 111 | 1392 | 12.541 | f32 add, mul, sub, div, lt, select, floor (original: `vec3<f32>` `pow`, `dot`, `max`, `mix`; `vec2<f32>` `floor`, `fract`; `smoothstep`, `clamp`) |
 | pigment km (the three channels) | 54 | 123 | 2.278 | f32 add, mul, sub, div, lt, select, sqrt (original: `vec3<f32>` `clamp`, `mix`, `sqrt`; f32 `max`) |
 | pigment ks (one channel; the original computes three) | 18 | 8 | 0.444 | f32 mul, sub, div, lt, select (original: `vec3<f32>` `clamp`, mul, sub, div) |
 | pigment body (one channel; the original computes three) | 24 | 9 | 0.375 | f32 add, mul, sub, div, lt, select, sqrt (original: `vec3<f32>` `max`, add, mul, sub, div, sqrt) |

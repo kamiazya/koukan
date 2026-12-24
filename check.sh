@@ -156,6 +156,10 @@ step_lean() {
     KoukanEvident.Grading.gradingK_of_unordered KoukanEvident.Grading.gradingIn_of_above \
     KoukanEvident.Grading.gradingIn_of_below KoukanEvident.Grading.gradingIn_of_unordered \
     KoukanEvident.Grading.gradingIn_unordered \
+    KoukanEvident.Grading.vRadius_of_not_neg KoukanEvident.Grading.vRadius_of_neg \
+    KoukanEvident.Grading.vRadius_of_not_lt_half KoukanEvident.Grading.lt_asymm \
+    KoukanEvident.Grading.vRadius_of_nonneg KoukanEvident.Grading.vRadius_of_lt_zero \
+    KoukanEvident.Grading.vRadius_of_above_one KoukanEvident.Grading.vRadius_of_nan \
     KoukanEvident.Marks.bend_checked KoukanEvident.Marks.split_checked KoukanEvident.Marks.outline_checked \
     KoukanEvident.Marks.along_checked KoukanEvident.Marks.exponent_checked KoukanEvident.Marks.startHeap_checked \
     KoukanEvident.Marks.endHeap_checked KoukanEvident.Marks.phase_checked KoukanEvident.Marks.compose_checked \
@@ -175,6 +179,11 @@ step_lean() {
     KoukanEvident.EnvelopePond.bProgram_evalWith KoukanEvident.EnvelopePond.rust_evalF32 \
     KoukanEvident.EnvelopePond.wgsl_evalF32 KoukanEvident.EnvelopePond.wgsl_noConstArith \
     KoukanEvident.EnvelopePond.not_negative \
+    KoukanEvident.EnvelopePond.floorY_of_kept KoukanEvident.EnvelopePond.floorY_of_low \
+    KoukanEvident.EnvelopePond.pond_of_floorY KoukanEvident.EnvelopePond.lt_asymm \
+    KoukanEvident.EnvelopePond.pond_kept_of_le_half KoukanEvident.EnvelopePond.pond_kept_of_neg \
+    KoukanEvident.EnvelopePond.floorY_floor KoukanEvident.EnvelopePond.pond_floor_of_low \
+    KoukanEvident.EnvelopePond.pond_floor_of_nan \
     KoukanEvident.Pigment.programs_checked KoukanEvident.Pigment.program_checked \
     KoukanEvident.Pigment.ksProgram_evalWith KoukanEvident.Pigment.kmRProgram_evalWith \
     KoukanEvident.Pigment.kmGProgram_evalWith KoukanEvident.Pigment.kmBProgram_evalWith \
@@ -601,13 +610,15 @@ step_cpu_neg() {
     "brush-entry|brush.rs|/fn cv_stroke_width/,/^}/s/(0.08)/(0.09)/|(0.09)|brush|model_vectors_equal_generated width_matches_original_reading width_rewrite_matches_reading"
     "brush-lift|brush.rs|/fn cv_stroke_lift/,/^}/s/(0.05)/(0.06)/|(0.06)|brush|model_vectors_equal_generated width_rewrite_matches_reading"
     "grading-wb-coef|grading.rs|/fn white_balance_01/,/^}/s/= -0.6666738;/= -0.6666739;/|= -0.6666739;|grading|matrices_against_original model_vectors_equal_generated"
-    "grading-vignette|grading.rs|/fn vignette_radius/,/^}/s/(4.)/(4.01)/|(4.01)|grading|model_vectors_equal_generated vignette_against_original"
+    "grading-vignette|grading.rs|/fn vignette_radius/,/^}/s/(4.)/(4.01)/|(4.01)|grading|model_vectors_equal_generated radius_every_roundness vignette_against_original"
+    "grading-radius-clamp|grading.rs|/fn vignette_radius/,/^}/s/{ 0. } else { roundness }/{ roundness } else { roundness }/|{ roundness } else { roundness }|grading|model_vectors_equal_generated radius_every_roundness vignette_against_original"
     "marks-split-tip|marks.rs|/fn cv_stroke_split/,/^}/s/((0.7) \\* (speed))/((0.71) * (speed))/|((0.71) * (speed))|marks|marks_match_reading model_vectors_equal_generated"
     "marks-outline|marks.rs|/fn cv_stroke_outline/,/^}/s/(41.)/(42.)/|(42.)|marks|marks_match_reading model_vectors_equal_generated"
     "marks-compose|marks.rs|/fn cv_stroke_paint_compose/,/^}/s/(0.14)/(0.15)/|(0.15)|marks|model_vectors_equal_generated paint_matches_reading"
     "print-lower-edge|print.rs|/fn print_steps/,/^}/s/(0.5) - (soft)/(0.51) - (soft)/|(0.51) - (soft)|print|matches_reading model_vectors_equal_generated"
-    "pond-noise-point|pond.rs|/fn envelope_pond_g/,/^}/s/(911.)/(912.)/|(912.)|pond|against_reading matches_reading_with_generated_cbrt model_vectors_equal_generated"
-    "pond-night-weight|pond.rs|/fn envelope_pond_b/,/^}/s/(0.6) \\* (night)/(0.6000001) * (night)/|(0.6000001) * (night)|pond|matches_reading_with_generated_cbrt model_vectors_equal_generated"
+    "pond-noise-point|pond.rs|/fn envelope_pond_g/,/^}/s/(911.)/(912.)/|(912.)|pond|against_reading floor_boundary matches_reading_with_generated_cbrt model_vectors_equal_generated"
+    "pond-night-weight|pond.rs|/fn envelope_pond_b/,/^}/s/(0.6) \\* (night)/(0.6000001) * (night)/|(0.6000001) * (night)|pond|floor_boundary matches_reading_with_generated_cbrt model_vectors_equal_generated"
+    "pond-floor|pond.rs|/fn envelope_pond_r/,/^}/s/((px) \\/ (ys))/((px) \\/ (pond_y))/|((px) / (pond_y))|pond|floor_boundary model_vectors_equal_generated"
     "pigment-ks-clamp|pigment.rs|/fn pg_ks/,/^}/s/(r) < (0.005)/(r) < (0.0051)/|(r) < (0.0051)|pigment|ks_every_bit_pattern model_vectors_equal_generated"
     "pigment-km-scale|pigment.rs|/fn pg_km_g/,/^}/s/let m4: f32 = if (b_g) < (b_b) { b_b } else { b_g };/let m4: f32 = b_g;/|let m4: f32 = b_g;|pigment|km_matches_reading model_vectors_equal_generated"
     "pigment-body-floor|pigment.rs|/fn pg_body(/,/^}/s/(s) < (0.0001)/(s) < (0.0002)/|(s) < (0.0002)|pigment|body_matches_reading model_vectors_equal_generated"
