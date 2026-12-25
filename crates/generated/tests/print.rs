@@ -5,8 +5,12 @@
 //! The original reads `steps` and `soft` from a parameter struct whose values are not part of the
 //! library; the tests choose their own ranges: `steps` in {3, 4, 5, 6, 8} and `soft` in [0, 0.5).
 //! Prints the measurements of print-manifest.json and asserts the claims stated there.
+//!
+//! The calls of the reading through `black_box` keep a comparison at run time where the compiler
+//! would otherwise prove both sides equal and remove it, or compute a part of both sides once.
 
 use koukan_evident_rng::print::print_steps;
+use std::hint::black_box;
 use std::thread;
 
 #[path = "common/brush_reading.rs"]
@@ -87,7 +91,7 @@ fn matches_reading() {
     let (mut nan, mut out_of_range, mut max_real) = (0u64, 0u64, 0f64);
     for p in &inputs {
         let g = print_steps(p[0], p[1], p[2]);
-        let o = orig::print_steps(p[0], p[1], p[2]);
+        let o = black_box(orig::print_steps as fn(f32, f32, f32) -> f32)(p[0], p[1], p[2]);
         assert!(same(g, o), "print_steps at {p:?}: generated {g:?}, reading {o:?}");
         if g.is_nan() {
             assert_eq!(p[2], 0.0, "NaN at {p:?} with soft > 0");
@@ -103,7 +107,7 @@ fn matches_reading() {
         let mut bad = 0u64;
         for b in lo..hi {
             let x = f32::from_bits(b as u32);
-            bad += u64::from(!same(print_steps(x, 5.0, 0.125), orig::print_steps(x, 5.0, 0.125)));
+            bad += u64::from(!same(print_steps(x, 5.0, 0.125), black_box(orig::print_steps as fn(f32, f32, f32) -> f32)(x, 5.0, 0.125)));
         }
         bad
     })

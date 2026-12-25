@@ -5,7 +5,7 @@
 //! Prints the measurements of brush-manifest.json and asserts the bounds stated there.
 //!
 //! The calls of the reading through `black_box` keep a comparison at run time where the compiler
-//! would otherwise prove both sides equal and remove it.
+//! would otherwise prove both sides equal and remove it, or compute a part of both sides once.
 
 use koukan_evident_rng::brush::{cv_stroke_lift, cv_stroke_width};
 use std::hint::black_box;
@@ -15,6 +15,11 @@ use std::thread;
 mod orig;
 
 const THREADS: u64 = 4;
+
+/// The original's reading of the width with `pow` as `w * w`.
+fn read_square(t: f32, speed: f32, wide: f32, half_len: f32) -> f32 {
+    orig::cv_stroke_width_with(t, speed, wide, half_len, orig::pow_square)
+}
 
 /// The largest distance, in ULP, of the generated width from the original's reading with `pow` as
 /// Rust's `powf` (brush-manifest.json, width_measured_cpu): the measured maximum.
@@ -104,7 +109,7 @@ fn model_vectors_equal_generated() {
 /// random inputs and on every f32 bit pattern of `t` with (speed, wide, half_len) = (0.5, 1, 2).
 #[test]
 fn width_rewrite_matches_reading() {
-    let sq = |p: &[f32; 4]| orig::cv_stroke_width_with(p[0], p[1], p[2], p[3], orig::pow_square);
+    let sq = |p: &[f32; 4]| black_box(read_square as fn(f32, f32, f32, f32) -> f32)(p[0], p[1], p[2], p[3]);
     let mut n = 0u64;
     for p in grid().iter().chain(random(0x9E37_79B9_7F4A_7C15, 10_000_000).iter()) {
         let g = cv_stroke_width(p[0], p[1], p[2], p[3]);
@@ -138,7 +143,7 @@ fn width_matches_original_reading() {
     let (mut differ, mut max_ulp, mut max_at, mut real_g, mut real_o) = (0u64, 0u64, [0f32; 4], 0f64, 0f64);
     for p in &inputs {
         let g = cv_stroke_width(p[0], p[1], p[2], p[3]);
-        let sq = orig::cv_stroke_width_with(p[0], p[1], p[2], p[3], orig::pow_square);
+        let sq = black_box(read_square as fn(f32, f32, f32, f32) -> f32)(p[0], p[1], p[2], p[3]);
         assert!(same(g, sq), "width at {p:?}: generated {g:?}, reading with pow as w * w {sq:?}");
         let o = orig::cv_stroke_width(p[0], p[1], p[2], p[3]);
         if !same(g, o) {
