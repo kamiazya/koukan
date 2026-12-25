@@ -4,8 +4,7 @@
 // comments are translated from Japanese into English, and the WESL visibility keyword `public`
 // before each `fn` is removed, so that the file is a plain WGSL module.
 //
-// The shape of one brush stroke (used both by the painting styles applied to the screen, before
-// canvas.wgsl, and by the lines of the key block of the woodblock-print scenery). Stroke
+// The shape of one brush stroke (shared by the stylization passes and by line drawing). Stroke
 // coordinates: t = distance along the stroke direction / half the length (-1 is the entry, 1 the
 // exit), [speed] is the speed of the brush (0 slow to 1 fast), [wide] is the width of the brush
 // and [half_len] half the length (both in the same unit). The thickness of the paint, the split

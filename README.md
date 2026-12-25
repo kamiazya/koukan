@@ -16,13 +16,13 @@ implementation (the original koukan sources, commit `7f08981e`) on the CPU and o
 | Random numbers: xoshiro128++ seeded by SplitMix64, `mix64`, `unit_of`, `mix32`, `xorshift32`, `xorshift64` | `src/lib.rs`, `src/rng.wesl` | `koukan_util::rng` |
 | Sky: the Rayleigh scattering coefficient `K / λ⁴` per wavelength band | `src/sky.rs`, `src/sky.wesl` | `koukan_nature::sky::atmosphere` |
 | Water: one step of the 128 × 128 height grid (Hugo Elias's 2-D water) | `src/water.rs`, `src/water.wesl` | `koukan_nature::water::grid::GridWater::tick` |
-| Sumi ink absorption (Beer–Lambert), per channel | `src/sumi.rs`, `src/sumi.wesl` | the ink line of `fs_sumi` in the sumi medium shader |
+| Sumi ink absorption (Beer–Lambert), per channel | `src/sumi.rs`, `src/sumi.wesl` | the ink line of `fs_sumi` in koukan-art's `sumi.wgsl` |
 | Colour and noise helpers: OKLab both ways, Rec. 709 luma, `hash21`, `value_noise` | `src/color.rs`, `src/color.wesl` | the five functions of koukan-art's `color.wgsl` (the original koukan-art sources, same commit) |
 | Brush stroke: where it lifts off and its width factor along the stroke | `src/brush.rs`, `src/brush.wesl` | both functions of koukan-art's `brush.wgsl` |
 | Colour grading: the white-balance matrices (CIECAT16 through linear Rec. 2020) and the vignette parameters | `src/grading.rs`, `src/grading.wesl` | koukan-art's `grading.rs`, derived from Google Filament (Apache License 2.0; see License) |
 | Stroke marks: the bend of a stroke, its split bristle tips, the height of its paint layer (in parts, see below) and its outline | `src/marks.rs`, `src/marks.wesl` | four functions of koukan-art's `marks.wgsl` |
-| Tone steps of a woodblock print: a lightness gathered into flat steps with soft borders | `src/print.rs`, `src/print.wesl` | one function of koukan-art's `shin_hanga.wgsl` |
-| Pond reflection: the reflection of sky and cloud on still water seen from above, of the "envelope" technique | `src/pond.rs`, `src/pond.wesl` | the arithmetic of the reflection branch of one function of koukan-art's `impression.wgsl` (its texture reads stay with the caller) |
+| Tone steps (posterization): a lightness gathered into flat steps with soft borders | `src/print.rs`, `src/print.wesl` | one function of koukan-art's `shin_hanga.wgsl` |
+| Pond reflection: a still-water reflection as a blend in OKLab toward a sky colour, with value-noise clouds | `src/pond.rs`, `src/pond.wesl` | the arithmetic of the reflection branch of one function of koukan-art's `impression.wgsl` (its texture reads stay with the caller) |
 | Pigment mixing (Kubelka–Munk): the ratio of absorption to scattering of a reflectance, the mixture of two colours, the reflectance of a thick layer | `src/pigment.rs`, `src/pigment.wesl` | three functions of koukan-art's `pigment.wgsl` |
 
 ## Layout
@@ -51,8 +51,8 @@ implementation (the original koukan sources, commit `7f08981e`) on the CPU and o
   the Lean model) and `cost.json` (static operation counts) are generated; `wgsl-cost.json`
   (operation counts of the generated and the original WGSL) is written by `tests/wgsl_cost.rs`. The manifests name the
   tests by their paths under `crate/`, which is `crates/generated/` here.
-- `crates/original/`: the parts of the original sources the tests use, copied verbatim or
-  trimmed (see its README).
+- `crates/original/`: the parts of the original sources the tests use, with the code copied
+  unchanged or trimmed and some comments rewritten (see its README).
 - `check.sh`: every check. `GAPS.md`: what evidentc lacked while porting these kernels.
 
 ## Running
@@ -156,7 +156,7 @@ wavelength.
 
 ### Water: one grid step
 
-The original's device step computes, for every inner cell,
+The original's step at `C² = 1/2` with the cross stencil and Elias damping computes, for every inner cell,
 `before[k] = ((((now[k-1] + now[k+1]) + now[k-n]) + now[k+n]) * 0.5 - before[k]) * keep[k]`
 and swaps the arrays; border cells are never written. The generated `water_tick` does the same
 for a 128 × 128 grid; the caller swaps.
@@ -165,8 +165,8 @@ for a 128 × 128 grid; the caller swaps.
 |---|---|---|
 | The loop computes the original expression on every inner cell and writes no border cell; the Rust and WGSL trees do the same | proof | `program_runWith`, `stepRust_next`, `stepWgsl_next` (for any side from 3 to 2048) |
 | Real-number energy stability: `E_d(a, b) = d · E_d(b, c)` per step; bounds for `d = q²`, `0 ≤ q ≤ 1`; decay for `0 ≤ d < 1` | proof (mathlib) | `lean/energy`: `energy_step`, `energy_lower`, `energy_nonneg`, `energy_decay`, `energy_decay_sqrt`; axioms `propext`, `Classical.choice`, `Quot.sound` only. Covers one damping factor for every updated cell and zero borders only; the heights are not shown to shrink at every step |
-| Per-cell damping (leaves, stones), f32 rounding error, and that the program read over the reals is the stepped equation | unknown | not proved |
-| Generated vs the original type itself (`GridWater::new(0.99)` with leaves and a stone, `GridWater::physical(1.0, Ripples::new(0.225), 128)`) | test | 1200 steps each with drops: 2 × 19,660,800 heights bit-identical (release and debug) |
+| Per-cell damping (damped and reflecting cells), f32 rounding error, and that the program read over the reals is the stepped equation | unknown | not proved |
+| Generated vs the original type itself (`GridWater::new(0.99)` with damped discs and a reflecting disc, and `GridWater::physical` at side 128 with a fixed length unit) | test | 1200 steps each with drops: 2 × 19,660,800 heights bit-identical (release and debug) |
 | Generated vs the copy of the private `tick` | test | 1000 grids and 4 runs of 200 steps (58,982,400 cells): equal on every result that is not NaN in both; on finite inputs equal everywhere; where both are NaN the payload or sign may differ (counts below) |
 | Generated Rust vs the Lean model | test | hashes equal on 4 grids |
 | GPU (lavapipe) vs generated Rust | test | 10 finite grids (163,840 cells) bit-identical; about 5 minutes on lavapipe |
@@ -354,7 +354,7 @@ non-integer exponent (GAPS.md 38). Six generated parts (`cv_stroke_paint_along`,
 | GPU (lavapipe) vs generated Rust | test | on 2^20 random inputs: `cv_stroke_bend` and the six paint parts bit for bit; `cv_stroke_split` within 571 ULP, `cv_stroke_outline` within 65536 ULP (the measured maxima; not a bound) |
 | Other GPUs | unknown | |
 
-### Tone steps of a woodblock print
+### Tone steps
 
 `print_steps(l, steps, soft) = (floor(s) + smoothstep(0.5 - soft, 0.5 + soft, fract(s))) / steps`
 with `s = l · steps`: the lightness `l` (0 to 1) gathered into `steps` flat tones, the border
@@ -380,8 +380,8 @@ CPU reading of the original (`tests/common/print_reading.rs`) uses Rust's `f32::
 
 ### Pond reflection
 
-The "envelope" technique of the impressionist painting styles paints still water seen from above
-with the colours of the sky and the clouds it reflects. The original (the pond function of
+This kernel paints still water seen from above with the colours of the sky and the clouds it
+reflects: a blend in OKLab toward a sky colour, with clouds from value noise. The original (the pond function of
 koukan-art's `impression.wgsl`) first reads a texture to decide whether to apply the reflection,
 then computes, with `lab = oklab(max(c, 0))`:
 

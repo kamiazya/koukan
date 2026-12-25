@@ -58,11 +58,11 @@ in `crate/cost.json` (`Evidentc.Cost`), with the per-word functions that the mul
 replaced as the baseline. Items 12 to 18 come
 from the sky formula and are in the second part; item 19 from proving the generator's `f32`
 functions exact; items 20 to 23 from the water surface grid, in the third part; items 24 to 28
-from the painting-medium shaders of koukan-art (the ink absorption of the ink-wash medium), in the
+from the per-pixel shaders of koukan-art (a Beer–Lambert ink absorption), in the
 fourth part; items 29 to 33 from the colour and noise helpers of the same shaders (OKLab, luma,
 hash and value noise), in the fifth part; item 34 from moving the pin to `f6d7372`; items 35 to 37
 from the brush stroke and the colour grading, in the sixth part; items 38 to 41 from the stroke marks, in
-the seventh part; item 42 from the tone steps of a woodblock print, in the eighth part; item 43 from the pond reflection, in the ninth part; item 44 from the pigment mixing, in the tenth part. "Available at
+the seventh part; item 42 from the tone steps, in the eighth part; item 43 from the pond reflection, in the ninth part; item 44 from the pigment mixing, in the tenth part. "Available at
 the pin" means that the pinned evidentc has the feature and, unless the item says otherwise, this project does
 not use it yet. "Workaround" describes what a
 generator outside evidentc had to do instead; none of the workarounds is proven at the level
@@ -595,7 +595,7 @@ read one at all; the grid side stays a constant; the coefficients themselves (`l
 the caller; that `ParamProgram` and `UProgram` mean the same is stated in the library, not proven.
 
 An `F32IndexedProgram` has arrays only, all of the same length, and literals. The general
-form of the original step (`GridWater::tick_fine`, which the current device tiers run through
+form of the original step (`GridWater::tick_fine`, which the original also runs on
 the GPU) reads coefficients that are computed at run time from the time step (`c2`,
 `centre`, `back`, `scale`, `local`, the last three through `ln`). They can only be written as
 literals, which fixes one configuration per generated function, or as arrays of `n²` copies.
@@ -645,14 +645,14 @@ Request: an exact instance (item 18), and a lemma that turns a statement about a
 program over row-major arrays into one about fields on `ℤ × ℤ` with zero outside the updated
 cells.
 
-# Gaps found while porting a painting-medium step (koukan-art)
+# Gaps found while porting a per-pixel shader step (koukan-art)
 
-These come from surveying koukan-art's painting-medium shaders (pointillism, watercolor,
-watercolor_sim, wet, ukiyoe, sumi, pencil, pastel, scratch, shin_hanga, manga, impression,
-impression_splat) for a self-contained function that the shared IR can express, and from
-porting the one found: the ink absorption of the ink-wash medium,
+These come from surveying koukan-art's per-pixel stylization shaders (fragment shaders, each
+built from tone curves, noise, masks and texture reads) for a self-contained function that the
+shared IR can express, and from
+porting the one found: an ink absorption,
 `paper * wash * exp(-v * log(PAPER / INK))` per channel (Beer–Lambert), with
-`Evidentc.Ir.Exp.program` for `exp`. No whole medium shader can be expressed; the items below
+`Evidentc.Ir.Exp.program` for `exp`. No whole shader can be expressed; the items below
 are what each of them needs.
 
 ## 24. No `f32` comparison, `select`, `min`, `max`, `clamp` or `abs`
@@ -666,9 +666,9 @@ program stores `FExpr` values, they are also available in `F32IndexedProgram`. `
 `clamp` by the kernels ported after them. Before #346, takakazu #77 (closed) had added comparison
 and `select` for `u32` expressions only.
 
-Every medium shader uses `smoothstep` (which clamps), `clamp`, `max`, `step` or `select` on
-`f32` values, typically dozens of times per shader: soft band edges (`posterize` of the
-woodblock-print medium: `floor(x)` plus `smoothstep(0.85, 1.0, x - floor(x))`), keeping
+Every such shader uses `smoothstep` (which clamps), `clamp`, `max`, `step` or `select` on
+`f32` values, typically dozens of times per shader: soft band edges (a posterize step:
+`floor(x)` plus `smoothstep(0.85, 1.0, x - floor(x))`), keeping
 colours non-negative (`max(c, vec3(0.0))`), choosing a branch by a mask. Without them, even
 the smallest per-pixel helper functions cannot be written. Writing `max(t, 0)` as
 `(t + sqrt(t * t)) / 2` would change the rounding and is not an option for a faithful port.
@@ -701,10 +701,10 @@ Status: `exp` is available at the pin as an `f32` program with a proven error bo
 `experiments/f32-transcendentals` at the pin, not in the library (takakazu #340 is closed). `floor`
 and `fract` are in the library at the pin (takakazu #409; item 29). The rest is new.
 
-The noise of every medium (`hash21`, `value_noise`) uses `floor` and `fract`; the IR has
+The noise of every such shader (`hash21`, `value_noise`) uses `floor` and `fract`; the IR has
 `trunc` only, which differs from `floor` for negative arguments. Directions use `sin`, `cos` and
 `atan2`; tone curves use `pow` with a non-integer exponent and `log` (the geometric mean of the
-scene's luminance in pastel, scratch, manga and shin_hanga: `exp(mean(log(y)))`). The ink step
+image's luminance, `exp(mean(log(y)))`, in several of them). The ink step
 ported here needs `log` only of constants, so the workaround was a decimal literal of Rust's
 `f32::ln` of the constant quotient, checked by a test; the original computes it in the shader,
 where WGSL allows 3 ULP.
@@ -718,12 +718,11 @@ generation time, with a proven rounding.
 Status: new, except that scalar uniform parameters of a compute entry point are available at the pin
 (item 21), not used here.
 
-A medium shader is a fragment entry point. It reads textures (`textureLoad`,
-`textureSampleLevel`: the rendered scene, depth, object marks, its own state in watercolor_sim),
-uniforms (`grade`), per-painter parameters from functions of another module
-(`cv_shin_hanga_hand()`), and module-scope `var<private>` state set by an earlier call
-(`WC_MODE`, `CV_FOCUS_AT`); it returns structs, branches with `switch` and `if`, and
-impression_splat accumulates with `atomicAdd`. None of these is in the IR, so a port can only
+Each such shader is a fragment entry point. It reads textures (`textureLoad`,
+`textureSampleLevel`: the rendered image, depth, object masks, and in one shader its own state),
+uniforms (`grade`), per-style parameters from functions of another module, and module-scope
+`var<private>` state set by an earlier call; it returns structs, branches with `switch` and `if`,
+and one shader accumulates with `atomicAdd`. None of these is in the IR, so a port can only
 take the arithmetic between these reads, as a function of the values read.
 
 Request (one issue each, in increasing size): structs of `f32` as results; uniform parameters
@@ -991,7 +990,7 @@ lavapipe on 5,286,305 inputs. The hand copy of the original, which calls the bui
 on lavapipe its `cv_stroke_lift` (a single `mix`) differs from the formula on 316,991 of the same
 inputs, by up to 6 ULP, and `smoothstep` of a NaN `t` gives a number where the formula gives
 NaN. So the built-ins are not the formula on this driver; WGSL gives them no accuracy of their own
-beyond the formula. Every medium shader uses both, many times.
+beyond the formula. Every such shader uses both, many times.
 
 Request: `FExpr.mix` and `FExpr.smoothstep` defined by these formulas (as `min`, `max` and
 `clamp` are defined from `selectLt`), printed as the formula in both targets, never as the
@@ -1146,7 +1145,7 @@ has two exponentials, and a second copy of the declarations would repeat the nam
 Request: a renaming of declarations with a prefix, with the theorem that the values are unchanged,
 and `Exp.program` as a function of a prefix and an argument expression.
 
-# Gaps found while porting the tone steps of a woodblock print (koukan-art)
+# Gaps found while porting the tone steps (koukan-art)
 
 This comes from porting the tone-step function of koukan-art's `shin_hanga.wgsl`
 (`print_steps`, `KoukanEvident.PrintSteps`). Earlier items came back and were worked around as

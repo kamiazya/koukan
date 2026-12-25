@@ -2,7 +2,7 @@
 //! `water::grid`) and against the Lean model's vectors. Written by hand.
 //!
 //! The original's step, `GridWater::tick`, is private. Two comparisons:
-//! * `original_tick` below is a copy of its device branch (the original koukan sources,
+//! * `original_tick` below is a copy of its `C² = 1/2` cross-stencil branch (the original koukan sources,
 //!   commit 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-nature/src/water/grid.rs),
 //!   with the fields `self.now`, `self.before`, `self.keep`, `self.n` as parameters and no other
 //!   change; it is run on arbitrary fields, including every kind of f32 bit pattern;
@@ -17,7 +17,7 @@ use koukan_util::units::Seconds;
 
 const N2: usize = N * N;
 
-/// Copy of the device branch of `GridWater::tick` (see the module comment).
+/// Copy of the `C² = 1/2` cross-stencil branch of `GridWater::tick` (see the module comment).
 fn original_tick(n: usize, now: &mut Vec<f32>, before: &mut Vec<f32>, keep: &[f32]) {
     for j in 1..n - 1 {
         for i in 1..n - 1 {
@@ -277,9 +277,9 @@ fn follow(mut g: GridWater, pokes: &[(f32, f32, f32)], steps: usize, every: usiz
     (compared, bad)
 }
 
-/// The original type, unmodified: `GridWater::new` (1/60 s, DAMP = 0.97) with leaves and stones,
-/// and `GridWater::physical` (the device's stepping, here 128 cells a side), 1200 steps each,
-/// with drops near the middle, under a leaf and on the border row.
+/// The original type, unmodified: `GridWater::new` (1/60 s, DAMP = 0.97) with damped discs and a
+/// reflecting disc, and `GridWater::physical` (Courant number 1/√2 and Elias damping, here 128 cells a side), 1200
+/// steps each, with drops near the middle, inside a damped disc and on the border row.
 #[test]
 fn generated_follows_original_grid() {
     let extent = 0.99;

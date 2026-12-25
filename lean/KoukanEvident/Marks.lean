@@ -5,7 +5,7 @@ import KoukanEvident.Brush
 import KoukanEvident.Color
 
 /-!
-# Four stroke marks of the painting-style shaders (koukan-art `marks.wgsl`)
+# Four stroke marks of the shaders (koukan-art `marks.wgsl`)
 
 The original WESL module (a hand copy is `crate/tests/marks_original.wgsl`) has four functions,
 in stroke coordinates (`t` from `-1` at the entry to `1` at the exit, `v` across the stroke, `u`

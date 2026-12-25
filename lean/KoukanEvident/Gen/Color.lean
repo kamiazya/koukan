@@ -10,13 +10,13 @@ namespace, as they were in `Main`.
 
 open KoukanEvident Evidentc
 
-/-! ## The colour and noise helpers of the painting-style shaders -/
+/-! ## The colour and noise helpers of the shaders -/
 
 section ColorGen
 open KoukanEvident.Color
 
 def colorRustModule : String :=
-  "//! The colour and noise helpers of koukan-art's painting-style shaders (`color.wgsl`): OKLab\n" ++
+  "//! The colour and noise helpers of koukan-art's shaders (`color.wgsl`): OKLab\n" ++
   "//! (`oklab_l`, `_a`, `_b`; `from_oklab_r`, `_g`, `_b`, one function per component), `luma`,\n" ++
   "//! `hash21` and `value_noise`, and the cube root that `oklab` inlines (`oklab_cbrt`, for its\n" ++
   "//! tests). Generated from a Lean model by koukan-evident through the shared IR of evidentc; do\n" ++
@@ -24,7 +24,7 @@ def colorRustModule : String :=
   "\n\n".intercalate (programs.map fun (n, p) => "#[must_use]\n" ++ (rust n p).print) ++ "\n"
 
 def colorWeslModule : String :=
-  "// The colour and noise helpers of koukan-art's painting-style shaders (color.wgsl): OKLab\n" ++
+  "// The colour and noise helpers of koukan-art's shaders (color.wgsl): OKLab\n" ++
   "// (oklab_l, _a, _b; from_oklab_r, _g, _b, one function per component), luma, hash21 and\n" ++
   "// value_noise, and the cube root that oklab inlines (oklab_cbrt, for its tests). Generated from\n" ++
   "// a Lean model by koukan-evident through the shared IR of evidentc; do not edit. Claims:\n" ++
@@ -157,7 +157,7 @@ def colorClaims : List Claim := [
 
 def colorManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
-    ("model", Json.str "the colour and noise helpers of koukan-art's painting-style shaders (color.wgsl): oklab and from_oklab (OKLab, Björn Ottosson 2020; one function per component), luma (Rec. 709), hash21 and value_noise, over f32 with one rounding per literal and operation; dot left to right, mix as a * (1 - t) + b * t, fract(x) = x - floor(x), and pow(x, 1/3) replaced by a cube root from exact scaling, a cubic and Newton steps (KoukanEvident.Color.cbrtR)"),
+    ("model", Json.str "the colour and noise helpers of koukan-art's shaders (color.wgsl): oklab and from_oklab (OKLab, Björn Ottosson 2020; one function per component), luma (Rec. 709), hash21 and value_noise, over f32 with one rounding per literal and operation; dot left to right, mix as a * (1 - t) + b * t, fract(x) = x - floor(x), and pow(x, 1/3) replaced by a cube root from exact scaling, a cubic and Newton steps (KoukanEvident.Color.cbrtR)"),
     ("original", Json.str "original koukan-art sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-art/shaders/color.wgsl (all five functions; a hand copy is crate/tests/color_original.wgsl)"),
     ("evidentc", Json.str s!"git {evidentcRev}"),
     ("claims", claimsJson 1 colorClaims)]

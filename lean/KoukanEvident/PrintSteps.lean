@@ -2,7 +2,7 @@ import KoukanEvident.Brush
 import KoukanEvident.Color
 
 /-!
-# Tone steps of a woodblock print (koukan-art `shin_hanga.wgsl`)
+# Tone steps (posterization) (koukan-art `shin_hanga.wgsl`)
 
 One function of the original WESL module (a hand copy is `crate/tests/print_original.wgsl`):
 it gathers a smooth lightness `l` (0 to 1) into `steps` flat tones and softens the border between

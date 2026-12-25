@@ -4,11 +4,11 @@ import KoukanEvident.Color
 /-!
 # The reflection of sky and cloud on a pond seen from above (koukan-art `impression.wgsl`)
 
-The "envelope" technique of the impressionist painting styles paints still water seen from
-above with the colours of the sky and the clouds it reflects. The original
+This kernel paints still water seen from above with the colours of the sky and the clouds it
+reflects: a blend in OKLab toward a sky colour, with clouds from value noise. The original
 (the pond function of koukan-art's `impression.wgsl`; a hand copy of its arithmetic is
-`crate/tests/pond_original.wgsl`) first reads a texture to decide whether the pixel is under
-water and whether the top centre of the frame is sky, and returns the colour unchanged if not.
+`crate/tests/pond_original.wgsl`) first reads a texture to decide, by a mask, whether the
+reflection applies, and returns the colour unchanged if not.
 Otherwise it computes, with `c` the colour, `p` the position scaled to a reference height, `pond`
 two fields of a parameter struct (`pond.x` the weight of the reflection, `pond.y` the size of
 the clouds) and `night` the night weight:

@@ -1,4 +1,4 @@
-//! The width shape of one brush stroke of koukan-art's painting-style shaders (`brush.wgsl`):
+//! The width shape of one brush stroke of koukan-art's shaders (`brush.wgsl`):
 //! `cv_stroke_lift` and `cv_stroke_width`. Generated from a Lean model by koukan-evident through
 //! the shared IR of evidentc; do not edit. Claims: brush-manifest.json.
 

@@ -1,4 +1,4 @@
-// The colour and noise helpers of koukan-art's painting-style shaders (color.wgsl): OKLab
+// The colour and noise helpers of koukan-art's shaders (color.wgsl): OKLab
 // (oklab_l, _a, _b; from_oklab_r, _g, _b, one function per component), luma, hash21 and
 // value_noise, and the cube root that oklab inlines (oklab_cbrt, for its tests). Generated from
 // a Lean model by koukan-evident through the shared IR of evidentc; do not edit. Claims:

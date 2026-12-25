@@ -1,5 +1,5 @@
-//! The reflection of sky and cloud on still water seen from above, of the "envelope" technique
-//! of koukan-art's impressionist painting-style shaders (`impression.wgsl`): `envelope_pond_r`,
+//! The reflection of sky and cloud on still water seen from above, as a blend in OKLab toward a sky colour, from one
+//! of koukan-art's shaders (`impression.wgsl`): `envelope_pond_r`,
 //! `_g`, `_b`, the components of the reflected colour; `pond_y` is floored to 0.001 where
 //! `0 <= pond_y < 0.001` or it is a NaN. Generated from a Lean model by koukan-evident
 //! through the shared IR of evidentc; do not edit. Claims: pond-manifest.json.

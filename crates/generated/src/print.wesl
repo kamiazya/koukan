@@ -1,4 +1,4 @@
-// The tone steps of a woodblock print, from koukan-art's painting-style shaders (shin_hanga.wgsl):
+// The tone steps (posterization), from koukan-art's shaders (shin_hanga.wgsl):
 // print_steps(l, steps, soft). Generated from a Lean model by koukan-evident through the shared IR
 // of evidentc; do not edit. Claims: print-manifest.json. WGSL only; no WESL-only syntax.
 

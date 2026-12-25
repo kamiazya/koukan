@@ -5,7 +5,7 @@
 // the original reads (and that the library does not set) are the arguments `steps` and `soft`;
 // the comment is translated from Japanese into English. The body is otherwise verbatim.
 
-// The lightness of a print block: gathers a smooth lightness [l] (0 to 1) into steps and softens
+// A posterized lightness: gathers a smooth lightness [l] (0 to 1) into steps and softens
 // the borders a little
 fn print_steps(l: f32, steps: f32, soft: f32) -> f32 {
     let s = l * steps;

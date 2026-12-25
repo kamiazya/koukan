@@ -24,14 +24,14 @@ The water module (`KoukanEvident.Water`, one step of the water surface grid) is 
 the Rust and WGSL ASTs of an `Evidentc.Ir.F32IndexedProgram`, with its own manifest and
 vectors.
 
-The colour module (`KoukanEvident.Color`, the colour and noise helpers of the painting-style
+The colour module (`KoukanEvident.Color`, the colour and noise helpers of the
 shaders) is printed from the Rust and WGSL ASTs of `Evidentc.Ir.F32Program`s, with its own
 manifest and vectors.
 
 The brush module (`KoukanEvident.Brush`, the width shape of one brush stroke), the grading
 module (`KoukanEvident.Grading`, the white balance matrices and the vignette parameters) and the
 marks module (`KoukanEvident.Marks`, four stroke marks), the print module
-(`KoukanEvident.PrintSteps`, the tone steps of a woodblock print), the pond module
+(`KoukanEvident.PrintSteps`, the tone steps), the pond module
 (`KoukanEvident.EnvelopePond`, the reflection of sky and cloud on a pond) and the pigment module
 (`KoukanEvident.Pigment`, Kubelka–Munk pigment mixing) are printed the same way, each with its own
 manifest and vectors.
