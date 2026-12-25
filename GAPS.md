@@ -1103,10 +1103,11 @@ then `-0`, then negative values), and for `(-v) · K_c` from about `-1.2e13` dow
 overflowed and the result was `±inf · 0` (`-0`, then a NaN). The port now clamps it as the heaps
 do, at both ends: `x = (-v) · K_c` inside `(-87, 87)`, `87` from `87` on, `-87` otherwise, and the
 result is `+0` unless `-87 < (-v) · K_c` (also for a NaN `v`). On `v ∈ [0, 1]` no bit changes
-(`ink_of_within`). Two values differ from what the formula without the clamp would give where it
-has one: where `(-v) · K_c` is exactly `-87` (`v = 0x41d6593f`, `0x41dc6c1b`, `0x41f1d6c0` for
-r, g, b) the result is `+0` instead of `exp_ir(-87) · paper · wash` (about `1.6e-38` times
-`paper · wash`), and a NaN `v` gives `+0` where the original's `exp` gives a NaN. Above, `T` stays at `exp_ir(87)`, finite, so a zero `paper · wash` gives `+0`
+(`ink_of_within`). Outside `(-87, 87)` the clamp also changes results that the formula without it
+got right: from `-87` down to about `-87.683` the result is `+0` instead of a transmittance of at
+most about `1.6e-38`, and above `87`, up to about `88.4`, the transmittance stays at `exp_ir(87)`
+instead of growing further. A NaN `v` gives `+0` where the original's `exp` gives a NaN.
+`exp_ir(87)` is finite, so a zero `paper · wash` gives `+0`
 and not the NaN of `0 · inf` that `ExpTotal`'s `+inf` would give. The result is not a NaN and has
 its sign bit clear for every `v` (`ink_not_negative`), given that `exp_ir` is finite and positive
 on the clamped arguments, which is tested on every `f32` `v` and not proven, for the reason above.
@@ -1177,7 +1178,8 @@ formula.
 
 The same lack came back for two parameters with no range written down (koukan #33): the
 `roundness` of `vignette_radius` (a NaN for every `roundness < 0`; upstream Filament clamps it to
-[0, 1]) and `pond.y` of the pond reflection (a NaN at `±0` and tiny positive values; a field of a
+[0, 1]) and `pond.y` of the pond reflection (a NaN at `±0` and, depending on the
+position, at tiny positive values; a field of a
 parameter struct the library does not set). With no way to state the range as a precondition of
 the program, the port adds guards that change no bit inside the range: the roundness of the radius
 is taken as `+0` below `0`, and `pond.y` is floored to `0.001` where `0 ≤ pond.y < 0.001` or it is

@@ -185,11 +185,16 @@ its bit construction of `2^k` wraps, so the generated code clamps the exponent `
 (`a ∈ [-3.25, 0]`) this changes no bit. Outside it the values are chosen, not the original's:
 
 - `v` from about 26.79, 27.55, 30.23 up (r, g, b; `a ≤ -87`), and `+inf`: `+0`. The real value is
-  below `e^-87 · paper · wash`.
+  at most about `e^-87 · paper · wash`.
 - `v` from about -26.79, -27.55, -30.23 down (`a ≥ 87`, a negative density), and `-inf`: the
   transmittance stays at `exp_ir(87)` (about 6.08e37), the original's direction without its
   `+inf`, so `paper · wash = 0` gives `+0` and not the NaN of `0 · inf`.
 - A NaN `v`: `+0`, as for the stroke-mark heaps (the original gives a NaN).
+
+Where an input or an intermediate result is an infinity or a NaN, this describes the Lean model
+and the generated Rust only. That includes a finite `v` for which `(-v) · K_c` overflows (`|v|`
+above about `1.05e38` for r). On a GPU it is not guaranteed: WGSL lets an implementation assume no
+NaN or infinity.
 
 | Claim | Status | Evidence |
 |---|---|---|
@@ -307,7 +312,13 @@ as `+0`, the lower end of that clamp:
   NaN to 0 or to 1 is not checked here.
 
 `vignette_mid_point` and `vignette_aspect` still use the roundness as given, as the original does,
-so outside [0, 1] they extrapolate; they are finite there and are not changed.
+so outside [0, 1] they extrapolate, and they are not changed. A roundness so large that this
+overflows `f32` (very negative for the mid-point, very positive for the aspect) gives an infinity
+or a NaN.
+
+Where an input or an intermediate result is an infinity or a NaN, this section describes the Lean
+model and the generated Rust only. On a GPU it is not guaranteed: WGSL lets an implementation
+assume no NaN or infinity.
 
 | Claim | Status | Evidence |
 |---|---|---|
@@ -399,13 +410,18 @@ with the caller, which calls these functions only where the original applies the
 parameter struct that the library does not set, and `night` is a uniform in the original; all are
 arguments, and no values of the original's callers are used. The tests choose their own ranges:
 colour components in [-0.25, 1.25], `p` in [0, 4096)², `pond.x` in [0, 1], `pond.y` in [0.5, 64],
-`night` in [0, 1]. The original divides by `pond.y`, so `pond.y = ±0` and tiny positive values
-(`1e-38`) give a NaN in every component, even with `pond.x = 0`, and nothing in the original or
-here bounds `pond.y` (koukan #33). The port floors it: where `0 ≤ pond.y < 0.001` (`-0` included)
-or `pond.y` is a NaN, `pond.y` becomes `0.001`, like the brush's `max(half_len, 0.001)`. Every
+`night` in [0, 1]. The original divides by `pond.y`, so `pond.y = ±0` gives a NaN in every
+component, even with `pond.x = 0`. A tiny positive `pond.y` does the same where a quotient
+overflows, which depends on `p`: `3e-38` gives a NaN at `p = (517.25, 1033.5)` and a finite result
+at `(1, 1)`. Nothing in the original or here bounds `pond.y` (koukan #33). The port floors it:
+where `0 ≤ pond.y < 0.001` (`-0` included) or `pond.y` is a NaN, `pond.y` becomes `0.001`, like the
+brush's `max(half_len, 0.001)`. This also changes results that were finite for such `pond.y`. Every
 other `pond.y` is used as given, so on [0.5, 64] (every `pond.y` from `0.5` up) no bit changes,
-and a negative `pond.y` keeps its earlier value, a NaN where it gave one (`-1e-38` with `p ≠ 0`);
-no claim is made for negative `pond.y`. The floor makes the components finite at the tests'
+and a negative `pond.y` keeps its earlier value, a NaN where it gave one (`-3e-38` with
+`p = (517.25, 1033.5)`); no claim is made for negative `pond.y`. Where an input or an
+intermediate result is an infinity or a NaN, this describes the Lean model and the generated Rust
+only. On a GPU it is not guaranteed: WGSL lets an implementation assume no NaN or infinity. The
+floor makes the components finite at the tests'
 positions; a `p` large enough that `p / 0.001` overflows is not tested. `oklab`, `from_oklab` and `value_noise` are spliced from the colour helpers'
 programs (so `pow(x, 1/3)` is their cube root and negative coefficients are subtractions),
 `smoothstep` and `clamp(x, 0, 1)` are the brush stroke's, `-0.07` is the IR's negation of `0.07`.
