@@ -5,8 +5,8 @@
 // needs tests/color_original.wgsl before it (oklab, from_oklab, value_noise). Changed:
 // * the function is named envelope_pond and returns only the reflected colour: the original's
 //   first lines, which read the source texture (textureDimensions, bundle_at, kind_of, sb_base,
-//   sb_under) and return `c` unchanged where the pixel is not under water or the top centre of the
-//   frame is sky, are left out; the caller makes that decision;
+//   sb_under) and return `c` unchanged where a mask says the reflection does not apply, are left
+//   out; the caller makes that decision;
 // * the reference-scaled position `p`, computed in the original from `uv` and the texture size,
 //   is the argument `p`;
 // * `vec2(cv_envelope_hand().pond_x, cv_envelope_hand().pond_y)`, two fields of a parameter struct

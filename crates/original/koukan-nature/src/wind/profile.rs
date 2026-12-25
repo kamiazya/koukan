@@ -2,13 +2,13 @@
 
 use koukan_util::units::{Meters, MetersPerSecond, Share};
 
-/// 地面の粗さ(m。庭の芝・草と石。開けた草地 0.03〜0.1)と、天気の知らせの風を測る高さ(m)。
+/// 地面の粗さ(m。芝や低い草の地面。開けた草地 0.03〜0.1)と、天気の知らせの風を測る高さ(m)。
 pub const ROUGHNESS: Meters = Meters(0.05);
 pub const REPORT_HEIGHT: Meters = Meters(10.0);
 /// 突風が風下へ流れる速さ(平均の風速に対する割合)。
 pub const CARRY: f32 = 0.8;
 /// 水面が細かく波立ち始める・立ちそろう瞬間風速(m/秒。細かい波は 1 m/秒ほどから立ち、2 m/秒を超えると水面のあちこちに広がる。
-/// 湖の突風の斑 `tsukuba::gusts` も使う)。
+/// 水面に出る突風の斑の閾値にも使える)。
 const RUFFLE_ONSET: f32 = 0.9;
 const RUFFLE_FULL: f32 = 2.4;
 
@@ -18,7 +18,7 @@ pub fn ruffle(speed: MetersPerSecond) -> Share {
     Share::smoothstep(RUFFLE_ONSET, RUFFLE_FULL, speed.0)
 }
 
-/// 地上 10 m の風速 `u10` のときの、高さ `height`(m)の平均の風速。`shelter` は塀・生け垣・鉢の縁で弱まる割合(0〜1)。
+/// 地上 10 m の風速 `u10` のときの、高さ `height`(m)の平均の風速。`shelter` は風よけ(塀・生け垣など)で弱まる割合(0〜1)。
 #[must_use]
 pub fn mean_at(u10: MetersPerSecond, height: Meters, shelter: f32) -> MetersPerSecond {
     let z = height.max(ROUGHNESS * 2.0);

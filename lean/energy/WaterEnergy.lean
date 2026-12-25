@@ -47,8 +47,8 @@ No Courant condition beyond the scheme's own `C² = 1/2` and no lower bound on `
 At `d = 1` (no damping) the energy is conserved but the lower bound is `0`, and the bound says
 nothing about the field (the checkerboard mode of the scheme is marginal).
 
-What is not proven here: a damping factor that differs between cells (the original's leaves,
-`0.97 · 0.6`, and stones and the outside of the bowl, `0`); nonzero values in the cells that are
+What is not proven here: a damping factor that differs between cells (the original's damped
+cells, `0.97 · 0.6`, and its reflecting cells and the outside of the domain, `0`); nonzero values in the cells that are
 not updated (the original's border cells, which a drop can set and which the step then never
 writes); the `f32` rounding of the program; and that the program's cell expression is this
 step (described, not proven).

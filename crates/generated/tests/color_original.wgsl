@@ -4,8 +4,8 @@
 // comment below is translated from Japanese into English, and the WESL visibility keyword
 // `public` before each `fn` is removed, so that the file is a plain WGSL module.
 //
-// The colour and noise parts used by the imitations of painting styles (a WESL module
-// package::paint_color, taken out of ukiyoe.wgsl). Colours are in OKLab (a colour space in which
+// The colour and noise parts shared by the stylization shaders (a WESL module of their own).
+// Colours are in OKLab (a colour space in which
 // lightness L and the hue a, b are handled separately; Björn Ottosson 2020). Do not use the
 // declarations of other files (build.rs).
 

@@ -16,16 +16,16 @@ section PondGen
 open KoukanEvident.EnvelopePond
 
 def pondRustModule : String :=
-  "//! The reflection of sky and cloud on still water seen from above, of the \"envelope\" technique\n" ++
-  "//! of koukan-art's impressionist painting-style shaders (`impression.wgsl`): `envelope_pond_r`,\n" ++
+  "//! The reflection of sky and cloud on still water seen from above, as a blend in OKLab toward a sky colour, from one\n" ++
+  "//! of koukan-art's shaders (`impression.wgsl`): `envelope_pond_r`,\n" ++
   "//! `_g`, `_b`, the components of the reflected colour; `pond_y` is floored to 0.001 where\n" ++
   "//! `0 <= pond_y < 0.001` or it is a NaN. Generated from a Lean model by koukan-evident\n" ++
   "//! through the shared IR of evidentc; do not edit. Claims: pond-manifest.json.\n\n" ++
   "\n\n".intercalate (programs.map fun (n, p) => "#[must_use]\n" ++ (rust n p).print) ++ "\n"
 
 def pondWeslModule : String :=
-  "// The reflection of sky and cloud on still water seen from above, of the \"envelope\" technique of\n" ++
-  "// koukan-art's impressionist painting-style shaders (impression.wgsl): envelope_pond_r, _g, _b, the\n" ++
+  "// The reflection of sky and cloud on still water seen from above, as a blend in OKLab toward a sky colour, from one of\n" ++
+  "// koukan-art's shaders (impression.wgsl): envelope_pond_r, _g, _b, the\n" ++
   "// components of the reflected colour; pond_y is floored to 0.001 where 0 <= pond_y < 0.001 or it\n" ++
   "// is a NaN. Generated from a Lean model by koukan-evident through the shared IR of evidentc; do not\n" ++
   "// edit. Claims: pond-manifest.json. WGSL only; no WESL-only syntax.\n\n" ++
@@ -132,7 +132,7 @@ def pondClaims : List Claim := [
 
 def pondManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
-    ("model", Json.str "the reflection of sky and cloud on still water seen from above, of the envelope technique of koukan-art's impressionist painting-style shaders (impression.wgsl, the arithmetic of the reflection branch of its pond function): with lab = oklab(max(c, 0)), cloud = smoothstep(0.45, 0.75, value_noise(p / (pond_y, 0.45 * pond_y) + 911)), water = (clamp(lab.L + 0.12, 0.35, 0.7), 0.012, -0.07), sky = (0.86, 0.025, 0.012), refl = mix(water, sky, cloud), the result is max(from_oklab(mix(lab, refl, pond_x * (1 - 0.6 * night))), 0), one function per component (envelope_pond_r, _g, _b), over f32 with one rounding per literal and operation; oklab, from_oklab and value_noise are those of the colour helpers (KoukanEvident.Color: the cube root cbrtR in place of pow(x, 1/3), dot left to right, negative coefficients as subtractions, fract(x) = x - floor(x)), smoothstep, clamp and mix by their WGSL definitions. The texture reads of the original, and the decision whether to apply the reflection, are not modelled: the caller makes it. p, pond_x, pond_y (fields of a parameter struct the library does not set) and night (a uniform in the original) are arguments. The port floors pond_y to 0.001 where 0 <= pond_y < 0.001 or pond_y is a NaN (the original divides by it); elsewhere pond_y is used as given"),
+    ("model", Json.str "the reflection of sky and cloud on still water seen from above, as a blend in OKLab toward a sky colour, from one of koukan-art's shaders (impression.wgsl, the arithmetic of the reflection branch of its pond function): with lab = oklab(max(c, 0)), cloud = smoothstep(0.45, 0.75, value_noise(p / (pond_y, 0.45 * pond_y) + 911)), water = (clamp(lab.L + 0.12, 0.35, 0.7), 0.012, -0.07), sky = (0.86, 0.025, 0.012), refl = mix(water, sky, cloud), the result is max(from_oklab(mix(lab, refl, pond_x * (1 - 0.6 * night))), 0), one function per component (envelope_pond_r, _g, _b), over f32 with one rounding per literal and operation; oklab, from_oklab and value_noise are those of the colour helpers (KoukanEvident.Color: the cube root cbrtR in place of pow(x, 1/3), dot left to right, negative coefficients as subtractions, fract(x) = x - floor(x)), smoothstep, clamp and mix by their WGSL definitions. The texture reads of the original, and the decision whether to apply the reflection, are not modelled: the caller makes it. p, pond_x, pond_y (fields of a parameter struct the library does not set) and night (a uniform in the original) are arguments. The port floors pond_y to 0.001 where 0 <= pond_y < 0.001 or pond_y is a NaN (the original divides by it); elsewhere pond_y is used as given"),
     ("original", Json.str "original koukan-art sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-art/shaders/impression.wgsl (git blob ec1883573f2cfb8efbf79edce6a994f7e19b2e7b; the reflection branch of its pond function after its texture reads, with p, pond and night as arguments; a hand copy is crate/tests/pond_original.wgsl, which needs crate/tests/color_original.wgsl)"),
     ("evidentc", Json.str s!"git {evidentcRev}"),
     ("claims", claimsJson 1 pondClaims)]

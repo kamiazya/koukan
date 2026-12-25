@@ -10,19 +10,19 @@ namespace, as they were in `Main`.
 
 open KoukanEvident Evidentc
 
-/-! ## Tone steps of a woodblock print -/
+/-! ## Tone steps (posterization) -/
 
 section PrintGen
 open KoukanEvident.PrintSteps
 
 def printRustModule : String :=
-  "//! The tone steps of a woodblock print, from koukan-art's painting-style shaders\n" ++
+  "//! The tone steps (posterization), from koukan-art's shaders\n" ++
   "//! (`shin_hanga.wgsl`): `print_steps(l, steps, soft)`. Generated from a Lean model by koukan-evident\n" ++
   "//! through the shared IR of evidentc; do not edit. Claims: print-manifest.json.\n\n" ++
   "\n\n".intercalate (programs.map fun (n, p) => "#[must_use]\n" ++ (rust n p).print) ++ "\n"
 
 def printWeslModule : String :=
-  "// The tone steps of a woodblock print, from koukan-art's painting-style shaders (shin_hanga.wgsl):\n" ++
+  "// The tone steps (posterization), from koukan-art's shaders (shin_hanga.wgsl):\n" ++
   "// print_steps(l, steps, soft). Generated from a Lean model by koukan-evident through the shared IR\n" ++
   "// of evidentc; do not edit. Claims: print-manifest.json. WGSL only; no WESL-only syntax.\n\n" ++
   "\n\n".intercalate (programs.map fun (n, p) => (wgsl n p).print) ++ "\n"
@@ -79,7 +79,7 @@ def printClaims : List Claim := [
 
 def printManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
-    ("model", Json.str "the tone steps of a woodblock print, from koukan-art's painting-style shaders (shin_hanga.wgsl): print_steps(l, steps, soft) = (floor(s) + smoothstep(0.5 - soft, 0.5 + soft, fract(s))) / steps with s = l * steps, over f32 with one rounding per literal and operation; fract(s) = s - floor(s), smoothstep and clamp by their WGSL definitions. steps and soft are arguments (in the original, fields of a parameter struct the library does not set)"),
+    ("model", Json.str "the tone steps (posterization), from koukan-art's shaders (shin_hanga.wgsl): print_steps(l, steps, soft) = (floor(s) + smoothstep(0.5 - soft, 0.5 + soft, fract(s))) / steps with s = l * steps, over f32 with one rounding per literal and operation; fract(s) = s - floor(s), smoothstep and clamp by their WGSL definitions. steps and soft are arguments (in the original, fields of a parameter struct the library does not set)"),
     ("original", Json.str "original koukan-art sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-art/shaders/shin_hanga.wgsl (git blob c9d92f4cd0ba1820fdcb565fb320e35ef71c51cc; the tone-step function only, with its two parameters as arguments; a hand copy is crate/tests/print_original.wgsl)"),
     ("evidentc", Json.str s!"git {evidentcRev}"),
     ("claims", claimsJson 1 printClaims)]

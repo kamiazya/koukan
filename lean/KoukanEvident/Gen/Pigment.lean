@@ -16,7 +16,7 @@ section PigmentGen
 open KoukanEvident.Pigment
 
 def pigmentRustModule : String :=
-  "//! Kubelka–Munk pigment mixing, from koukan-art's painting-style shaders (`pigment.wgsl`):\n" ++
+  "//! Kubelka–Munk pigment mixing, from koukan-art's shaders (`pigment.wgsl`):\n" ++
   "//! `pg_ks` and `pg_body` per channel, `pg_km_r`, `_g`, `_b` the channels of `pg_km`. Generated from a\n" ++
   "//! Lean model by koukan-evident through the shared IR of evidentc; do not edit. Claims:\n" ++
   "//! pigment-manifest.json.\n" ++
@@ -29,7 +29,7 @@ def pigmentRustModule : String :=
   "\n\n".intercalate (programs.map fun (n, p) => "#[must_use]\n" ++ (rust n p).print) ++ "\n"
 
 def pigmentWeslModule : String :=
-  "// Kubelka–Munk pigment mixing, from koukan-art's painting-style shaders (pigment.wgsl): pg_ks and\n" ++
+  "// Kubelka–Munk pigment mixing, from koukan-art's shaders (pigment.wgsl): pg_ks and\n" ++
   "// pg_body per channel, pg_km_r, _g, _b the channels of pg_km. Generated from a Lean model by\n" ++
   "// koukan-evident through the shared IR of evidentc; do not edit. Claims: pigment-manifest.json.\n" ++
   "// WGSL only; no WESL-only syntax.\n" ++
@@ -180,7 +180,7 @@ def pigmentClaims : List Claim := [
 
 def pigmentManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
-    ("model", Json.str "Kubelka–Munk pigment mixing, from koukan-art's painting-style shaders (pigment.wgsl): pg_ks(r) = (1 - c) * (1 - c) / (2 * c) with c = clamp(r, 0.005, 0.995), per channel; pg_km(a, b, t) = (1 + k - sqrt(k * k + 2 * k)) * w with w = max(1, max(max(max(a.r, a.g), max(a.b, b.r)), max(b.g, b.b))) and k = mix(pg_ks(a / w), pg_ks(b / w), t), one function per output channel (pg_km_r, _g, _b); pg_body(k, s) = 1 + q - sqrt(q * q + 2 * q) with q = k / max(s, 1e-4), per channel (k and s of one channel of the original's Pigment struct); pg_km_stable_r, _g, _b and pg_body_stable, not in the original: the same with the reflectance written q < 0 ? sqrt(q) : 1 / ((1 + q) + sqrt(q * (q + 2))) (for q >= 0 the real number 1 + q - sqrt(q * q + 2 * q) by the identity (1 + q)^2 - (q^2 + 2 q) = 1, proven over the reals in lean/km-real: refl_eq_reflB and reflC_eq_reflB); over f32 with one rounding per literal and operation; max, clamp and mix by their WGSL definitions"),
+    ("model", Json.str "Kubelka–Munk pigment mixing, from koukan-art's shaders (pigment.wgsl): pg_ks(r) = (1 - c) * (1 - c) / (2 * c) with c = clamp(r, 0.005, 0.995), per channel; pg_km(a, b, t) = (1 + k - sqrt(k * k + 2 * k)) * w with w = max(1, max(max(max(a.r, a.g), max(a.b, b.r)), max(b.g, b.b))) and k = mix(pg_ks(a / w), pg_ks(b / w), t), one function per output channel (pg_km_r, _g, _b); pg_body(k, s) = 1 + q - sqrt(q * q + 2 * q) with q = k / max(s, 1e-4), per channel (k and s of one channel of the original's Pigment struct); pg_km_stable_r, _g, _b and pg_body_stable, not in the original: the same with the reflectance written q < 0 ? sqrt(q) : 1 / ((1 + q) + sqrt(q * (q + 2))) (for q >= 0 the real number 1 + q - sqrt(q * q + 2 * q) by the identity (1 + q)^2 - (q^2 + 2 q) = 1, proven over the reals in lean/km-real: refl_eq_reflB and reflC_eq_reflB); over f32 with one rounding per literal and operation; max, clamp and mix by their WGSL definitions"),
     ("original", Json.str "original koukan-art sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-art/shaders/pigment.wgsl (git blob 9b0534832b7e92f18e8a851b2ee6b4fd1e00fb33; pg_ks, pg_km and pg_body with the struct Pigment; a hand copy is crate/tests/pigment_original.wgsl)"),
     ("evidentc", Json.str s!"git {evidentcRev}"),
     ("claims", claimsJson 1 pigmentClaims)]

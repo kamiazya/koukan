@@ -81,7 +81,7 @@ def scaledOf (w v : BitVec 32) : BitVec 32 :=
   rne.mul (unitOf w) (BitVec.ofNat 32 ((127 + v.toNat % 61 - 30) * 2 ^ 23))
 
 open Binary32 in
-/-- A per-cell factor: `0`, `0.97` (koukan-nature's `DAMP`), `0.97 · 0.6` (under a leaf,
+/-- A per-cell factor: `0`, `0.97` (koukan-nature's `DAMP`), `0.97 · 0.6` (a damped cell,
 `DAMP * UNDER_PAD` in f32) or `(w >> 8) · 2^-24` in `[0, 1)`, chosen by `w % 4`. -/
 def factorOf (w : BitVec 32) : BitVec 32 :=
   match w.toNat % 4 with
@@ -132,9 +132,9 @@ def waterClaims : List Claim := [
     "the generated Rust leaves the model's bits in before (FNV-1a 64 of all 16384 cells) on the 4 inputs zero, spike, unit (values in [-1, 1)) and scaled (2^-30 to 2^30), with the original's factors 0, 0.97, 0.97 · 0.6 and values in [0, 1)"⟩,
   ⟨"generated_follows_original", .tested,
     "crate/tests/water.rs generated_follows_original_grid (cargo test --release and debug, rustc 1.97.1, x86_64-unknown-linux-gnu): koukan-nature GridWater (original koukan sources 7f08981e, path dependency, feature water, unmodified) stepped by advance(Seconds(step)), one tick each",
-    "the heights of the original equal the generated step's bit for bit at every cell after every step: GridWater::new(0.99) with two leaves and a stone, and GridWater::physical(1.0, Ripples::new(0.225), 128), 1200 steps each with drops every 37 and 41 steps (near the middle, under a leaf, on the border row): 2 × 19660800 heights, 0 mismatched"⟩,
+    "the heights of the original equal the generated step's bit for bit at every cell after every step: GridWater::new(0.99) with two damped discs and one reflecting disc, and GridWater::physical at 128 cells a side, 1200 steps each with drops every 37 and 41 steps (near the middle, inside a damped disc, on the border row): 2 × 19660800 heights, 0 mismatched"⟩,
   ⟨"generated_matches_original_copy", .tested,
-    "crate/tests/water.rs generated_equals_copy_of_original: a copy of the device branch of the private GridWater::tick, same toolchain, release and debug",
+    "crate/tests/water.rs generated_equals_copy_of_original: a copy of the C² = 1/2 cross-stencil branch of the private GridWater::tick, same toolchain, release and debug",
     "on 1000 triples of fields (values in [-1, 1); 2^-30 to 2^30; every f32 bit pattern; special values mixed in) and 4 runs of 200 steps (58982400 cells): every result that is not NaN in both is bit for bit equal, and so is every result on the finite inputs (the first two kinds). Where both results are NaN their bits may differ (nan_bits); how many differ is printed, not asserted (README)"⟩,
   ⟨"nan_bits", .tested, "crate/tests/water.rs nan_bits_depend_on_operand_order",
     "when before[k] and keep[k] are both NaN, the copy of the original and the generated function both return a NaN. Which operand's payload each returns is printed, not asserted (README): the IR model returns one NaN, Rust does not fix the bits of a NaN result, LLVM may swap the operands of a commutative + or *, and x86 returns the first NaN operand, so an assert of the payload would fail on a correct compiler that orders the operands differently. Results that are not NaN in both do not differ (generated_matches_original_copy)"⟩,
@@ -145,18 +145,18 @@ def waterClaims : List Claim := [
     "WaterEnergy.energy_step, energy_lower, energy_nonneg, energy_decay, energy_decay_sqrt (package energy/, mathlib v4.36.0, over ℝ)",
     "for the exact real-number step a = d (S b / 2 - c) on a finite set of updated cells, every other cell held at 0, with the same factor d at every updated cell: the energy E_d(a, b) = Σ a² - (d/2) Σ a (S b) + d Σ b² satisfies E_d(a, b) = d E_d(b, c) for every d, and for d = q², 0 ≤ q ≤ 1, (1 - q) Σ a² + q²(1 - q) Σ b² ≤ E_d(a, b); so for 0 ≤ d < 1, Σ u_(k+1)² ≤ d^k E_d(u_1, u_0) / (1 - √d): the field decays geometrically. The scheme is the leapfrog scheme at C² = 1/2 with the factor on the whole new height (Elias), not wave-grid's velocity damping; no condition on C² beyond C² = 1/2 is needed. Says nothing about the f32 step (f32_error), cells with different factors (stability_varying_keep) or nonzero cells that are not updated (border_values)"⟩,
   ⟨"stability_original_parameters", .assumed,
-    "reading of grid.rs: courant2 = ELIAS = 0.5 (an exact f32 constant, kept by physical_with when courant = COURANT_MAX, because (1/√2)² is not 1/2 in f32); keep = DAMP = 0.97 (new) or KEEP_PER_SECOND^step (physical, step in [1e-4, 0.1]) inside the bowl",
-    "the original's device step has C² = 1/2 exactly: it is not inside the strict condition C² < 1/2 of takakazu's wave-grid, whose theorems are about another damping anyway. It satisfies the condition of stability_exact_uniform (0 ≤ d < 1) for a bowl without leaves and stones and with zero border cells, whatever the time step in seconds (the step changes d, not C²). With leaves or stones the factors differ between cells (stability_varying_keep); after a drop on the border row the border cells are not zero (border_values)"⟩,
+    "reading of grid.rs: courant2 = ELIAS = 0.5 (an exact f32 constant, kept by physical_with when courant = COURANT_MAX, because (1/√2)² is not 1/2 in f32); keep = DAMP = 0.97 (new) or KEEP_PER_SECOND^step (physical, step in [1e-4, 0.1]) inside the circular domain",
+    "the original's Elias step has C² = 1/2 exactly: it is not inside the strict condition C² < 1/2 of takakazu's wave-grid, whose theorems are about another damping anyway. It satisfies the condition of stability_exact_uniform (0 ≤ d < 1) for a domain without damped or reflecting discs and with zero border cells, whatever the time step in seconds (the step changes d, not C²). With such discs the factors differ between cells (stability_varying_keep); after a drop on the border row the border cells are not zero (border_values)"⟩,
   ⟨"stability_varying_keep", .unknown,
     "none: not proven. A numerical probe (numpy, 3000 random grids of 2 × 2 to 6 × 6 cells with factors in [0, d], d ∈ {0.5, 0.97, 0.999}) found the spectral radius of the step at most √(max d) (largest 0.99950 for d = 0.999), which suggests but does not prove stability",
-    "stability of the step when the factor differs between cells (the original's 0.97 · 0.6 under leaves, 0 under stones and outside the bowl)"⟩,
+    "stability of the step when the factor differs between cells (the original's 0.97 · 0.6 in damped discs, 0 in reflecting discs and outside the domain)"⟩,
   ⟨"border_values", .tested,
     "crate/tests/water.rs original_border_keeps_alternating (the original GridWater, unmodified)",
-    "an observation about the original, which the port reproduces: the border cells are never written, so a drop on the border row (poke at the cell (64, 0), inside the bowl) leaves a border height that alternates between the positive lift of the drop and 0 (asserted after 1200 and 1201 steps: the lift, then 0, bit for bit) and keeps feeding waves into the interior: the energy after 1200 steps is more than 10^6 times that of the same drop in the middle after 1201 steps. The heights and energies are printed (README). The stability theorems assume zero cells outside the updated set and do not cover this"⟩,
+    "an observation about the original, which the port reproduces: the border cells are never written, so a drop on the border row (poke at the cell (64, 0), inside the circular domain) leaves a border height that alternates between the positive lift of the drop and 0 (asserted after 1200 and 1201 steps: the lift, then 0, bit for bit) and keeps feeding waves into the interior: the energy after 1200 steps is more than 10^6 times that of the same drop in the middle after 1201 steps. The heights and energies are printed (README). The stability theorems assume zero cells outside the updated set and do not cover this"⟩,
   ⟨"f32_error", .unknown, "none",
     "no bound is proven on the difference between the f32 step and the exact real-number step"⟩,
   ⟨"not_ported", .unknown, "none",
-    "GridWater::tick_fine (other Courant numbers, the viscous damping, the 9-point stencil, used by the current device tiers through koukan-nature's GPU shader water.wgsl) is not ported; nor poke, advance, slopes. water_tick is generated for 128 cells a side only (program_matches_original_step holds for every side up to 2048)"⟩,
+    "GridWater::tick_fine (other Courant numbers, the viscous damping, the 9-point stencil, which the original also runs on the GPU in koukan-nature's shader water.wgsl) is not ported; nor poke, advance, slopes. water_tick is generated for 128 cells a side only (program_matches_original_step holds for every side up to 2048)"⟩,
   ⟨"other_gpus", .unknown, "not tested", "the WESL on any driver or GPU other than lavapipe"⟩
 ]
 
@@ -165,7 +165,7 @@ def waterClaims : List Claim := [
 
 def waterManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
-    ("model", Json.str "one step of koukan-nature water::grid::GridWater::tick (device branch: Hugo Elias's 2-D water, C^2 = 1/2, cross stencil, damping factor on the whole new height) on 128 x 128 f32 cells; border cells not written; the caller swaps now and before"),
+    ("model", Json.str "one step of koukan-nature water::grid::GridWater::tick (the C^2 = 1/2 cross-stencil branch: Hugo Elias's 2-D water, C^2 = 1/2, cross stencil, damping factor on the whole new height) on 128 x 128 f32 cells; border cells not written; the caller swaps now and before"),
     ("original", Json.str "original koukan sources 7f08981e83693d7d9cef3687ff104f9676429bce, koukan-nature/src/water/grid.rs"),
     ("evidentc", Json.str s!"git {evidentcRev}"),
     ("claims", claimsJson 1 waterClaims)]

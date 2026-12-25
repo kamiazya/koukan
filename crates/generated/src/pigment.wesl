@@ -1,4 +1,4 @@
-// Kubelka–Munk pigment mixing, from koukan-art's painting-style shaders (pigment.wgsl): pg_ks and
+// Kubelka–Munk pigment mixing, from koukan-art's shaders (pigment.wgsl): pg_ks and
 // pg_body per channel, pg_km_r, _g, _b the channels of pg_km. Generated from a Lean model by
 // koukan-evident through the shared IR of evidentc; do not edit. Claims: pigment-manifest.json.
 // WGSL only; no WESL-only syntax.

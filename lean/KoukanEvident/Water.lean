@@ -5,8 +5,8 @@ import Evidentc.Ir.F32IndexedLower
 
 koukan-nature's water surface (`water::grid`, `GridWater`) keeps the heights of an `n × n`
 grid of `f32` cells (`n = 128` by default) in two arrays, `now` and `before`, and a third
-array `keep` of per-cell factors (the damping `DAMP = 0.97` inside the bowl, `0` outside,
-`0.97 · 0.6` under a leaf). One step on the device (`GridWater::tick`, Hugo Elias's "2D
+array `keep` of per-cell factors (the damping `DAMP = 0.97` inside the circular domain, `0`
+outside, `0.97 · 0.6` in damped cells). One step of the C² = 1/2 branch (`GridWater::tick`, Hugo Elias's "2D
 Water": Courant number squared `C² = 1/2` (`ELIAS`), the cross stencil, the damping applied to
 the whole new height) is, for every interior cell `k = j * n + i` (`1 ≤ i, j ≤ n - 2`),
 

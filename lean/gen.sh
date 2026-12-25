@@ -10,7 +10,7 @@
 # src/brush.wesl, brush-manifest.json and tests/brush-vectors.txt, and for the colour grading
 # src/grading.rs, src/grading.wesl, grading-manifest.json and tests/grading-vectors.txt, and for the
 # stroke marks src/marks.rs, src/marks.wesl, marks-manifest.json and tests/marks-vectors.txt, and
-# for the tone steps of a woodblock print src/print.rs, src/print.wesl, print-manifest.json and
+# for the tone steps src/print.rs, src/print.wesl, print-manifest.json and
 # tests/print-vectors.txt, and for the pond reflection src/pond.rs, src/pond.wesl,
 # pond-manifest.json and tests/pond-vectors.txt, and for the pigment mixing src/pigment.rs,
 # src/pigment.wesl, pigment-manifest.json and tests/pigment-vectors.txt.

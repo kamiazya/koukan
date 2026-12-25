@@ -16,13 +16,13 @@ section BrushGen
 open KoukanEvident.Brush
 
 def brushRustModule : String :=
-  "//! The width shape of one brush stroke of koukan-art's painting-style shaders (`brush.wgsl`):\n" ++
+  "//! The width shape of one brush stroke of koukan-art's shaders (`brush.wgsl`):\n" ++
   "//! `cv_stroke_lift` and `cv_stroke_width`. Generated from a Lean model by koukan-evident through\n" ++
   "//! the shared IR of evidentc; do not edit. Claims: brush-manifest.json.\n\n" ++
   "\n\n".intercalate (programs.map fun (n, p) => "#[must_use]\n" ++ (rust n p).print) ++ "\n"
 
 def brushWeslModule : String :=
-  "// The width shape of one brush stroke of koukan-art's painting-style shaders (brush.wgsl):\n" ++
+  "// The width shape of one brush stroke of koukan-art's shaders (brush.wgsl):\n" ++
   "// cv_stroke_lift and cv_stroke_width. Generated from a Lean model by koukan-evident through the\n" ++
   "// shared IR of evidentc; do not edit. Claims: brush-manifest.json. WGSL only; no WESL-only\n" ++
   "// syntax.\n\n" ++
@@ -94,7 +94,7 @@ def brushClaims : List Claim := [
 
 def brushManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
-    ("model", Json.str "the width shape of one brush stroke of koukan-art's painting-style shaders (brush.wgsl): cv_stroke_lift(speed) = mix(0.5, 0.05, speed) and cv_stroke_width(t, speed, wide, half_len), over f32 with one rounding per literal and operation; mix, smoothstep, clamp and max by their WGSL definitions, and pow(w, 2.0) as w * w"),
+    ("model", Json.str "the width shape of one brush stroke of koukan-art's shaders (brush.wgsl): cv_stroke_lift(speed) = mix(0.5, 0.05, speed) and cv_stroke_width(t, speed, wide, half_len), over f32 with one rounding per literal and operation; mix, smoothstep, clamp and max by their WGSL definitions, and pow(w, 2.0) as w * w"),
     ("original", Json.str "original koukan-art sources, koukan-art/shaders/brush.wgsl (git blob bb3bef853ab110349114935d0cd362b42cf100f5; both functions; a hand copy is crate/tests/brush_original.wgsl)"),
     ("evidentc", Json.str s!"git {evidentcRev}"),
     ("claims", claimsJson 1 brushClaims)]

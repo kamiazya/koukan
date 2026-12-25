@@ -29,7 +29,7 @@ fn pg_body(p: Pigment) -> vec3<f32> {
 }
 
 // The ratio absorption / scattering per colour band of a painted colour (reflectance) [r] (the
-// one-constant Kubelka–Munk formula; for mixing colours of the scene whose pigments are not known)
+// one-constant Kubelka–Munk formula; for mixing colours whose pigments are not known)
 fn pg_ks(r: vec3<f32>) -> vec3<f32> {
     let c = clamp(r, vec3(0.005), vec3(0.995));
     return (1.0 - c) * (1.0 - c) / (2.0 * c);

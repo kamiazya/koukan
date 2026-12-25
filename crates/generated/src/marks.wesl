@@ -1,4 +1,4 @@
-// Four stroke marks of koukan-art's painting-style shaders (marks.wgsl): cv_stroke_bend,
+// Four stroke marks of koukan-art's shaders (marks.wgsl): cv_stroke_bend,
 // cv_stroke_split, cv_stroke_outline, and the parts cv_stroke_paint_* of cv_stroke_paint that the
 // IR can express (the caller supplies pow and sin; see marks-manifest.json). Generated from a Lean
 // model by koukan-evident through the shared IR of evidentc; do not edit. Claims:

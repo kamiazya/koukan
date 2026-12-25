@@ -4,7 +4,7 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "景色を描くための自然(物理の現象・季節・生き物の動き): 空(太陽と月・暦・空の色・雲・霧・虹・星)・水(水面の升目・波紋・渦・風の波・水の中の光)・地表近くの風。分野ごとの feature で選ぶ"
+description = "絵を描くための自然の現象の式: 空(太陽と月・暦・空の色・雲・霧・虹・星)・水(水面の升目・波紋・渦・風の波・水の中の光)・地表近くの風ほか。分野ごとの feature で選ぶ"
 readme = "README.md"
 keywords = ["sky", "water", "wind", "atmosphere", "simulation"]
 categories = ["graphics", "science", "simulation"]
@@ -33,13 +33,13 @@ sky = ["koukan-util/units"]
 water = ["wind"]
 # 地表近くの風: 高さごとの風速・乱れ・瞬間風速の場(koukan_nature::wind)
 wind = []
-# 季節: 落葉樹の紅葉の進み・春の暖かさの積算(芽吹き・花・蛍の羽化)(koukan_nature::season。平年の気温と積雪の式を使う)
+# 季節: 気温の積算(積算温度)で進む季節の現象の式(koukan_nature::season。平年の気温と積雪の式を使う)
 season = ["sky"]
-# 植物の形: 生育の型(株立ちの草など)と育ち具合から、茎・葉・穂の骨組みを育てる(koukan_nature::plant)
+# 植物の形: 生育の型と育ち具合から、骨組みを手続き的に育てる(koukan_nature::plant)
 plant = []
-# 生き物の動き: 泳ぐ体・頭と部品(Reynolds の操舵)・群れ(boids)・時計・向きの変え方(koukan_nature::motion)
+# 動きの式: 動く体の操舵(Reynolds)・群れ(boids)・時計・向きの変え方(koukan_nature::motion)
 motion = ["koukan-util/digest"]
-# 向きの変え方の決まり(弧を描いて曲がる)を毎歩見張り、破れば止める(テストと PC の道具で)
+# 向きの変え方の決まり(弧を描いて曲がる)を毎歩見張り、破れば止める(テストと開発用の道具で)
 watch = ["motion"]
 # 選んだ分野のシェーダの部品を WESL のパッケージとして配る(koukan_nature::koukan_sky::PACKAGE・koukan_water::PACKAGE)
 wesl = ["dep:wesl-core", "dep:wesl"]

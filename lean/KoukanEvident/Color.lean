@@ -2,7 +2,7 @@ import Evidentc.Ir.RustLower
 import Evidentc.Ir.WgslLower
 
 /-!
-# The colour and noise helpers of the painting-style shaders (koukan-art `color.wgsl`)
+# The colour and noise helpers of the shaders (koukan-art `color.wgsl`)
 
 The original WESL module (a hand copy is `crate/tests/color_original.wgsl`) has five functions:
 

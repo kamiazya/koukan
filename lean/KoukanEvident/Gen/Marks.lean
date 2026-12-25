@@ -16,7 +16,7 @@ section MarksGen
 open KoukanEvident.Marks
 
 def marksRustModule : String :=
-  "//! Four stroke marks of koukan-art's painting-style shaders (`marks.wgsl`): `cv_stroke_bend`,\n" ++
+  "//! Four stroke marks of koukan-art's shaders (`marks.wgsl`): `cv_stroke_bend`,\n" ++
   "//! `cv_stroke_split`, `cv_stroke_outline`, and the parts `cv_stroke_paint_*` of `cv_stroke_paint`\n" ++
   "//! that the IR can express (the caller supplies `pow` and `sin`; see marks-manifest.json).\n" ++
   "//! Generated from a Lean model by koukan-evident through the shared IR of evidentc; do not edit.\n" ++
@@ -24,7 +24,7 @@ def marksRustModule : String :=
   "\n\n".intercalate (programs.map fun (n, p) => "#[must_use]\n" ++ (rust n p).print) ++ "\n"
 
 def marksWeslModule : String :=
-  "// Four stroke marks of koukan-art's painting-style shaders (marks.wgsl): cv_stroke_bend,\n" ++
+  "// Four stroke marks of koukan-art's shaders (marks.wgsl): cv_stroke_bend,\n" ++
   "// cv_stroke_split, cv_stroke_outline, and the parts cv_stroke_paint_* of cv_stroke_paint that the\n" ++
   "// IR can express (the caller supplies pow and sin; see marks-manifest.json). Generated from a Lean\n" ++
   "// model by koukan-evident through the shared IR of evidentc; do not edit. Claims:\n" ++
@@ -143,7 +143,7 @@ def marksClaims : List Claim := [
 
 def marksManifest (evidentcRev : String) : String :=
   Json.objectLines 0 [
-    ("model", Json.str "four stroke marks of koukan-art's painting-style shaders (marks.wgsl): cv_stroke_bend, cv_stroke_split and cv_stroke_outline, and cv_stroke_paint as six generated parts that a caller composes with its own pow and sin, over f32 with one rounding per literal and operation; mix, smoothstep, clamp, max, min, abs, step and length by their WGSL definitions, pow(w, 2.0) as w * w and exp as evidentc's Exp.program"),
+    ("model", Json.str "four stroke marks of koukan-art's shaders (marks.wgsl): cv_stroke_bend, cv_stroke_split and cv_stroke_outline, and cv_stroke_paint as six generated parts that a caller composes with its own pow and sin, over f32 with one rounding per literal and operation; mix, smoothstep, clamp, max, min, abs, step and length by their WGSL definitions, pow(w, 2.0) as w * w and exp as evidentc's Exp.program"),
     ("original", Json.str "original koukan-art sources, koukan-art marks.wgsl (the four functions cv_stroke_bend, cv_stroke_split, cv_stroke_paint and cv_stroke_outline, with the edge wobble of the outline as the argument ragged; a hand copy is crate/tests/marks_original.wgsl)"),
     ("evidentc", Json.str s!"git {evidentcRev}"),
     ("claims", claimsJson 1 marksClaims)]
