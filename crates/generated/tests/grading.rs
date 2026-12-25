@@ -2,6 +2,9 @@
 //! crates/original/koukan-art/src/grading.rs, compiled verbatim with the glam stand-in
 //! tests/common/glam_shim.rs), against the Lean model's vectors, and against the same formulas
 //! over the real numbers (`f64`). Written by hand.
+//!
+//! The calls of the reading through `black_box` keep a comparison at run time where the compiler
+//! would otherwise prove both sides equal and remove it, or compute a part of both sides once.
 
 // The copy of the original says `use glam::{Mat3, Vec3, Vec4}`; this crate stands in for glam.
 extern crate self as glam;
@@ -15,6 +18,7 @@ pub use glam_shim::{Mat3, Vec3, Vec4};
 mod original;
 
 use koukan_evident_rng::grading as g;
+use std::hint::black_box;
 use std::thread;
 
 const THREADS: u64 = 4;
@@ -241,7 +245,7 @@ fn vignette_against_original() {
     }
     let (mut bad, mut clamped, mut not_nan) = (0u64, 0u64, 0u64);
     for &([m, r, f], w, h) in &inputs {
-        let o = original::vignette_parameters(original::Vignette { mid_point: m, roundness: r, feather: f }, w, h);
+        let o = black_box(original::vignette_parameters as fn(original::Vignette, u32, u32) -> Vec4)(original::Vignette { mid_point: m, roundness: r, feather: f }, w, h);
         let radius = if r < 0.0 {
             clamped += 1;
             not_nan += u64::from(!o.y.is_nan());

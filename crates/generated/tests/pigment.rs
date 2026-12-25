@@ -9,7 +9,7 @@
 //! edge set. Prints the measurements of pigment-manifest.json and asserts the claims stated there.
 //!
 //! The calls of the reading through `black_box` keep a comparison at run time where the compiler
-//! would otherwise prove both sides equal and remove it.
+//! would otherwise prove both sides equal and remove it, or compute a part of both sides once.
 
 use koukan_evident_rng::pigment::{pg_body, pg_body_stable, pg_km_b, pg_km_g, pg_km_r, pg_km_stable_b, pg_km_stable_g, pg_km_stable_r, pg_ks};
 use std::hint::black_box;
@@ -233,7 +233,7 @@ fn stable_matches_candidate_c() {
             let x = if i < n { km_input(i) } else { edges[(i - n) as usize] };
             let [ar, ag, ab, br, bg, bb, t] = x;
             let g = [pg_km_stable_r(ar, ag, ab, br, bg, bb, t), pg_km_stable_g(ar, ag, ab, br, bg, bb, t), pg_km_stable_b(ar, ag, ab, br, bg, bb, t)];
-            let (k, w) = orig::km_ratio([ar, ag, ab], [br, bg, bb], t);
+            let (k, w) = black_box(orig::km_ratio as fn([f32; 3], [f32; 3], f32) -> ([f32; 3], f32))([ar, ag, ab], [br, bg, bb], t);
             for j in 0..3 {
                 bad += u64::from(!same(g[j], refl_c_stable(k[j]) * w));
             }
@@ -340,7 +340,7 @@ fn ks_every_bit_pattern() {
         for b in lo..hi {
             let x = f32::from_bits(b as u32);
             let g = pg_ks(x);
-            if !same(g, orig::pg_ks([x; 3])[0]) {
+            if !same(g, black_box(orig::pg_ks as fn([f32; 3]) -> [f32; 3])([x; 3])[0]) {
                 bad += 1;
             }
             if (0.005..=0.995).contains(&x) {
