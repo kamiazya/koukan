@@ -27,3 +27,11 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(codspeed)"] }
 allow_attributes = "deny"
 allow_attributes_without_reason = "deny"
 pedantic = { level = "warn", priority = -1 }
+
+# Benchmarks (cargo bench and cargo-codspeed) are built the way an application ships these
+# crates: with link-time optimization and one codegen unit, so that calls across crates are
+# inlined as they are in a release build. Without it, some koukan-art tiles measure twice as
+# slow as they run in an application.
+[profile.bench]
+lto = "thin"
+codegen-units = 1
