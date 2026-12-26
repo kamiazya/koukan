@@ -1,0 +1,31 @@
+[package]
+name = "koukan-util"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Small tools that belong to no particular field: seeded random numbers, unit types, digests of state, and input-distribution checks for property-based tests"
+readme = "README.md"
+
+# One feature per tool; none is on by default
+[features]
+default = []
+rng = []
+density = []
+digest = []
+units = []
+
+[dev-dependencies]
+proptest = "1.11"
+
+[[test]]
+name = "digest"
+required-features = ["digest"]
+
+[[test]]
+name = "rng"
+required-features = ["rng"]
+
+[lints]
+workspace = true

@@ -1,0 +1,675 @@
+//! Runs the WGSL of the koukan crates as wgpu compute shaders (Vulkan) and compares every result
+//! with the Rust of the same crate.
+//!
+//! * Integer and exact code (random numbers, the Rayleigh bands, the water step): bit for bit.
+//! * Floating-point code with built-ins (`exp`, `pow`, `mix`, `smoothstep`, ...): WGSL bounds
+//!   their accuracy but does not fix their bits, and lets an implementation assume no NaN or
+//!   infinity, so the inputs are in the formulas' ranges and the results are compared within a
+//!   tolerance, the largest difference measured on Mesa lavapipe rounded up (printed by each
+//!   test). A tolerance is a measurement on one driver, not a bound for other GPUs.
+//!
+//! Each test prints the adapter. Run with `--release`; the water step takes about a minute on
+//! lavapipe.
+#![expect(
+    clippy::cast_possible_truncation,
+    clippy::many_single_char_names,
+    reason = "64-bit values split into words; the short names of the WGSL bodies"
+)]
+
+use koukan_util::rng::Rng;
+use wgpu::util::DeviceExt;
+
+const WORKGROUP: u32 = 64;
+const MAX_GROUPS_X: u32 = 1024;
+
+struct Gpu {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+}
+
+fn gpu() -> Gpu {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+        backends: wgpu::Backends::VULKAN,
+        ..wgpu::InstanceDescriptor::new_without_display_handle()
+    });
+    let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
+        .expect("no Vulkan adapter");
+    let info = adapter.get_info();
+    println!(
+        "adapter: {:?}, {:?}, driver {:?} {:?}",
+        info.name, info.device_type, info.driver, info.driver_info
+    );
+    let limits = wgpu::Limits {
+        max_storage_buffer_binding_size: 1 << 27,
+        max_buffer_size: 1 << 27,
+        ..wgpu::Limits::default()
+    };
+    let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+        required_limits: limits,
+        ..Default::default()
+    }))
+    .expect("cannot create the device");
+    Gpu { device, queue }
+}
+
+impl Gpu {
+    /// Runs `body` once per item (`i` is the item; `f(k)` reads input word `k` as an f32, `u(k)`
+    /// as a u32; `put(k, x)` and `putu(k, x)` write output word `k`) after the WGSL `library`.
+    fn run(&self, library: &str, body: &str, input: &[u32], items: usize, out_words: usize) -> Vec<u32> {
+        let source = format!(
+            "{library}
+@group(0) @binding(0) var<storage, read> input: array<u32>;
+@group(0) @binding(1) var<storage, read_write> output: array<u32>;
+fn f(k: u32) -> f32 {{ return bitcast<f32>(input[k]); }}
+fn u(k: u32) -> u32 {{ return input[k]; }}
+fn put(k: u32, x: f32) {{ output[k] = bitcast<u32>(x); }}
+fn putu(k: u32, x: u32) {{ output[k] = x; }}
+@compute @workgroup_size({WORKGROUP})
+fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {{
+    let i = gid.y * groups.x * {WORKGROUP}u + gid.x;
+    if i >= {items}u {{ return; }}
+    {body}
+}}
+"
+        );
+        let device = &self.device;
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: None,
+            source: wgpu::ShaderSource::Wgsl(source.into()),
+        });
+        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: None,
+            layout: None,
+            module: &module,
+            entry_point: Some("main"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            cache: None,
+        });
+        let bytes: Vec<u8> = input.iter().flat_map(|w| w.to_le_bytes()).collect();
+        let input_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: None,
+            contents: &bytes,
+            usage: wgpu::BufferUsages::STORAGE,
+        });
+        let size = (out_words * 4) as u64;
+        let output_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            mapped_at_creation: false,
+        });
+        let read_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: input_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: output_buf.as_entire_binding(),
+                },
+            ],
+        });
+        let groups = u32::try_from(items).unwrap().div_ceil(WORKGROUP);
+        let (gx, gy) = if groups <= MAX_GROUPS_X {
+            (groups, 1)
+        } else {
+            (MAX_GROUPS_X, groups.div_ceil(MAX_GROUPS_X))
+        };
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        {
+            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+            pass.set_pipeline(&pipeline);
+            pass.set_bind_group(0, &bind, &[]);
+            pass.dispatch_workgroups(gx, gy, 1);
+        }
+        encoder.copy_buffer_to_buffer(&output_buf, 0, &read_buf, 0, size);
+        self.queue.submit([encoder.finish()]);
+        let slice = read_buf.slice(..);
+        slice.map_async(wgpu::MapMode::Read, |r| r.expect("map failed"));
+        self.device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("poll failed");
+        slice
+            .get_mapped_range()
+            .expect("mapped")
+            .chunks_exact(4)
+            .map(|c| u32::from_le_bytes(c.try_into().unwrap()))
+            .collect()
+    }
+}
+
+fn bits(v: &[f32]) -> Vec<u32> {
+    v.iter().map(|x| x.to_bits()).collect()
+}
+
+/// The largest absolute difference of two f32 lists, with the count of NaN on one side only.
+fn compare(name: &str, gpu: &[u32], cpu: &[f32]) -> f32 {
+    assert_eq!(gpu.len(), cpu.len());
+    let (mut worst, mut lone_nan, mut equal) = (0.0f32, 0, 0);
+    for (&g, &c) in gpu.iter().zip(cpu) {
+        let g = f32::from_bits(g);
+        if g.is_nan() != c.is_nan() {
+            lone_nan += 1;
+        } else if !c.is_nan() {
+            worst = worst.max((g - c).abs());
+        }
+        equal += usize::from(g.to_bits() == c.to_bits());
+    }
+    println!(
+        "{name}: {} values, {equal} bit for bit, largest difference {worst:e}, NaN on one side {lone_nan}",
+        cpu.len()
+    );
+    assert_eq!(lone_nan, 0, "{name}: NaN on one side only");
+    worst
+}
+
+/// `n` items of `k` inputs each, `ranges[j]` the range of input `j`.
+fn inputs(seed: u64, n: usize, ranges: &[(f32, f32)]) -> Vec<f32> {
+    let mut r = Rng::new(seed);
+    (0..n)
+        .flat_map(|_| {
+            ranges
+                .iter()
+                .map(|&(lo, hi)| lo + (hi - lo) * r.next_f32())
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+const N: usize = 1 << 16;
+
+#[test]
+fn random_numbers_are_the_same_words() {
+    use koukan_util::rng::{WGSL, mix32, mix64, unit_of, xorshift32, xorshift64};
+    const CALLS: usize = 96;
+    let g = gpu();
+    let mut seeds: Vec<u64> = vec![0, 1, 42, u64::MAX, 1 << 63, 0xffff_ffff, 1 << 32];
+    let mut r = Rng::new(0x6b6f_756b_616e);
+    seeds.extend((0..20_000).map(|_| u64::from(r.next_u32()) | (u64::from(r.next_u32()) << 32)));
+    let words: Vec<u32> = seeds.iter().flat_map(|&s| [s as u32, (s >> 32) as u32]).collect();
+    let body = format!(
+        "var s = xoshiro128pp_seed(u(2u * i), u(2u * i + 1u));
+    let o = i * ({CALLS}u + 4u);
+    for (var k = 0u; k < {CALLS}u; k++) {{
+        switch k % 3u {{
+            case 0u: {{ putu(o + k, xoshiro128pp_next_u32(&s)); }}
+            case 1u: {{ put(o + k, xoshiro128pp_next_f32(&s)); }}
+            default: {{ put(o + k, xoshiro128pp_signed(&s)); }}
+        }}
+    }}
+    putu(o + {CALLS}u, s.x); putu(o + {CALLS}u + 1u, s.y); putu(o + {CALLS}u + 2u, s.z); putu(o + {CALLS}u + 3u, s.w);"
+    );
+    let out = g.run(WGSL, &body, &words, seeds.len(), seeds.len() * (CALLS + 4));
+    let mut want = Vec::new();
+    for &s in &seeds {
+        let mut r = Rng::new(s);
+        for k in 0..CALLS {
+            want.push(match k % 3 {
+                0 => r.next_u32(),
+                1 => r.next_f32().to_bits(),
+                _ => r.signed().to_bits(),
+            });
+        }
+        want.extend(r.state());
+    }
+    assert!(out == want, "the sequences differ");
+    println!("rng: {} seeds, {} words bit for bit", seeds.len(), want.len());
+
+    let body = "let lo = u(2u * i); let hi = u(2u * i + 1u); let o = 7u * i;
+    putu(o, splitmix64_mix_lo(lo, hi)); putu(o + 1u, splitmix64_mix_hi(lo, hi));
+    put(o + 2u, unit_of_f32(unit_of_numerator(lo, hi))); putu(o + 3u, mix32(lo)); putu(o + 4u, xorshift32_step(lo));
+    putu(o + 5u, xorshift64_lo(lo, hi)); putu(o + 6u, xorshift64_hi(lo, hi));";
+    let out = g.run(WGSL, body, &words, seeds.len(), seeds.len() * 7);
+    let mut want = Vec::new();
+    for &v in &seeds {
+        let m = mix64(v);
+        let (mut x32, mut x64) = (v as u32, v);
+        xorshift32(&mut x32);
+        xorshift64(&mut x64);
+        want.extend([
+            m as u32,
+            (m >> 32) as u32,
+            unit_of(v).to_bits(),
+            mix32(v as u32),
+            x32,
+            x64 as u32,
+            (x64 >> 32) as u32,
+        ]);
+    }
+    assert!(out == want, "the free functions differ");
+}
+
+#[test]
+fn rayleigh_bands_are_the_same_bits() {
+    use koukan_nature::sky::{RAYLEIGH_WGSL, rayleigh_band, rayleigh_nm};
+    let g = gpu();
+    let out = g.run(
+        RAYLEIGH_WGSL,
+        "put(i, rayleigh_band(u(i)));",
+        &(0..10).collect::<Vec<u32>>(),
+        10,
+        10,
+    );
+    assert_eq!(
+        out,
+        bits(&(0..10).map(rayleigh_band).collect::<Vec<_>>()),
+        "the bands differ"
+    );
+    let nm: Vec<u32> = (360.0f32.to_bits()..=830.0f32.to_bits()).step_by(16).collect();
+    let out = g.run(RAYLEIGH_WGSL, "put(i, rayleigh_nm(f(i)));", &nm, nm.len(), nm.len());
+    let (mut worst, mut equal) = (0u32, 0);
+    for (&got, &x) in out.iter().zip(&nm) {
+        let want = rayleigh_nm(f32::from_bits(x)).to_bits();
+        worst = worst.max(got.abs_diff(want));
+        equal += usize::from(got == want);
+    }
+    println!(
+        "rayleigh_nm: {} wavelengths, {equal} bit for bit, at most {worst} ULP",
+        nm.len()
+    );
+    // The argued bound for any WGSL implementation within the accuracy rules (koukan up to edc6370)
+    assert!(worst <= 42, "{worst} ULP");
+}
+
+#[test]
+fn water_step_is_the_same_bits() {
+    use koukan_nature::water::grid::{N as SIDE, TICK_WGSL, elias_step};
+    let cells = SIDE * SIDE;
+    let g = gpu();
+    let mut r = Rng::new(11);
+    // Still water, one raised cell, then values in [-1, 1), every other grid scaled by 2^-30 to 2^30
+    let still = vec![0.0f32; cells];
+    let mut spike = still.clone();
+    spike[(SIDE / 2) * SIDE + SIDE / 2] = 1.0;
+    let mut triples = vec![
+        [still.clone(), still.clone(), vec![0.97; cells]],
+        [spike, still, vec![0.97; cells]],
+    ];
+    for t in 0..8 {
+        let mut field = || -> Vec<f32> {
+            (0..cells)
+                .map(|_| {
+                    r.signed()
+                        * if t % 2 == 1 {
+                            2.0f32.powi(i32::try_from(r.next_int(61)).unwrap() - 30)
+                        } else {
+                            1.0
+                        }
+                })
+                .collect()
+        };
+        let (now, before) = (field(), field());
+        let keep = (0..cells)
+            .map(|_| [0.0, 0.97, 0.97 * 0.6, r.next_f32()][r.index(4)])
+            .collect();
+        triples.push([now, before, keep]);
+    }
+    let grids = triples.len();
+    let mut input = Vec::new();
+    let mut want = Vec::new();
+    for [now, mut before, keep] in triples {
+        input.extend(bits(&now));
+        input.extend(bits(&before));
+        input.extend(bits(&keep));
+        elias_step(SIDE, &now, &mut before, &keep);
+        want.extend(bits(&before));
+    }
+    let body = format!(
+        "var now: array<f32, {cells}>; var before: array<f32, {cells}>; var keep: array<f32, {cells}>;
+    let b = i * 3u * {cells}u;
+    for (var k = 0u; k < {cells}u; k++) {{ now[k] = f(b + k); before[k] = f(b + {cells}u + k); keep[k] = f(b + 2u * {cells}u + k); }}
+    water_tick(&now, &before, &keep);
+    for (var k = 0u; k < {cells}u; k++) {{ put(i * {cells}u + k, before[k]); }}"
+    );
+    let out = g.run(TICK_WGSL, &body, &input, grids, grids * cells);
+    assert!(out == want, "the water step differs");
+    println!("water: {grids} grids, {} cells bit for bit", want.len());
+}
+
+/// Runs `body` on `x` (`k` inputs per item) and compares with `cpu` (`m` outputs per item).
+#[expect(clippy::too_many_arguments, reason = "one call per kernel")]
+fn art(
+    g: &Gpu,
+    name: &str,
+    shaders: &[koukan_art::wgsl::Shader],
+    body: &str,
+    x: &[f32],
+    k: usize,
+    m: usize,
+    cpu: impl Fn(&[f32]) -> Vec<f32>,
+) -> f32 {
+    let n = x.len() / k;
+    let out = g.run(&koukan_art::wgsl::compose(shaders), body, &bits(x), n, n * m);
+    let want: Vec<f32> = x.chunks_exact(k).flat_map(cpu).collect();
+    compare(name, &out, &want)
+}
+
+// The largest absolute differences measured on Mesa 25.2.8 lavapipe (LLVM 20.1.2), x86_64, with
+// the inputs below, rounded up. `NOISE` is 0: hash21 and value_noise were bit for bit there.
+const OKLAB: f32 = 3e-6;
+const FROM_OKLAB: f32 = 5e-7;
+const NOISE: f32 = 0.0;
+const BRUSH: f32 = 2e-7;
+const MARKS: f32 = 1e-5;
+const PRINT: f32 = 2e-7;
+const POND: f32 = 6e-6;
+// pg_ks reaches 98 (at the clamp 0.005), so its absolute differences are larger.
+const PIGMENT: f32 = 4e-5;
+const PIGMENT_PLAIN_BODY: f32 = 2e-3;
+const PIGMENT_FLOOR: f32 = 3e-7;
+const SUMI: f32 = 2e-7;
+// Relative; the exponent reaches 87, so its own rounding shows
+const SUMI_FAR: f64 = 5e-6;
+
+#[test]
+#[expect(clippy::too_many_lines, reason = "one table of the functions and their tolerances")]
+fn art_agrees_within_the_measured_tolerances() {
+    use koukan_art::wgsl::Shader::{Brush, Color, Marks, Pigment, Pond, Print, Sumi};
+    use koukan_art::{brush, color, marks, pigment, pond, print, sumi};
+    let g = gpu();
+    let mut worst = Vec::new();
+
+    let x = inputs(1, N, &[(-0.25, 1.25); 3]);
+    let w = art(
+        &g,
+        "oklab, luma",
+        &[Color],
+        "let c = vec3(f(3u*i), f(3u*i+1u), f(3u*i+2u)); let l = oklab(c); put(4u*i, l.x); put(4u*i+1u, l.y); put(4u*i+2u, l.z); put(4u*i+3u, luma(c));",
+        &x,
+        3,
+        4,
+        |c| {
+            let l = color::oklab([c[0], c[1], c[2]]);
+            vec![l[0], l[1], l[2], color::luma([c[0], c[1], c[2]])]
+        },
+    );
+    worst.push(("oklab", w, OKLAB));
+    let x = inputs(2, N, &[(0.0, 1.0), (-0.4, 0.4), (-0.4, 0.4)]);
+    let w = art(
+        &g,
+        "from_oklab",
+        &[Color],
+        "let c = from_oklab(vec3(f(3u*i), f(3u*i+1u), f(3u*i+2u))); put(3u*i, c.x); put(3u*i+1u, c.y); put(3u*i+2u, c.z);",
+        &x,
+        3,
+        3,
+        |c| color::from_oklab([c[0], c[1], c[2]]).to_vec(),
+    );
+    worst.push(("from_oklab", w, FROM_OKLAB));
+    let x = inputs(3, N, &[(-512.0, 512.0); 2]);
+    let w = art(
+        &g,
+        "hash21, value_noise",
+        &[Color],
+        "let p = vec2(f(2u*i), f(2u*i+1u)); put(2u*i, hash21(p)); put(2u*i+1u, value_noise(p));",
+        &x,
+        2,
+        2,
+        |c| vec![color::hash21([c[0], c[1]]), color::value_noise([c[0], c[1]])],
+    );
+    worst.push(("hash21, value_noise", w, NOISE));
+
+    let x = inputs(4, N, &[(-1.0, 1.0), (0.0, 1.0), (1.0, 32.0), (1.0, 64.0)]);
+    let w = art(
+        &g,
+        "brush",
+        &[Brush],
+        "let b = 4u*i; put(2u*i, cv_stroke_lift(f(b+1u))); put(2u*i+1u, cv_stroke_width(f(b), f(b+1u), f(b+2u), f(b+3u)));",
+        &x,
+        4,
+        2,
+        |c| {
+            vec![
+                brush::cv_stroke_lift(c[1]),
+                brush::cv_stroke_width(c[0], c[1], c[2], c[3]),
+            ]
+        },
+    );
+    worst.push(("brush", w, BRUSH));
+
+    // a, t, speed, v, u, wide, h2, h3 / bend, half_w, end_len, soft, round_k, ragged
+    let ranges = [
+        (0.0, 1.0),
+        (-1.0, 1.0),
+        (0.0, 1.0),
+        (-16.0, 16.0),
+        (-64.0, 64.0),
+        (1.0, 32.0),
+        (0.0, 1.0),
+        (0.0, 1.0),
+        (-1.0, 1.0),
+        (0.5, 16.0),
+        (0.0, 64.0),
+        (0.1, 2.0),
+        (0.0, 1.0),
+        (0.0, 0.3),
+    ];
+    let x = inputs(5, N, &ranges);
+    let body = "let b = 14u*i; let o = 4u*i;
+    put(o, cv_stroke_bend(f(b+3u), f(b+1u), f(b+8u), f(b+5u)));
+    put(o+1u, cv_stroke_split(f(b+1u), f(b+3u), f(b+5u), f(b+2u), f(b+6u), f(b+7u)));
+    put(o+2u, cv_stroke_paint(f(b), f(b+1u), f(b+2u), f(b+3u), f(b+4u), f(b+5u), f(b+6u), f(b+7u)));
+    put(o+3u, cv_stroke_outline(f(b+4u), f(b+3u), f(b+9u), f(b+10u), f(b+11u), f(b+12u), f(b+13u), f(b+6u)));";
+    let w = art(&g, "marks", &[Marks], body, &x, 14, 4, |c| {
+        vec![
+            marks::cv_stroke_bend(c[3], c[1], c[8], c[5]),
+            marks::cv_stroke_split(c[1], c[3], c[5], c[2], c[6], c[7]),
+            marks::cv_stroke_paint(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]),
+            marks::cv_stroke_outline(c[4], c[3], c[9], c[10], c[11], c[12], c[13], c[6]),
+        ]
+    });
+    worst.push(("marks", w, MARKS));
+
+    let mut x = inputs(6, N, &[(0.0, 1.0), (0.0, 5.0), (0.01, 0.5)]);
+    for c in x.chunks_exact_mut(3) {
+        #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "index in 0..5")]
+        let s = [3.0, 4.0, 5.0, 6.0, 8.0][c[1] as usize];
+        c[1] = s;
+    }
+    let w = art(
+        &g,
+        "print",
+        &[Print],
+        "put(i, print_steps(f(3u*i), f(3u*i+1u), f(3u*i+2u)));",
+        &x,
+        3,
+        1,
+        |c| vec![print::print_steps(c[0], c[1], c[2])],
+    );
+    worst.push(("print", w, PRINT));
+
+    let x = inputs(
+        7,
+        N,
+        &[
+            (-0.25, 1.25),
+            (-0.25, 1.25),
+            (-0.25, 1.25),
+            (0.0, 4096.0),
+            (0.0, 4096.0),
+            (0.0, 1.0),
+            (0.5, 64.0),
+            (0.0, 1.0),
+        ],
+    );
+    let w = art(
+        &g,
+        "pond",
+        &[Pond],
+        "let b = 8u*i; let c = envelope_pond(vec3(f(b), f(b+1u), f(b+2u)), vec2(f(b+3u), f(b+4u)), vec2(f(b+5u), f(b+6u)), f(b+7u)); put(3u*i, c.x); put(3u*i+1u, c.y); put(3u*i+2u, c.z);",
+        &x,
+        8,
+        3,
+        |c| pond::envelope_pond([c[0], c[1], c[2]], [c[3], c[4]], [c[5], c[6]], c[7]).to_vec(),
+    );
+    worst.push(("pond", w, POND));
+    // Around the smallest cloud size, 0.001
+    let x = inputs(
+        12,
+        N,
+        &[
+            (0.0, 1.0),
+            (0.0, 1.0),
+            (0.0, 1.0),
+            (0.0, 4.0),
+            (0.0, 4.0),
+            (0.5, 1.0),
+            (0.0, 0.002),
+        ],
+    );
+    let w = art(
+        &g,
+        "pond (floor)",
+        &[Pond],
+        "let b = 7u*i; let c = envelope_pond(vec3(f(b), f(b+1u), f(b+2u)), vec2(f(b+3u), f(b+4u)), vec2(f(b+5u), f(b+6u)), 0.0); put(3u*i, c.x); put(3u*i+1u, c.y); put(3u*i+2u, c.z);",
+        &x,
+        7,
+        3,
+        |c| pond::envelope_pond([c[0], c[1], c[2]], [c[3], c[4]], [c[5], c[6]], 0.0).to_vec(),
+    );
+    worst.push(("pond floor", w, POND));
+
+    let x = inputs(
+        8,
+        N,
+        &[
+            (0.0, 4.0),
+            (0.0, 4.0),
+            (0.0, 4.0),
+            (0.0, 4.0),
+            (0.0, 4.0),
+            (0.0, 4.0),
+            (0.0, 1.0),
+        ],
+    );
+    let body = "let b = 7u*i; let a = vec3(f(b), f(b+1u), f(b+2u)); let c = vec3(f(b+3u), f(b+4u), f(b+5u)); let o = 12u*i;
+    let ks = pg_ks(a); let km = pg_km(a, c, f(b+6u)); let kms = pg_km_stable(a, c, f(b+6u)); let bs = pg_body_stable(Pigment(a, c * 0.1, 0.0));
+    put(o, ks.x); put(o+1u, ks.y); put(o+2u, ks.z); put(o+3u, km.x); put(o+4u, km.y); put(o+5u, km.z);
+    put(o+6u, kms.x); put(o+7u, kms.y); put(o+8u, kms.z); put(o+9u, bs.x); put(o+10u, bs.y); put(o+11u, bs.z);";
+    let w = art(
+        &g,
+        "pigment (ks, km, km_stable, body_stable)",
+        &[Pigment],
+        body,
+        &x,
+        7,
+        12,
+        |c| {
+            let (a, b) = ([c[0], c[1], c[2]], [c[3], c[4], c[5]]);
+            [
+                pigment::pg_ks(a),
+                pigment::pg_km(a, b, c[6]),
+                pigment::pg_km_stable(a, b, c[6]),
+                pigment::pg_body_stable(a, b.map(|x| x * 0.1)),
+            ]
+            .concat()
+        },
+    );
+    worst.push(("pigment", w, PIGMENT));
+    // The plain thick-layer form cancels at large ratios (here up to 4e4): its GPU error is that
+    // of the cancellation, which the stable form above does not have.
+    let body = "let b = 7u*i; let p = pg_body(Pigment(vec3(f(b), f(b+1u), f(b+2u)), vec3(f(b+3u), f(b+4u), f(b+5u)) * 0.1, 0.0)); put(3u*i, p.x); put(3u*i+1u, p.y); put(3u*i+2u, p.z);";
+    let w = art(&g, "pigment body (plain form)", &[Pigment], body, &x, 7, 3, |c| {
+        pigment::pg_body([c[0], c[1], c[2]], [c[3], c[4], c[5]].map(|x| x * 0.1)).to_vec()
+    });
+    worst.push(("pigment body", w, PIGMENT_PLAIN_BODY));
+    // Around the smallest scattering, 1e-4, where the ratio stops growing
+    let x = inputs(
+        11,
+        N,
+        &[
+            (0.0, 2e-4),
+            (0.0, 2e-4),
+            (0.0, 2e-4),
+            (0.0, 3e-4),
+            (0.0, 3e-4),
+            (0.0, 3e-4),
+        ],
+    );
+    let body = "let b = 6u*i; let o = 6u*i; let q = Pigment(vec3(f(b), f(b+1u), f(b+2u)), vec3(f(b+3u), f(b+4u), f(b+5u)), 0.0); let p = pg_body(q); let r = pg_body_stable(q);
+    put(o, p.x); put(o+1u, p.y); put(o+2u, p.z); put(o+3u, r.x); put(o+4u, r.y); put(o+5u, r.z);";
+    let w = art(&g, "pigment body (floor)", &[Pigment], body, &x, 6, 6, |c| {
+        let (k, s) = ([c[0], c[1], c[2]], [c[3], c[4], c[5]]);
+        [pigment::pg_body(k, s), pigment::pg_body_stable(k, s)].concat()
+    });
+    worst.push(("pigment body floor", w, PIGMENT_FLOOR));
+
+    let x = inputs(
+        9,
+        N,
+        &[
+            (0.0, 1.0),
+            (0.0, 1.0),
+            (0.0, 1.0),
+            (0.0, 1.0),
+            (0.0, 1.0),
+            (0.0, 1.0),
+            (0.0, 1.0),
+        ],
+    );
+    let w = art(
+        &g,
+        "sumi",
+        &[Sumi],
+        "let b = 7u*i; let c = sumi_ink(vec3(f(b), f(b+1u), f(b+2u)), vec3(f(b+3u), f(b+4u), f(b+5u)), f(b+6u)); put(3u*i, c.x); put(3u*i+1u, c.y); put(3u*i+2u, c.z);",
+        &x,
+        7,
+        3,
+        |c| sumi::sumi_ink([c[0], c[1], c[2]], [c[3], c[4], c[5]], c[6]).to_vec(),
+    );
+    worst.push(("sumi", w, SUMI));
+
+    let beyond: Vec<&str> = worst.iter().filter(|(_, w, t)| w > t).map(|&(name, ..)| name).collect();
+    assert!(beyond.is_empty(), "beyond the tolerance: {beyond:?}, of {worst:?}");
+}
+
+/// The ink far outside the range of `v`, where the exponent is limited: finite, zero where the CPU gives zero, and
+/// within a measured relative difference elsewhere.
+#[test]
+fn sumi_far_outside_the_range_is_finite() {
+    let g = gpu();
+    let mut x = inputs(10, 1 << 12, &[(0.05, 1.0), (0.05, 1.0), (0.05, 1.0), (-200.0, 200.0)]);
+    x.extend(
+        [-1e30, -1e3, 0.0, 1.0, 1e3, 1e30]
+            .into_iter()
+            .flat_map(|v| [0.9, 0.8, 0.7, v]),
+    );
+    let n = x.len() / 4;
+    let out = g.run(
+        &koukan_art::wgsl::compose(&[koukan_art::wgsl::Shader::Sumi]),
+        "let b = 4u*i; let c = sumi_ink(vec3(f(b), f(b+1u), f(b+2u)), vec3(1.0), f(b+3u)); put(3u*i, c.x); put(3u*i+1u, c.y); put(3u*i+2u, c.z);",
+        &bits(&x),
+        n,
+        n * 3,
+    );
+    let want: Vec<f32> = x
+        .chunks_exact(4)
+        .flat_map(|c| koukan_art::sumi::sumi_ink([c[0], c[1], c[2]], [1.0; 3], c[3]))
+        .collect();
+    let mut worst = 0.0f64;
+    for (k, (&got, &want)) in out.iter().zip(&want).enumerate() {
+        let got = f32::from_bits(got);
+        assert!(
+            got.is_finite() && want.is_finite(),
+            "not finite: item {k}, {got:e}, {want:e}"
+        );
+        assert_eq!(got == 0.0, want == 0.0, "item {k}: {got:e}, {want:e}");
+        if want != 0.0 {
+            worst = worst.max(((f64::from(got) - f64::from(want)) / f64::from(want)).abs());
+        }
+    }
+    println!(
+        "sumi far outside: {} values, largest relative difference {worst:e}",
+        want.len()
+    );
+    assert!(worst <= SUMI_FAR, "{worst:e}");
+}
