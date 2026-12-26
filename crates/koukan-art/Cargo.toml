@@ -1,0 +1,26 @@
+[package]
+name = "koukan-art"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Shared parts of painterly rendering: OKLab colour and value noise, brush strokes and stroke marks, tone steps, pond reflection, Kubelka-Munk pigment mixing, sumi ink, white balance and vignette. WGSL for the GPU with the same formulas in Rust"
+
+# Every module is small, so only the one that needs a dependency has a feature. The GPU code is WGSL text
+# (koukan_art::wgsl); the Rust functions compute the same formulas on the CPU.
+
+[features]
+default = []
+# White balance and vignette (koukan_art::grading; adds glam)
+grading = ["dep:glam"]
+
+[dependencies]
+glam = { version = "0.33", optional = true }
+
+[[test]]
+name = "grading"
+required-features = ["grading"]
+
+[lints]
+workspace = true

@@ -1,0 +1,81 @@
+//! Shared parts of painterly rendering. The GPU code is WGSL ([`wgsl`]); each module has the
+//! same formulas in Rust `f32`, for the CPU, for tests and for values computed once per frame.
+//!
+//! | Module | Contents | WGSL ([`wgsl::Shader`]) |
+//! |---|---|---|
+//! | [`color`] | `OKLab` both ways, Rec. 709 luma, `hash21`, `value_noise` | `Color` |
+//! | [`brush`] | Where a brush stroke lifts off, its width along the stroke | `Brush` |
+//! | [`marks`] | The bend of a stroke, its split bristle tips, its paint height, its outline | `Marks` (uses `Brush`, `Color`) |
+//! | [`mod@print`] | Tone steps (posterization with soft borders) | `Print` |
+//! | [`pond`] | A still-water reflection of the sky, with value-noise clouds | `Pond` (uses `Color`) |
+//! | [`pigment`] | Kubelka–Munk mixing of two colours, reflectance of a thick layer | `Pigment` |
+//! | [`sumi`] | Sumi ink absorption (Beer–Lambert) | `Sumi` |
+//! | `grading` (feature `grading`) | White balance and vignette for the whole picture | none (CPU only) |
+//!
+//! The Rust functions write the WGSL built-ins by the WGSL specification's own definitions
+//! (`mix(a, b, t) = a (1 - t) + b t`, `max(a, b) = a < b ? b : a`, `smoothstep` by its formula,
+//! `fract(x) = x - floor(x)`, `dot` left to right). A GPU may compute a built-in otherwise, and
+//! WGSL lets it assume no NaN or infinity, so the GPU agrees with the CPU only within the
+//! tolerances that `koukan-gpu-check` measures, not bit for bit.
+
+#![expect(clippy::many_single_char_names, reason = "the one-letter names of the WGSL formulas")]
+
+pub mod brush;
+pub mod color;
+#[cfg(feature = "grading")]
+pub mod grading;
+pub mod marks;
+pub mod pigment;
+pub mod pond;
+pub mod print;
+pub mod sumi;
+pub mod wgsl;
+
+/// The WGSL built-ins by their definitions in the WGSL specification.
+mod builtin {
+    /// `mix(e1, e2, e3) = e1 (1 - e3) + e2 e3` (WGSL § 17.5.42).
+    pub fn mix(a: f32, b: f32, t: f32) -> f32 {
+        a * (1.0 - t) + b * t
+    }
+
+    /// `max(e1, e2) = e1 < e2 ? e2 : e1` (also for a NaN, unlike `f32::max`).
+    pub fn max(a: f32, b: f32) -> f32 {
+        if a < b { b } else { a }
+    }
+
+    /// `min(e1, e2) = e2 < e1 ? e2 : e1`.
+    pub fn min(a: f32, b: f32) -> f32 {
+        if b < a { b } else { a }
+    }
+
+    /// `clamp(e, low, high) = min(max(e, low), high)` (one of the two readings WGSL allows).
+    pub fn clamp(e: f32, low: f32, high: f32) -> f32 {
+        min(max(e, low), high)
+    }
+
+    /// `smoothstep(low, high, x) = t t (3 - 2 t)`, `t = clamp((x - low) / (high - low), 0, 1)`.
+    pub fn smoothstep(low: f32, high: f32, x: f32) -> f32 {
+        let t = clamp((x - low) / (high - low), 0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    }
+
+    /// `fract(e) = e - floor(e)` (WGSL § 17.5.28; `f32::fract` is `e - trunc(e)`).
+    pub fn fract(x: f32) -> f32 {
+        x - x.floor()
+    }
+
+    /// `step(edge, x) = edge <= x ? 1 : 0`.
+    pub fn step(edge: f32, x: f32) -> f32 {
+        if edge <= x { 1.0 } else { 0.0 }
+    }
+
+    /// `dot(x, y) = (x0 y0 + x1 y1) + x2 y2`, left to right, without fusion.
+    pub fn dot(x: [f32; 3], y: [f32; 3]) -> f32 {
+        (x[0] * y[0] + x[1] * y[1]) + x[2] * y[2]
+    }
+
+    /// `length(e) = sqrt(e.x e.x + e.y e.y)` of a `vec2`.
+    pub fn length(e: [f32; 2]) -> f32 {
+        (e[0] * e[0] + e[1] * e[1]).sqrt()
+    }
+}

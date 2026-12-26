@@ -1,0 +1,182 @@
+//! The Elias step of the water grid: the recorded vectors, and `GridWater` against the step.
+#![cfg(feature = "water")]
+
+use koukan_nature::water::grid::{Cover, GridWater, N, STEP, elias_step};
+use koukan_nature::water::ripple::Ripples;
+use koukan_util::units::Seconds;
+
+const N2: usize = N * N;
+
+fn xs_words(count: usize, seed: u32) -> Vec<u32> {
+    let mut x = seed;
+    (0..count)
+        .map(|_| {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            x
+        })
+        .collect()
+}
+
+/// `(w >> 8) · 2^-23 - 1`, in [-1, 1) (exact).
+fn unit_of(w: u32) -> f32 {
+    #[expect(clippy::cast_precision_loss, reason = "24 bits are exact")]
+    let v = (w >> 8) as f32;
+    v * (1.0 / 8_388_608.0) - 1.0
+}
+
+/// `unit_of(w) · 2^e`, `e = v % 61 - 30` (exact).
+fn scaled_of(w: u32, v: u32) -> f32 {
+    unit_of(w) * f32::from_bits((127 + v % 61 - 30) << 23)
+}
+
+/// 0, 0.97, 0.97 · 0.6, or a value in [0, 1), chosen by `w % 4`.
+fn factor_of(w: u32) -> f32 {
+    match w % 4 {
+        0 => 0.0,
+        1 => 0.97,
+        2 => 0.97_f32 * 0.6_f32,
+        #[expect(clippy::cast_precision_loss, reason = "24 bits are exact")]
+        _ => (w >> 8) as f32 * (1.0 / 16_777_216.0),
+    }
+}
+
+fn fnv1a(words: impl IntoIterator<Item = u32>) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    for w in words {
+        for b in w.to_le_bytes() {
+            h = (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+    h
+}
+
+type Field = (&'static str, Vec<f32>, Vec<f32>, Vec<f32>);
+
+/// The four inputs of the recorded vectors (`now`, `before`, `keep`).
+fn vector_inputs() -> Vec<Field> {
+    let zero = vec![0.0f32; N2];
+    let mut spike = zero.clone();
+    spike[(N / 2) * N + N / 2] = 1.0;
+    let pair = |a: u32, b: u32| -> Vec<f32> {
+        xs_words(N2, a)
+            .into_iter()
+            .zip(xs_words(N2, b))
+            .map(|(w, v)| scaled_of(w, v))
+            .collect()
+    };
+    vec![
+        ("zero", zero.clone(), zero.clone(), vec![0.97; N2]),
+        ("spike", spike, zero, vec![0.97; N2]),
+        (
+            "unit",
+            xs_words(N2, 1).into_iter().map(unit_of).collect(),
+            xs_words(N2, 2).into_iter().map(unit_of).collect(),
+            xs_words(N2, 3).into_iter().map(factor_of).collect(),
+        ),
+        (
+            "scaled",
+            pair(4, 5),
+            pair(6, 7),
+            xs_words(N2, 8).into_iter().map(factor_of).collect(),
+        ),
+    ]
+}
+
+/// `tests/water-vectors.txt`: `water NAME 16384 HASH`, the FNV-1a hash of the bits of `before`
+/// after one step on 128 × 128 cells, recorded from an independent model (the Lean model of koukan
+/// up to commit edc6370, binary32 with round to nearest even).
+#[test]
+fn the_recorded_steps_hold() {
+    assert_eq!(N, 128);
+    let expected: Vec<(String, u64)> = include_str!("water-vectors.txt")
+        .lines()
+        .map(|l| {
+            let f: Vec<&str> = l.split(' ').collect();
+            assert_eq!((f[0], f[2]), ("water", "16384"), "unexpected line {l}");
+            (f[1].to_string(), u64::from_str_radix(f[3], 16).unwrap())
+        })
+        .collect();
+    let inputs = vector_inputs();
+    assert_eq!(inputs.len(), expected.len());
+    for ((name, now, mut before, keep), (ename, ehash)) in inputs.into_iter().zip(expected) {
+        assert_eq!(name, ename);
+        elias_step(N, &now, &mut before, &keep);
+        assert_eq!(fnv1a(before.iter().map(|x| x.to_bits())), ehash, "vector {name}");
+    }
+}
+
+/// The border cells are never written, whatever the inputs.
+#[test]
+fn the_border_is_not_written() {
+    let now: Vec<f32> = xs_words(N2, 9).into_iter().map(unit_of).collect();
+    let mut before = vec![12_345.0f32; N2];
+    elias_step(N, &now, &mut before, &vec![1.0; N2]);
+    for (k, h) in before.iter().enumerate() {
+        let (i, j) = (k % N, k / N);
+        let border = i == 0 || j == 0 || i == N - 1 || j == N - 1;
+        assert_eq!(border, h.to_bits() == 12_345.0f32.to_bits(), "cell {i}, {j}");
+    }
+}
+
+/// Steps `g` with `advance(step)` (one tick each) and the free step on a copy of its heights,
+/// poking every `every` steps (a poke changes `now` only: `lag` is 0 for these grids); returns
+/// the number of compared and of mismatched heights.
+#[expect(clippy::many_single_char_names, reason = "the grid, its side and the cell index")]
+fn follow(mut g: GridWater, pokes: &[(f32, f32, f32)], steps: usize, every: usize) -> (usize, usize) {
+    let n = g.side();
+    assert_eq!(n, N);
+    let keep: Vec<f32> = g.keep().to_vec();
+    let mut now = vec![0.0f32; N2];
+    let mut before = vec![0.0f32; N2];
+    let read = |g: &GridWater| -> Vec<u32> { (0..N2).map(|k| g.height(k % n, k / n).to_bits()).collect() };
+    let (mut compared, mut bad) = (0, 0);
+    for s in 0..steps {
+        if s % every == 0 {
+            let (x, z, h) = pokes[(s / every) % pokes.len()];
+            g.poke(x, z, h);
+            now = read(&g).into_iter().map(f32::from_bits).collect();
+        }
+        g.advance(Seconds(g.step()));
+        elias_step(N, &now, &mut before, &keep);
+        std::mem::swap(&mut now, &mut before);
+        bad += read(&g).iter().zip(&now).filter(|(x, y)| **x != y.to_bits()).count();
+        compared += N2;
+    }
+    (compared, bad)
+}
+
+/// `GridWater::new` (1/60 s, damping 0.97) with damped discs and a reflecting disc, and
+/// `GridWater::physical` (Courant number 1/√2 and Elias damping, 128 cells a side): 1200 steps
+/// each, with drops near the middle, inside a damped disc and on the border row.
+#[test]
+fn grid_water_follows_the_step() {
+    let mut g = GridWater::new(0.99);
+    g.cover(&[
+        Cover {
+            x: 0.3,
+            z: 0.2,
+            r: 0.15,
+        },
+        Cover {
+            x: -0.4,
+            z: -0.1,
+            r: 0.1,
+        },
+    ]);
+    g.wall(&[[0.0, -0.5, 0.08]]);
+    assert_eq!(g.step().to_bits(), STEP.to_bits());
+    let border = (g.coord(N / 2), g.coord(0));
+    let pokes = [
+        (0.05, -0.02, 0.01),
+        (0.3, 0.2, 0.02),
+        (-0.6, 0.3, 0.005),
+        (border.0, border.1, 0.01),
+    ];
+    let (c1, b1) = follow(g, &pokes, 1200, 37);
+    let p = GridWater::physical(1.0, Ripples::new(0.225), N);
+    let (c2, b2) = follow(p, &pokes, 1200, 41);
+    assert_eq!((c1, c2), (1200 * N2, 1200 * N2));
+    assert_eq!((b1, b2), (0, 0));
+}

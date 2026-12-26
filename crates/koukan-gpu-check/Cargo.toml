@@ -1,0 +1,20 @@
+[package]
+name = "koukan-gpu-check"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Not a library: runs the WGSL of the koukan crates on a GPU (wgpu, Vulkan) and compares it with their Rust. cargo test -p koukan-gpu-check --release"
+
+# The libraries have no GPU dependency; only this test package has. The same versions as the
+# GPU tests of koukan up to commit edc6370.
+[dev-dependencies]
+koukan-util = { path = "../koukan-util", features = ["rng"] }
+koukan-nature = { path = "../koukan-nature", features = ["sky", "water"] }
+koukan-art = { path = "../koukan-art" }
+wgpu = { version = "=30.0.2", default-features = false, features = ["std", "parking_lot", "vulkan", "wgsl"] }
+pollster = "=1.0.3"
+
+[lints]
+workspace = true

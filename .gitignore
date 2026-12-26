@@ -1,5 +1,1 @@
-.lake/
 target/
-out/
-# left by lean/gen.sh when it is killed
-.gen.*/

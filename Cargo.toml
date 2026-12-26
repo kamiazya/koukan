@@ -1,0 +1,27 @@
+# koukan: small, dependency-light parts for computing natural phenomena and pictures, in Rust
+# (CPU) and WGSL (GPU). Each part is one crate with features; an application depends on the
+# crates and features it uses. koukan-gpu-check is not a library: it runs the WGSL on a GPU and
+# compares it with the Rust (tests only).
+[workspace]
+resolver = "3"
+members = [
+    "crates/koukan-util",
+    "crates/koukan-nature",
+    "crates/koukan-art",
+    "crates/koukan-gpu-check",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97.1"
+license = "AGPL-3.0-only"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+pedantic = { level = "warn", priority = -1 }
