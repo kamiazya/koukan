@@ -20,6 +20,8 @@ publish = false
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+# Set by cargo-codspeed when it builds the benchmarks.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(codspeed)"] }
 
 [workspace.lints.clippy]
 allow_attributes = "deny"

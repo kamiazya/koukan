@@ -61,8 +61,15 @@ gpu = ["water", "dep:wgpu", "dep:bytemuck", "dep:glam", "dep:wesl"]
 
 # Tests only: links every shader and validates it (tests/shaders.rs)
 [dev-dependencies]
+# Benchmarks: CodSpeed's build of divan; under plain `cargo bench` it measures wall time like divan.
+divan = { package = "codspeed-divan-compat", version = "6.2.0" }
 naga = { version = "30", features = ["wgsl-in"] }
 wesl = { version = "0.6.0", default-features = false }
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "nature"
+harness = false
+required-features = ["sky", "water"]
