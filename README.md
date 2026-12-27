@@ -22,6 +22,10 @@ koukan-util = { git = "https://github.com/kamiazya/koukan", rev = "<commit>", fe
 `kotlin/` has Kotlin bindings, so far for one part: sunrise, sunset and the moon of each day.
 
 ```kotlin
+import koukan.sky.AlmanacDay
+import koukan.sky.Place
+import koukan.sky.almanac // for a java.time.LocalDate
+
 val here = Place(latitude = 40.71, longitude = -74.01)
 val today: AlmanacDay = here.almanac(midnight, nextMidnight) // two kotlin.time.Instant
 val sunrise: Instant? = today.sunrise // null if the sun does not rise that day

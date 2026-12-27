@@ -17,7 +17,8 @@ public data class Place(public val latitude: Double, public val longitude: Doubl
 
     /**
      * The sun and the moon on the day from [start], a local midnight, to [end], the next one. The clocks of the place
-     * decide how long that is: 24 hours, or 23 or 25 where they change.
+     * decide how long that is: 24 hours, or 23 or 25 where they change. If it is not a whole number of minutes, a
+     * sunrise or sunset in the last part of a minute is not found: end a day at midnight, not at 23:59:59.
      *
      * @throws IllegalArgumentException if [end] is not after [start], or is more than 2 days after it.
      */
