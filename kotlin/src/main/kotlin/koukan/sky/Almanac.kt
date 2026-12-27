@@ -20,7 +20,10 @@ public data class Place(public val latitude: Double, public val longitude: Doubl
      * decide how long that is: 24 hours, or 23 or 25 where they change. If it is not a whole number of minutes, a
      * sunrise or sunset in the last part of a minute is not found: end a day at midnight, not at 23:59:59.
      *
-     * @throws IllegalArgumentException if [end] is not after [start], or is more than 2 days after it.
+     * The formulas are made for the present. Thousands of years from now there is still an answer, but do not rely on it.
+     *
+     * @throws IllegalArgumentException if [end] is not after [start], or is more than 2 days after it, or if one of them is
+     * about 292 million years from now or further (the last 2 days that fit into epoch milliseconds are refused too).
      */
     public fun almanac(start: Instant, end: Instant): AlmanacDay = almanac(listOf(start..<end)).single()
 
@@ -29,6 +32,7 @@ public data class Place(public val latitude: Double, public val longitude: Doubl
         for (day in days) {
             require(day.start < day.endExclusive) { "$day does not end after its start" }
             require(day.endExclusive - day.start <= LONGEST) { "$day is longer than $LONGEST" }
+            require(day.start in TIMES && day.endExclusive in TIMES) { "$day is too far from now" }
         }
         fun millis(at: (OpenEndRange<Instant>) -> Instant) = LongArray(days.size) { at(days[it]).toEpochMilliseconds() }
         val found = Native.almanac(latitude, longitude, millis { it.start }, millis { it.endExclusive })
@@ -48,6 +52,10 @@ public data class Place(public val latitude: Double, public val longitude: Doubl
 
         /** A date that a zone had twice, when it moved across the date line, is a day of 48 hours. */
         val LONGEST = 2.days
+
+        /** What fits into epoch milliseconds, less a margin for the times that Rust looks at around a day. */
+        val TIMES =
+            Instant.fromEpochMilliseconds(Long.MIN_VALUE) + LONGEST..Instant.fromEpochMilliseconds(Long.MAX_VALUE) - LONGEST
     }
 }
 
