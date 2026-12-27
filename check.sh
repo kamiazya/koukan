@@ -40,7 +40,7 @@ gpu() {
 
 kotlin() {
     (cd kotlin/native && cargo clippy --locked --release --all-targets -- -D warnings)
-    (cd kotlin && ./gradlew --console=plain test)
+    (cd kotlin && ./gradlew --console=plain check)
 }
 
 for s in "${steps[@]}"; do
