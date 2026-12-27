@@ -33,6 +33,20 @@ pub struct Hand {
     pub random: f32,
 }
 
+/// The strokes that a new picture adds to the one on show. The caller counts them, weighted by how
+/// visibly they change the picture, so they need not be whole numbers.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct Added {
+    /// How many strokes are added.
+    pub strokes: f32,
+    /// How many of them are not base strokes. They are placed one by one, also in a large
+    /// repainting.
+    pub single: f32,
+    /// Whether it is a large repainting, which paints the base strokes together
+    /// ([`Hand::big_fraction`]).
+    pub large: bool,
+}
+
 impl Hand {
     /// A plain hand with no preference of its own: broad strokes before fine ones, one stroke after
     /// another. The caller writes the values of a painter.
@@ -49,21 +63,20 @@ impl Hand {
     };
 
     /// The seconds until all is placed, and the share of the time in which the base strokes are
-    /// painted together, from the number of added strokes, how many of them are not base strokes
-    /// (both weighted by how visibly they change the picture), and whether it is a large
-    /// repainting. The added strokes are placed one by one, each taking the seconds of a stroke ×
-    /// the spacing. A large repainting (more than `SINGLE_LIMIT` seconds one by one) first paints
-    /// the base strokes together ([`Plan::block_in`]), then the others one by one. The share of the
-    /// base strokes follows from both amounts; with a fixed share of 0.3, a repainting with few and
-    /// pale single strokes would seem to stand still for the other 0.7.
+    /// painted together, from the `added` strokes. They are placed one by one, each taking the
+    /// seconds of a stroke × the spacing. A large repainting (more than `SINGLE_LIMIT` seconds one
+    /// by one) first paints the base strokes together ([`Plan::block_in`]), then the others one by
+    /// one. The share of the base strokes follows from both amounts; with a fixed share of 0.3, a
+    /// repainting with few and pale single strokes would seem to stand still for the other 0.7.
     #[must_use]
-    pub fn timing(&self, (added, single, big): (f32, f32, bool), plan: &Plan) -> (f32, f32) {
+    pub fn timing(&self, added: Added, plan: &Plan) -> (Seconds, f32) {
+        let Added { strokes, single, large } = added;
         let each = self.travel * self.spacing;
-        if !big {
-            return (added.max(0.0) * each, 0.0);
+        if !large {
+            return (Seconds(strokes.max(0.0) * each), 0.0);
         }
         let alone = single.max(0.0) * each;
-        let base = (added - single).max(0.0) * each * plan.block_in();
+        let base = (strokes - single).max(0.0) * each * plan.block_in();
         let rest = (1.0 - plan.details()).max(0.1);
         // (no time without base strokes: a pointillist places every dot on its own, and the lower
         // limit of 0.1 would leave a gap after the ground in which nothing happens)
@@ -72,7 +85,7 @@ impl Hand {
         } else {
             0.0
         };
-        ((alone + base) / rest, share * rest)
+        (Seconds((alone + base) / rest), share * rest)
     }
 
     /// The area that one stroke covers (pixels of a picture `height` high).
