@@ -23,22 +23,44 @@ pub struct Day {
     pub moon: f32,
 }
 
-/// The day at `place` whose local midnight is `midnight` (epoch milliseconds).
+/// The day at `place` whose local midnight is `midnight` (epoch milliseconds), 24 hours long.
 #[must_use]
 pub fn day(place: Place, midnight: EpochMillis) -> Day {
+    day_until(place, midnight, midnight + DAY_MINUTES * MINUTE_MILLIS)
+}
+
+/// The day at `place` from the local midnight `midnight` to the next one, `end` (epoch milliseconds, rounded down to a
+/// whole minute of the day). Where the clocks change, that day has 23 or 25 hours.
+///
+/// ```
+/// use koukan_nature::sky::{Place, almanac};
+/// use koukan_util::units::{EpochMillis, Millis};
+///
+/// let greenwich = Place { latitude: 51.48, longitude: 0.0 };
+/// let midnight = EpochMillis(1_773_964_800_000); // 2026-03-20 00:00 UTC
+/// let whole = almanac::day_until(greenwich, midnight, midnight + Millis::DAY);
+/// assert_eq!(whole, almanac::day(greenwich, midnight));
+/// // The sun sets after 18 o'clock, so not in the first 18 hours
+/// let part = almanac::day_until(greenwich, midnight, midnight + 18 * Millis::HOUR);
+/// assert_eq!((part.rise, part.set), (whole.rise, None));
+/// assert!(whole.set.is_some());
+/// ```
+#[must_use]
+pub fn day_until(place: Place, midnight: EpochMillis, end: EpochMillis) -> Day {
+    let length = (end - midnight) / MINUTE_MILLIS;
     let at = |minute: i64| midnight + minute * MINUTE_MILLIS;
     let mut rise = None;
     let mut set = None;
     let mut before = sun::elevation(place, at(0)) - HORIZON;
     let mut minute = 0;
-    while minute < DAY_MINUTES {
-        let next = minute + STEP_MINUTES;
+    while minute < length {
+        let next = (minute + STEP_MINUTES).min(length);
         let after = sun::elevation(place, at(next)) - HORIZON;
         if (before < Degrees64(0.0)) != (after < Degrees64(0.0)) {
             // Interpolates linearly to the minute at which the sun is on the horizon.
             #[expect(clippy::cast_precision_loss, reason = "the minutes are small")]
-            let crossing = minute as f64 + STEP_MINUTES as f64 * before / (before - after);
-            #[expect(clippy::cast_possible_truncation, reason = "0 to 1440 minutes")]
+            let crossing = minute as f64 + (next - minute) as f64 * before / (before - after);
+            #[expect(clippy::cast_possible_truncation, reason = "the minutes of a day")]
             let crossing = crossing as f32;
             if after >= Degrees64(0.0) {
                 rise.get_or_insert(crossing);
@@ -52,6 +74,13 @@ pub fn day(place: Place, midnight: EpochMillis) -> Day {
     #[expect(clippy::cast_possible_truncation, reason = "0 to 1")]
     let moon = moon::illumination(at(MOON_MINUTE)) as f32;
     Day { rise, set, moon }
+}
+
+/// Whether the sun is above the horizon of sunrise and sunset at `place` at the time `at`. On a day without sunrise and
+/// sunset, this tells a sun that is up all day from one that is down all day.
+#[must_use]
+pub fn is_sun_up(place: Place, at: EpochMillis) -> bool {
+    sun::elevation(place, at) >= HORIZON
 }
 
 /// `days` days starting at local midnight `first` (epoch milliseconds). Steps by 24 hours, so it assumes a place
