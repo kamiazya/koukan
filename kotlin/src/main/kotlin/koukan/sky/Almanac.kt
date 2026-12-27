@@ -68,6 +68,9 @@ public data class Place(public val latitude: Double, public val longitude: Doubl
  * [isSunUpAtStart] is whether the sun is up when the day starts. Without sunrise and sunset, it tells a sun that is up
  * all day from one that is down all day.
  * [moonIllumination] is the lit part of the moon 22 hours after the start of the day, from 0 (new) to 1 (full).
+ *
+ * Two results are equal if all their values are equal. That includes values that a later version adds: with one more
+ * value, results that were equal before can differ. Do not keep a hash code from one version to the next.
  */
 public class AlmanacDay internal constructor(
     public val sunrise: Instant?,
@@ -75,6 +78,13 @@ public class AlmanacDay internal constructor(
     public val moonIllumination: Double,
     public val isSunUpAtStart: Boolean,
 ) {
+    // Not a data class: each new value would break the programs that are compiled with its copy and componentN
+    private val values get() = listOf(sunrise, sunset, moonIllumination, isSunUpAtStart)
+
+    override fun equals(other: Any?): Boolean = other is AlmanacDay && values == other.values
+
+    override fun hashCode(): Int = values.hashCode()
+
     override fun toString(): String =
         "AlmanacDay(sunrise=$sunrise, sunset=$sunset, moonIllumination=$moonIllumination, " +
             "isSunUpAtStart=$isSunUpAtStart)"

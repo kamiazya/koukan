@@ -1,7 +1,9 @@
 public final class koukan/sky/AlmanacDay {
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getMoonIllumination ()D
 	public final fun getSunrise ()Lkotlin/time/Instant;
 	public final fun getSunset ()Lkotlin/time/Instant;
+	public fun hashCode ()I
 	public final fun isSunUpAtStart ()Z
 	public fun toString ()Ljava/lang/String;
 }
