@@ -22,6 +22,10 @@ koukan-util = { git = "https://github.com/kamiazya/koukan", rev = "<commit>", fe
 `kotlin/` has Kotlin bindings, so far for one part: sunrise, sunset and the moon of each day.
 
 ```kotlin
+import koukan.sky.AlmanacDay
+import koukan.sky.Place
+import koukan.sky.almanac // for a java.time.LocalDate
+
 val here = Place(latitude = 40.71, longitude = -74.01)
 val today: AlmanacDay = here.almanac(midnight, nextMidnight) // two kotlin.time.Instant
 val sunrise: Instant? = today.sunrise // null if the sun does not rise that day
@@ -91,8 +95,8 @@ differs by part:
 - The other formulas of `koukan-nature` (sky, water, wind, season, plants, motion): values of a few
   inputs per formula recorded from the code itself (`tests/values.txt`). They show that a value
   changed, not that it is right, and formulas and inputs outside that file can change unnoticed.
-- The Kotlin bindings: that the numbers come through in their places, on a desktop JVM. Android is not
-  tested.
+- The Kotlin bindings: that the numbers come through in their places, what a call allocates, and that
+  the public API is the recorded one (`kotlin/api`), on a desktop JVM. Android is not tested.
 
 The recorded values are fixed data: a change of a formula that changes them must say so and
 record new ones.
