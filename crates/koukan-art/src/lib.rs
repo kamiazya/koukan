@@ -1,4 +1,4 @@
-//! Shared parts of painterly rendering. The GPU code is WGSL ([`wgsl`]); each module has the
+//! Shared parts of painterly rendering. The GPU code is WGSL ([`wgsl`]); each module of this table has the
 //! same formulas in Rust `f32`, for the CPU, for tests and for values computed once per frame.
 //!
 //! | Module | Contents | WGSL ([`wgsl::Shader`]) |
@@ -12,6 +12,23 @@
 //! | [`sumi`] | Sumi ink absorption (Beer–Lambert) | `Sumi` |
 //! | `grading` (feature `grading`) | White balance and vignette for the whole picture | none (CPU only) |
 //!
+//! These modules plan a picture before it is drawn. They are Rust only and use no GPU. All but `framing` need the
+//! feature `painting`:
+//!
+//! | Module | Contents |
+//! |---|---|
+//! | `framing` (feature `framing`) | Rules of composition, the search for the best one, crops that hold the subject |
+//! | `detail` | The size at which to draw a still picture, from the eye and the memory of the device |
+//! | `pace` | The frame rate, from the speed of what moves in the picture |
+//! | `plan` | The stages of making a painting |
+//! | `hand` | The hand of a painter: speed, movement of the brush, order of the strokes |
+//! | `reveal` | When and how fast strokes are shown as they are added |
+//!
+//! The feature `wesl` provides shader modules (under `shaders/wesl`) as the WESL package
+//! `koukan_art::koukan_art::PACKAGE`. Beside the modules above it has `pigment` and `pigment_table` (layers of paint
+//! and a table of pigments), `light` (the light on raised paint), `wet` (edges on wet and dry paper) and `dabs`
+//! (planes divided by the marks of the brush).
+//!
 //! The Rust functions write the WGSL built-ins by the WGSL specification's own definitions
 //! (`mix(a, b, t) = a (1 - t) + b t`, `max(a, b) = a < b ? b : a`, `smoothstep` by its formula,
 //! `fract(x) = x - floor(x)`, `dot` left to right). A GPU may compute a built-in otherwise, and
@@ -22,14 +39,31 @@
 
 pub mod brush;
 pub mod color;
+#[cfg(feature = "painting")]
+pub mod detail;
+#[cfg(feature = "framing")]
+pub mod framing;
 #[cfg(feature = "grading")]
 pub mod grading;
+#[cfg(feature = "painting")]
+pub mod hand;
 pub mod marks;
+#[cfg(feature = "painting")]
+pub mod pace;
 pub mod pigment;
+#[cfg(feature = "painting")]
+pub mod plan;
 pub mod pond;
 pub mod print;
+#[cfg(feature = "painting")]
+pub mod reveal;
 pub mod sumi;
 pub mod wgsl;
+
+// The WESL package of `shaders/wesl`, made by build.rs. The build.rs of the caller adds `koukan_art::koukan_art::PACKAGE` to its
+// resolver (WESL names it by the crate, then the package).
+#[cfg(feature = "wesl")]
+wesl_core::wesl_pkg!(pub koukan_art);
 
 /// The WGSL built-ins by their definitions in the WGSL specification.
 mod builtin {
