@@ -177,6 +177,23 @@ class AlmanacTest {
         assertNull(place.almanac(start, start + 1.milliseconds).sunrise)
     }
 
+    // An instant can be further away than the 64-bit milliseconds of Rust
+    @Test
+    fun aDayTooFarAway() {
+        val place = Place(0.0, 0.0)
+        val first = Instant.fromEpochMilliseconds(Long.MIN_VALUE) + 2.days
+        val last = Instant.fromEpochMilliseconds(Long.MAX_VALUE) - 2.days
+        for (start in listOf(first, last - 1.days)) {
+            // (the formulas are not made for these years, but the numbers do not overflow)
+            assertTrue(place.almanac(start, start + 1.days).moonIllumination in 0.0..1.0)
+        }
+        val farther = listOf(-1, 1).map { Instant.fromEpochSeconds(it * 31_000_000_000_000_000) }
+        for (start in listOf(first - 1.milliseconds, last - 1.days + 1.milliseconds) + farther) {
+            val failure = assertFailsWith<IllegalArgumentException> { place.almanac(start, start + 1.days) }
+            assertTrue("too far" in failure.message.orEmpty(), failure.message)
+        }
+    }
+
     @Test
     fun placesAndFailures() {
         for ((latitude, longitude) in listOf(90.0 to 180.0, -90.0 to -180.0)) Place(latitude, longitude).almanac(march20, ZoneOffset.UTC)
