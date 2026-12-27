@@ -11,6 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
@@ -175,6 +176,24 @@ class AlmanacTest {
         }
         assertNotNull(place.almanac(start, start + 2.days).sunrise)
         assertNull(place.almanac(start, start + 1.milliseconds).sunrise)
+    }
+
+    @Test
+    fun equalByAllValues() {
+        val start = Instant.fromEpochSeconds(0)
+        fun day(sunrise: Instant? = start, sunset: Instant? = start, moon: Double = 0.0, up: Boolean = false) =
+            AlmanacDay(sunrise, sunset, moon, up)
+        val others = listOf(day(sunrise = null), day(sunset = null), day(moon = 1.0), day(up = true))
+        // A new value needs a day that differs in it, here and in equals
+        assertEquals(others.size, AlmanacDay::class.java.declaredFields.size)
+        assertEquals(others.size + 1, (others + day()).toSet().size)
+        for (other in others) assertNotEquals(day(), other)
+        assertNotEquals<Any>(day(), "")
+
+        val place = Place(35.68, 139.77)
+        val (first, second) = List(2) { place.almanac(march20, ZoneOffset.UTC) }
+        assertEquals(first, second)
+        assertEquals(first.hashCode(), second.hashCode())
     }
 
     @Test
