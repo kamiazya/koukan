@@ -108,6 +108,32 @@ class AlmanacTest {
         assertNotNull(Place(0.0, 80.0).almanac(LocalDate.of(2026, 6, 21), ZoneOffset.UTC).sunset)
     }
 
+    // At latitude 70 the first sunsets after the summer: one just after midnight and one before the next midnight.
+    // PyEphem 4.2.1 gives 00:03:19 and 23:30:41
+    @Test
+    fun theLastOfTwoSunsets() {
+        val day = Place(70.0, 140.0).almanac(LocalDate.of(2027, 7, 28), ZoneOffset.ofHoursMinutes(9, 20))
+        assertNear(LocalTime.of(23, 30, 41), assertNotNull(day.sunset).toLocalTime(), 1)
+    }
+
+    // The sun rises less than half a second before midnight, so a time rounded up would be on the next day
+    @Test
+    fun aTimeIsNotRoundedIntoTheNextDay() {
+        val date = LocalDate.of(2011, 1, 24)
+        val day = Place(-40.0, 0.0).almanac(date, ZoneId.of("America/New_York"))
+        assertEquals(date, assertNotNull(day.sunrise).toLocalDate())
+    }
+
+    // At the end of 2011-12-29 Samoa moved across the date line
+    @Test
+    fun aSkippedDate() {
+        val zone = ZoneId.of("Pacific/Apia")
+        val place = Place(-13.8, -171.8)
+        assertFailsWith<IllegalArgumentException> { place.almanac(LocalDate.of(2011, 12, 30), zone) }
+        assertNotNull(place.almanac(LocalDate.of(2011, 12, 29), zone).sunrise)
+        assertNotNull(place.almanac(LocalDate.of(2011, 12, 31), zone).sunrise)
+    }
+
     @Test
     fun placesAndFailures() {
         for ((latitude, longitude) in listOf(90.0 to 180.0, -90.0 to -180.0)) Place(latitude, longitude).almanac(march20, ZoneOffset.UTC)

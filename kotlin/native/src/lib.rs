@@ -7,7 +7,7 @@ use jni::{EnvUnowned, errors::ThrowRuntimeExAndDefault};
 use koukan_nature::sky::{Place, almanac};
 use koukan_util::units::EpochMillis;
 
-/// Sunrise and sunset (minutes from local midnight, or NaN) the lit part of the moon, and 1 if the
+/// Sunrise and sunset (minutes from local midnight, or NaN), the lit part of the moon, and 1 if the
 /// sun is up at the start or else 0, for the day from each of `midnights` to the next local midnight in `ends` (epoch
 /// milliseconds), day after day.
 ///
