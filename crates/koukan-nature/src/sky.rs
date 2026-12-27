@@ -440,6 +440,14 @@ pub fn bearing_of(from_south: koukan_util::units::Radians64) -> koukan_util::uni
     Bearing::new(from_south.to_degrees().to_f32() + Degrees(180.0))
 }
 
+/// Elevation (radians) of a body at `declination` and `hour_angle`, seen from `latitude` (all in radians). Straight
+/// above or below, rounding can take the sine out of the range that has an arcsine.
+fn elevation(latitude: f64, declination: f64, hour_angle: f64) -> f64 {
+    (latitude.sin() * declination.sin() + latitude.cos() * declination.cos() * hour_angle.cos())
+        .clamp(-1.0, 1.0)
+        .asin()
+}
+
 /// Position of the sun (NOAA's simple formula, accurate to about 1 degree).
 pub mod sun {
     use super::{Place, days, deg, rad};
@@ -450,10 +458,7 @@ pub mod sun {
     #[must_use]
     pub fn elevation(place: Place, epoch_millis: EpochMillis) -> Degrees64 {
         let (declination, hour_angle) = position(place, epoch_millis);
-        let lat = rad(place.latitude);
-        Degrees64(deg((lat.sin() * declination.sin()
-            + lat.cos() * declination.cos() * hour_angle.cos())
-        .asin()))
+        Degrees64(deg(super::elevation(rad(place.latitude), declination, hour_angle)))
     }
 
     /// Solar bearing seen from `place` at `epoch_millis` (clockwise from north).
@@ -538,7 +543,7 @@ pub mod moon {
         let declination = (latitude.sin() * e.cos() + latitude.cos() * e.sin() * longitude.sin()).asin();
         let hour_angle = super::sidereal(place, epoch_millis) - right_ascension;
         let lat = rad(place.latitude);
-        let h = (lat.sin() * declination.sin() + lat.cos() * declination.cos() * hour_angle.cos()).asin();
+        let h = super::elevation(lat, declination, hour_angle);
         let azimuth = hour_angle
             .sin()
             .atan2(hour_angle.cos() * lat.sin() - declination.tan() * lat.cos());
