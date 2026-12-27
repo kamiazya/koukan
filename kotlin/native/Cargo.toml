@@ -1,0 +1,30 @@
+# The Rust side of the Kotlin bindings. Not a member of the workspace of koukan: that one forbids unsafe
+# code, which a JNI function needs, and its crates must not depend on this one.
+[workspace]
+
+[package]
+name = "koukan-kt"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97.1"
+license = "AGPL-3.0-only"
+publish = false
+description = "Calls of koukan from Kotlin, over JNI"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+koukan-nature = { path = "../../crates/koukan-nature", features = ["sky"] }
+koukan-util = { path = "../../crates/koukan-util", features = ["units"] }
+jni = { version = "0.22.5", default-features = false }
+
+[lints.clippy]
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+pedantic = { level = "warn", priority = -1 }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = "symbols"

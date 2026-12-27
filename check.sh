@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # Every check of this repository. Steps: cpu (clippy, tests in the release and debug profiles,
-# each crate with each feature alone), gpu (the WGSL on Mesa lavapipe against the Rust), and
+# each crate with each feature alone), gpu (the WGSL on Mesa lavapipe against the Rust),
 # neg-cpu and neg-gpu (negative controls: the same tests must fail on wrong formulas,
-# negative-controls.sh).
+# negative-controls.sh), and kotlin (the Kotlin bindings).
 #
 #   bash check.sh            # every step
 #   bash check.sh cpu        # one step
 #
 # The gpu steps use lavapipe (mesa-vulkan-drivers) through VK_ICD_FILENAMES; gpu takes a few
-# minutes, most of them the water step.
+# minutes, most of them the water step. kotlin needs a JDK (17 or later).
 set -euo pipefail
 cd "$(dirname "$0")"
 
 steps=("$@")
-[ ${#steps[@]} -eq 0 ] && steps=(cpu neg-cpu gpu neg-gpu)
+[ ${#steps[@]} -eq 0 ] && steps=(cpu neg-cpu gpu neg-gpu kotlin)
 
 cpu() {
     local -x RUSTFLAGS="-D warnings"
@@ -38,10 +38,15 @@ gpu() {
         cargo test --locked --release -p koukan-gpu-check -- --nocapture --test-threads 1
 }
 
+kotlin() {
+    (cd kotlin/native && cargo clippy --locked --release --all-targets -- -D warnings)
+    (cd kotlin && ./gradlew --console=plain test)
+}
+
 for s in "${steps[@]}"; do
     case "$s" in
-        cpu | gpu) echo "== $s"; "$s" ;;
+        cpu | gpu | kotlin) echo "== $s"; "$s" ;;
         neg-cpu | neg-gpu) echo "== $s"; bash negative-controls.sh "${s#neg-}" ;;
-        *) echo "unknown step $s (cpu, neg-cpu, gpu, neg-gpu)" >&2; exit 2 ;;
+        *) echo "unknown step $s (cpu, neg-cpu, gpu, neg-gpu, kotlin)" >&2; exit 2 ;;
     esac
 done

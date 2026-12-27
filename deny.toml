@@ -29,6 +29,7 @@ exceptions = [
     { crate = "koukan-nature", allow = ["AGPL-3.0-only"] },
     { crate = "koukan-art", allow = ["AGPL-3.0-only"] },
     { crate = "koukan-gpu-check", allow = ["AGPL-3.0-only"] },
+    { crate = "koukan-kt", allow = ["AGPL-3.0-only"] },
 ]
 
 [licenses.private]
