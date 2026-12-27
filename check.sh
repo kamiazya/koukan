@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Every check of this repository. Steps: cpu (clippy, tests in the release and debug profiles,
-# each crate with each feature alone), gpu (the WGSL on Mesa lavapipe against the Rust),
-# neg-cpu and neg-gpu (negative controls: the same tests must fail on wrong formulas,
-# negative-controls.sh), and kotlin (the Kotlin bindings).
+# each crate with each feature alone, and the heap-use tests in memory/), gpu (the WGSL on
+# Mesa lavapipe against the Rust), neg-cpu and neg-gpu (negative controls: the same tests
+# must fail on wrong formulas, negative-controls.sh), and kotlin (the Kotlin bindings).
 #
 #   bash check.sh            # every step
 #   bash check.sh cpu        # one step
@@ -31,6 +31,9 @@ cpu() {
     # The debug profile too: the results must not depend on optimization
     cargo test --locked --workspace --all-features --exclude koukan-gpu-check
     cargo doc --locked --no-deps --workspace --all-features
+    # The heap-use tests live in a workspace of their own (memory/Cargo.toml says why).
+    (cd memory && cargo clippy --locked --release --all-targets -- -D warnings)
+    (cd memory && cargo test --locked --release)
 }
 
 gpu() {
