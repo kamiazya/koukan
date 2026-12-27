@@ -49,12 +49,12 @@ impl Shader {
     #[must_use]
     pub const fn text(self) -> &'static str {
         match self {
-            Self::Color => include_str!("../shaders/color.wgsl"),
-            Self::Brush => include_str!("../shaders/brush.wgsl"),
-            Self::Marks => include_str!("../shaders/marks.wgsl"),
+            Self::Color => include_str!(concat!(env!("OUT_DIR"), "/color.wgsl")),
+            Self::Brush => include_str!(concat!(env!("OUT_DIR"), "/brush.wgsl")),
+            Self::Marks => include_str!(concat!(env!("OUT_DIR"), "/marks.wgsl")),
             Self::Print => include_str!("../shaders/print.wgsl"),
             Self::Pond => include_str!("../shaders/pond.wgsl"),
-            Self::Pigment => include_str!("../shaders/pigment.wgsl"),
+            Self::Pigment => include_str!(concat!(env!("OUT_DIR"), "/pigment_mix.wgsl")),
             Self::Sumi => include_str!("../shaders/sumi.wgsl"),
         }
     }
