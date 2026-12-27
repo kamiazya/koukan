@@ -192,6 +192,10 @@ class AlmanacTest {
             val failure = assertFailsWith<IllegalArgumentException> { place.almanac(start, start + 1.days) }
             assertTrue("too far" in failure.message.orEmpty(), failure.message)
         }
+        for (date in listOf(LocalDate.MIN, LocalDate.MAX)) {
+            val failure = assertFailsWith<IllegalArgumentException> { place.almanac(date, ZoneOffset.UTC) }
+            assertTrue("too far" in failure.message.orEmpty(), failure.message)
+        }
     }
 
     @Test

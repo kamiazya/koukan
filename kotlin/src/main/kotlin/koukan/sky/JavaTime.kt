@@ -17,6 +17,7 @@ public fun Place.almanac(date: LocalDate, zone: ZoneId): AlmanacDay = almanac(li
 public fun Place.almanac(dates: List<LocalDate>, zone: ZoneId): List<AlmanacDay> =
     almanac(
         dates.map { date ->
+            require(date < LocalDate.MAX) { "$date is too far from now" } // it has no next day
             val day = date.midnight(zone)..<date.plusDays(1).midnight(zone)
             require(!day.isEmpty()) { "$date does not exist in $zone" }
             day
