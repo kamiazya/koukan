@@ -95,8 +95,8 @@ differs by part:
 - The other formulas of `koukan-nature` (sky, water, wind, season, plants, motion): values of a few
   inputs per formula recorded from the code itself (`tests/values.txt`). They show that a value
   changed, not that it is right, and formulas and inputs outside that file can change unnoticed.
-- The Kotlin bindings: that the numbers come through in their places, on a desktop JVM. Android is not
-  tested.
+- The Kotlin bindings: that the numbers come through in their places, what a call allocates, and that
+  the public API is the recorded one (`kotlin/api`), on a desktop JVM. Android is not tested.
 
 The recorded values are fixed data: a change of a formula that changes them must say so and
 record new ones.
