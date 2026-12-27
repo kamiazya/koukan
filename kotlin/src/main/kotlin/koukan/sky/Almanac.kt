@@ -64,7 +64,8 @@ public data class Place(public val latitude: Double, public val longitude: Doubl
  *
  * [sunrise] and [sunset] are whole seconds after the start of the day, rounded down (the formulas are not that exact).
  * Each is `null` on a day on which the sun does not cross the horizon that way, as in summer and in winter near the
- * poles; that is not a failure. On the rare day with two of them, they are the first sunrise and the last sunset.
+ * poles; that is not a failure. A sun that is up or down for less than 5 minutes can be missed too: the formulas cannot
+ * tell whether such a day has a sunrise. On the rare day with two of them, they are the first sunrise and the last sunset.
  * [isSunUpAtStart] is whether the sun is up when the day starts. Without sunrise and sunset, it tells a sun that is up
  * all day from one that is down all day.
  * [moonIllumination] is the lit part of the moon 22 hours after the start of the day, from 0 (new) to 1 (full).

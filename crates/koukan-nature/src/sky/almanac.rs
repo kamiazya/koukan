@@ -16,6 +16,9 @@ const MOON_MINUTE: i64 = 22 * 60;
 
 /// One day: sunrise and sunset in minutes from local midnight (`None` if the sun does not cross the horizon that
 /// way), and the illuminated share of the moon (0 new to 1 full).
+///
+/// If the sun is up or down for less than 5 minutes, as can happen near the poles, both crossings can be missed. The
+/// formula is accurate to about 1 degree, so it cannot tell whether such a day has a sunrise.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Day {
     pub rise: Option<f32>,
