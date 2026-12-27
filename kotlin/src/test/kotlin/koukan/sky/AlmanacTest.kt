@@ -5,6 +5,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -12,11 +13,20 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.nanoseconds
+import kotlin.time.Instant
+import kotlin.time.toJavaInstant
 import koukan.Native
 
 /** That the numbers of Rust become the right times. The formulas are tested in Rust. */
 class AlmanacTest {
     private val march20 = LocalDate.of(2026, 3, 20)
+
+    /** What the clocks of [zone] show. */
+    private fun Instant?.on(zone: ZoneId): ZonedDateTime = assertNotNull(this).toJavaInstant().atZone(zone)
 
     private fun assertNear(expected: LocalTime, actual: LocalTime, minutes: Long) =
         assertTrue(Duration.between(expected, actual).abs() <= Duration.ofMinutes(minutes), "$expected $actual")
@@ -26,11 +36,10 @@ class AlmanacTest {
     fun sunriseSunsetAndMoon() {
         val dates = List(30) { march20.plusDays(it.toLong()) }
         val days = Place(0.0, 0.0).almanac(dates, ZoneOffset.UTC)
-        assertEquals(dates, days.map { it.date })
+        assertEquals(dates, days.map { it.sunrise.on(ZoneOffset.UTC).toLocalDate() })
         for (day in days) {
-            assertNear(LocalTime.of(6, 0), assertNotNull(day.sunrise).toLocalTime(), 15)
-            assertNear(LocalTime.of(18, 0), assertNotNull(day.sunset).toLocalTime(), 15)
-            assertEquals(day.date, day.sunrise.toLocalDate())
+            assertNear(LocalTime.of(6, 0), day.sunrise.on(ZoneOffset.UTC).toLocalTime(), 15)
+            assertNear(LocalTime.of(18, 0), day.sunset.on(ZoneOffset.UTC).toLocalTime(), 15)
             assertFalse(day.isSunUpAtStart)
         }
         // 30 days have a new moon and a full moon
@@ -45,7 +54,7 @@ class AlmanacTest {
         fun check(place: Place, date: String, zone: String, sunrise: String, sunset: String) {
             val day = place.almanac(LocalDate.parse(date), ZoneId.of(zone))
             for ((expected, actual) in listOf(sunrise to day.sunrise, sunset to day.sunset)) {
-                val off = Duration.between(LocalTime.parse(expected), assertNotNull(actual).toLocalTime()).abs()
+                val off = Duration.between(LocalTime.parse(expected), actual.on(ZoneId.of(zone)).toLocalTime()).abs()
                 assertTrue(off <= Duration.ofSeconds(10), "$expected $actual")
             }
         }
@@ -61,7 +70,7 @@ class AlmanacTest {
         val zone = ZoneId.of("America/New_York")
         val place = Place(40.71, -74.01)
         for ((change, hours) in listOf(LocalDate.of(2026, 3, 8) to 1L, LocalDate.of(2026, 11, 1) to -1L)) {
-            val rises = place.almanac(List(4) { change.plusDays(it - 2L) }, zone).map { assertNotNull(it.sunrise) }
+            val rises = place.almanac(List(4) { change.plusDays(it - 2L) }, zone).map { it.sunrise.on(zone) }
             for ((a, b) in rises.zipWithNext()) {
                 assertTrue(Duration.between(a, b).minusHours(24).abs() < Duration.ofMinutes(2), "$a $b")
             }
@@ -81,14 +90,15 @@ class AlmanacTest {
                 val place = Place(0.0, longitude.toDouble())
                 val own = ZoneOffset.ofTotalSeconds(longitude * 240)
                 val rises = place.almanac(List(9) { change.plusDays(it - 4L) }, own)
-                    .map { assertNotNull(it.sunrise).withZoneSameInstant(zone) }
-                for (day in place.almanac(List(5) { change.plusDays(it - 2L) }, zone)) {
+                    .map { it.sunrise.on(zone) }
+                val dates = List(5) { change.plusDays(it - 2L) }
+                for ((date, day) in dates.zip(place.almanac(dates, zone))) {
                     // Too close to midnight to say on which side it is
                     if (rises.any { it.plusMinutes(1).toLocalDate() != it.minusMinutes(1).toLocalDate() }) continue
-                    val expected = rises.firstOrNull { it.toLocalDate() == day.date }
-                    assertEquals(expected == null, day.sunrise == null, "$longitude: $expected $day")
+                    val expected = rises.firstOrNull { it.toLocalDate() == date }
+                    assertEquals(expected == null, day.sunrise == null, "$longitude: $date $expected $day")
                     if (expected == null) continue
-                    assertTrue(Duration.between(expected, day.sunrise).abs() <= Duration.ofSeconds(5), "$expected $day")
+                    assertTrue(Duration.between(expected, day.sunrise.on(zone)).abs() <= Duration.ofSeconds(5), "$expected $day")
                     compared++
                 }
             }
@@ -112,8 +122,9 @@ class AlmanacTest {
     // PyEphem 4.2.1 gives 00:03:19 and 23:30:41
     @Test
     fun theLastOfTwoSunsets() {
-        val day = Place(70.0, 140.0).almanac(LocalDate.of(2027, 7, 28), ZoneOffset.ofHoursMinutes(9, 20))
-        assertNear(LocalTime.of(23, 30, 41), assertNotNull(day.sunset).toLocalTime(), 1)
+        val zone = ZoneOffset.ofHoursMinutes(9, 20)
+        val day = Place(70.0, 140.0).almanac(LocalDate.of(2027, 7, 28), zone)
+        assertNear(LocalTime.of(23, 30, 41), day.sunset.on(zone).toLocalTime(), 1)
         // Up when the day starts, down when it ends
         assertTrue(day.isSunUpAtStart)
     }
@@ -122,11 +133,10 @@ class AlmanacTest {
     // second case it sets a few milliseconds before midnight, which is midnight in the minutes that Rust returns
     @Test
     fun aTimeIsNotRoundedIntoTheNextDay() {
-        val date = LocalDate.of(2011, 1, 24)
-        val day = Place(-40.0, 0.0).almanac(date, ZoneId.of("America/New_York"))
-        assertEquals(date, assertNotNull(day.sunrise).toLocalDate())
-        val other = Place(-40.0, 36.0).almanac(LocalDate.of(2017, 8, 18), ZoneId.of("Asia/Tokyo"))
-        assertEquals(other.date, assertNotNull(other.sunset).toLocalDate())
+        fun check(latitude: Double, longitude: Double, date: LocalDate, zone: ZoneId, event: (AlmanacDay) -> Instant?) =
+            assertEquals(date, event(Place(latitude, longitude).almanac(date, zone)).on(zone).toLocalDate())
+        check(-40.0, 0.0, LocalDate.of(2011, 1, 24), ZoneId.of("America/New_York")) { it.sunrise }
+        check(-40.0, 36.0, LocalDate.of(2017, 8, 18), ZoneId.of("Asia/Tokyo")) { it.sunset }
     }
 
     // At the end of 2011-12-29 Samoa moved across the date line
@@ -134,9 +144,37 @@ class AlmanacTest {
     fun aSkippedDate() {
         val zone = ZoneId.of("Pacific/Apia")
         val place = Place(-13.8, -171.8)
-        assertFailsWith<IllegalArgumentException> { place.almanac(LocalDate.of(2011, 12, 30), zone) }
+        val failure = assertFailsWith<IllegalArgumentException> { place.almanac(LocalDate.of(2011, 12, 30), zone) }
+        assertEquals("2011-12-30 does not exist in Pacific/Apia", failure.message)
         assertNotNull(place.almanac(LocalDate.of(2011, 12, 29), zone).sunrise)
         assertNotNull(place.almanac(LocalDate.of(2011, 12, 31), zone).sunrise)
+    }
+
+    // Without java.time: the same day, a part of it, and two days in the order asked for
+    @Test
+    fun aDayBetweenTwoInstants() {
+        val greenwich = Place(51.48, 0.0)
+        val start = Instant.parse("2026-03-20T00:00:00Z")
+        val day = greenwich.almanac(start, start + 1.days)
+        assertEquals(greenwich.almanac(march20, ZoneOffset.UTC).toString(), day.toString())
+        val part = greenwich.almanac(start, start + 18.hours)
+        assertEquals(day.sunrise, part.sunrise)
+        assertNull(part.sunset)
+        val two = greenwich.almanac(listOf(start + 1.days..<start + 2.days, start..<start + 1.days))
+        assertEquals(day.toString(), two[1].toString())
+        assertTrue(assertNotNull(two[0].sunrise) > start + 1.days)
+    }
+
+    @Test
+    fun aWrongDay() {
+        val place = Place(0.0, 0.0)
+        val start = Instant.parse("2026-03-20T00:00:00Z")
+        for (length in listOf(0.days, -1.days, 2.days + 1.nanoseconds)) {
+            assertFailsWith<IllegalArgumentException> { place.almanac(start, start + length) }
+            assertFailsWith<IllegalArgumentException> { place.almanac(listOf(start..<start + 1.days, start..<start + length)) }
+        }
+        assertNotNull(place.almanac(start, start + 2.days).sunrise)
+        assertNull(place.almanac(start, start + 1.milliseconds).sunrise)
     }
 
     @Test
@@ -149,6 +187,6 @@ class AlmanacTest {
         // A failure in Rust is an exception and does not end the process
         val none = Native::class.java.getMethod("almanac", Double::class.java, Double::class.java, LongArray::class.java, LongArray::class.java)
         assertFailsWith<java.lang.reflect.InvocationTargetException> { none.invoke(null, 0.0, 0.0, null, null) }
-        assertEquals(march20, Place(0.0, 0.0).almanac(march20, ZoneOffset.UTC).date)
+        assertNotNull(Place(0.0, 0.0).almanac(march20, ZoneOffset.UTC).sunrise)
     }
 }
