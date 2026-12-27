@@ -17,6 +17,21 @@ Depend on a crate by its git commit and choose features; no feature is on by def
 koukan-util = { git = "https://github.com/kamiazya/koukan", rev = "<commit>", features = ["rng"] }
 ```
 
+## Using it from Kotlin
+
+`kotlin/` has Kotlin bindings, so far for one part: sunrise, sunset and the moon of each day.
+
+```kotlin
+val days: List<Day> = Day.of(latitude, longitude, firstMidnight, days = 30)
+```
+
+`./gradlew jar nativesJar` in `kotlin/` (with Rust and a JDK) builds the Kotlin API and the library for
+the computer that builds it. Nothing is published yet: there is no artifact to download, and no build
+for Android. The names may change.
+
+The crates know nothing of the bindings: `kotlin/native` depends on them, and is not a member of the
+workspace.
+
 ## Using the WGSL
 
 The texts named above are plain WGSL: functions and constants, no entry points, no bindings, no
@@ -49,7 +64,7 @@ under any name.
 
 ## Tests
 
-`bash check.sh` (or one step: `cpu`, `neg-cpu`, `gpu`, `neg-gpu`). What the tests compare with
+`bash check.sh` (or one step: `cpu`, `neg-cpu`, `gpu`, `neg-gpu`, `kotlin`). What the tests compare with
 differs by part:
 
 - Random numbers, the Rayleigh bands, one step of the water grid, and the formulas of
@@ -69,6 +84,8 @@ differs by part:
 - The other formulas of `koukan-nature` (sky, water, wind, season, plants, motion): values of a few
   inputs per formula recorded from the code itself (`tests/values.txt`). They show that a value
   changed, not that it is right, and formulas and inputs outside that file can change unnoticed.
+- The Kotlin bindings: that the numbers come through in their places, on a desktop JVM. Android is not
+  tested.
 
 The recorded values are fixed data: a change of a formula that changes them must say so and
 record new ones.

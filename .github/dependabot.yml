@@ -8,3 +8,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  - package-ecosystem: cargo
+    directory: /kotlin/native
+    schedule:
+      interval: weekly
+  - package-ecosystem: gradle
+    directory: /kotlin
+    schedule:
+      interval: weekly
