@@ -388,6 +388,25 @@ pub struct Place {
     pub longitude: f64,
 }
 
+impl Place {
+    /// The place, or `None` unless the latitude is from -90 to 90 and the longitude from -180 to 180. The fields are
+    /// not checked: with a NaN in them the sun never crosses the horizon, as on a day near the poles.
+    ///
+    /// ```
+    /// use koukan_nature::sky::Place;
+    ///
+    /// assert_eq!(Place::new(51.48, 0.0), Some(Place { latitude: 51.48, longitude: 0.0 }));
+    /// assert!(Place::new(-90.0, 180.0).is_some());
+    /// assert!(Place::new(90.1, 0.0).is_none() && Place::new(0.0, -180.1).is_none());
+    /// assert!(Place::new(f64::NAN, 0.0).is_none() && Place::new(0.0, f64::NAN).is_none());
+    /// ```
+    #[must_use]
+    pub fn new(latitude: f64, longitude: f64) -> Option<Self> {
+        ((-90.0..=90.0).contains(&latitude) && (-180.0..=180.0).contains(&longitude))
+            .then_some(Self { latitude, longitude })
+    }
+}
+
 const MILLIS_PER_DAY: f64 = 86_400_000.0;
 const UNIX_EPOCH_JULIAN: f64 = 2_440_587.5;
 const J2000: f64 = 2_451_545.0;

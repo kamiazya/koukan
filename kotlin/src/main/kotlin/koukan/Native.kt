@@ -9,7 +9,7 @@ internal object Native {
         load()
     }
 
-    @JvmStatic external fun almanac(latitude: Double, longitude: Double, firstMidnight: Long, days: Int): FloatArray
+    @JvmStatic external fun almanac(latitude: Double, longitude: Double, midnights: LongArray, ends: LongArray): FloatArray
 
     // Android finds the library among those of the app. On a desktop (tests, tools) it can also be a resource, which
     // has to be a file before it can be loaded

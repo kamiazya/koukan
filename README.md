@@ -22,7 +22,9 @@ koukan-util = { git = "https://github.com/kamiazya/koukan", rev = "<commit>", fe
 `kotlin/` has Kotlin bindings, so far for one part: sunrise, sunset and the moon of each day.
 
 ```kotlin
-val days: List<Day> = Day.of(latitude, longitude, firstMidnight, days = 30)
+val zone = ZoneId.of("America/New_York")
+val today = Place(latitude = 40.71, longitude = -74.01).almanac(LocalDate.now(zone), zone)
+val clock: LocalTime? = today.sunrise?.toLocalTime() // null if the sun does not rise that day
 ```
 
 `./gradlew jar nativesJar` in `kotlin/` (with Rust and a JDK) builds the Kotlin API and the library for
