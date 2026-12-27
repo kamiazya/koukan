@@ -16,7 +16,7 @@ steps=("$@")
 [ ${#steps[@]} -eq 0 ] && steps=(cpu neg-cpu gpu neg-gpu)
 
 cpu() {
-    export RUSTFLAGS="-D warnings"
+    local -x RUSTFLAGS="-D warnings"
     cargo clippy --locked --release --workspace --all-features --all-targets -- -D warnings
     for f in "" rng units digest density; do
         cargo clippy --locked --release -p koukan-util ${f:+--features "$f"} --all-targets -- -D warnings
