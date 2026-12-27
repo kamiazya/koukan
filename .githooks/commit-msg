@@ -1,0 +1,11 @@
+#!/bin/sh
+# Removes links to AI assistant sessions (for example claude.ai/code/session_...)
+# from commit messages. Such links point to private conversations and must not
+# be published. Enable with: git config core.hooksPath .githooks
+msg="$1"
+if grep -qiE 'claude\.ai/code/session|^Claude-Session:' "$msg"; then
+  tmp="$msg.tmp.$$"
+  grep -viE 'claude\.ai/code/session|^Claude-Session:' "$msg" > "$tmp" && mv "$tmp" "$msg"
+  echo "commit-msg: removed an AI session link from the commit message." >&2
+fi
+exit 0

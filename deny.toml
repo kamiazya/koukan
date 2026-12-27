@@ -1,0 +1,46 @@
+# cargo-deny: licenses, sources, bans and advisories of the dependencies
+# (run by .github/workflows/dependencies.yml).
+
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+
+[licenses]
+version = 2
+# Licenses of the current dependencies that may be combined with AGPL-3.0-only. A new license
+# needs a deliberate entry here.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "Unlicense",
+]
+confidence-threshold = 0.93
+exceptions = [
+    # The crates of this workspace. They are listed one by one so that AGPL is not allowed
+    # for third-party crates by default.
+    { crate = "koukan-util", allow = ["AGPL-3.0-only"] },
+    { crate = "koukan-nature", allow = ["AGPL-3.0-only"] },
+    { crate = "koukan-art", allow = ["AGPL-3.0-only"] },
+    { crate = "koukan-gpu-check", allow = ["AGPL-3.0-only"] },
+]
+
+[licenses.private]
+# Not ignored: the crates of this workspace have publish = false, and ignoring unpublished
+# crates would skip their licenses, so the exceptions above would never be checked.
+ignore = false
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
