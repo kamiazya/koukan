@@ -1,0 +1,13 @@
+# Security policy
+
+## Reporting a vulnerability
+
+Please report vulnerabilities privately through GitHub's private vulnerability reporting: open the **Security** tab of this repository and choose **Report a vulnerability**. Do not open a public issue for a security problem.
+
+Please include what is affected, how to reproduce it, and what impact you expect. We will acknowledge the report and keep you informed while it is investigated.
+
+## Scope
+
+koukan has no releases or supported versions yet; reports are handled against the latest commit on `main`.
+
+In scope: the Rust and WGSL code in `crates/`, the CI configuration and the repository settings. For example: a panic, an unbounded allocation or loop, or a NaN or infinity reachable from inputs that the documentation says are accepted; WGSL that fails validation or reads out of bounds; or a workflow that exposes a token or runs untrusted code with write access.

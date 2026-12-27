@@ -1,0 +1,61 @@
+name: dependencies
+
+# The licenses, sources, bans and advisories of the dependencies (cargo-deny, configured in
+# deny.toml). A separate workflow from ci.yml; it is not part of the required check `ci`.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Advisories are published independently of this repository's changes.
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUST_VERSION: 1.97.1
+  CARGO_DENY_VERSION: 0.22.2
+
+jobs:
+  deny:
+    name: dependencies (${{ matrix.check }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [licenses, sources, bans, advisories]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update
+          rustup default "$RUST_VERSION"
+
+      - name: Cache cargo-deny
+        id: deny-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/cargo-deny
+          key: cargo-deny-${{ runner.os }}-${{ env.CARGO_DENY_VERSION }}
+
+      - name: Install cargo-deny
+        env:
+          CACHE_HIT: ${{ steps.deny-cache.outputs.cache-hit }}
+        run: |
+          if [ "$CACHE_HIT" != "true" ]; then
+            cargo install cargo-deny --locked --version "$CARGO_DENY_VERSION" --root "$HOME/.local/cargo-deny"
+          fi
+          echo "$HOME/.local/cargo-deny/bin" >> "$GITHUB_PATH"
+
+      - name: cargo deny check ${{ matrix.check }}
+        env:
+          CHECK: ${{ matrix.check }}
+        run: |
+          cargo deny --version
+          cargo deny --locked check "$CHECK"
