@@ -10,7 +10,7 @@ name: api-diff
 # - cargo-semver-checks names the breaking changes it knows (a removed item, a removed
 #   variant, ...). It does not look at parameter types: a `u32` changed to `u64` passes.
 #
-# Traps, each seen on this repository:
+# Traps to know when changing this job:
 # - The crates are `publish = false`, which `--workspace` skips without checking anything,
 #   so each crate is named with `-p`.
 # - Both sides have the same version. With no version change the tool assumes a major
@@ -29,7 +29,12 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: api-diff-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
+  # Same as ci.yml.
   RUST_TOOLCHAIN: 1.97.1
   NIGHTLY: nightly-2026-12-20
   CARGO_SEMVER_CHECKS_VERSION: 0.52.0
@@ -52,8 +57,8 @@ jobs:
 
       - name: Install Rust ${{ env.RUST_TOOLCHAIN }} and ${{ env.NIGHTLY }}
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup toolchain install "$NIGHTLY" --profile minimal
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+          rustup toolchain install "$NIGHTLY" --profile minimal --no-self-update
 
       - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         with:
