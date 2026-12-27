@@ -1,10 +1,7 @@
-// Colour and noise helpers shared by the stylization shaders: OKLab (Björn Ottosson 2020) both
-// ways, Rec. 709 luma, hash21 (David Hoskins, "Hash without Sine", MIT) and value_noise. The same formulas in Rust: koukan_art::color.
-//
-// Written by hand in the original koukan-art sources; kept as the GPU code of
-// koukan_art since koukan's Lean models were removed. Plain WGSL; no imports.
+// Colour and noise that the painting styles use. Colours are in OKLab (a colour space that separates the lightness L
+// from the hue components a and b; Björn Ottosson 2020). `hash21` is David Hoskins' "Hash without Sine" (MIT)
 
-fn oklab(c: vec3<f32>) -> vec3<f32> {
+public fn oklab(c: vec3<f32>) -> vec3<f32> {
     let lms = vec3(
         dot(c, vec3(0.4122214708, 0.5363325363, 0.0514459929)),
         dot(c, vec3(0.2119034982, 0.6806995451, 0.1073969566)),
@@ -18,7 +15,7 @@ fn oklab(c: vec3<f32>) -> vec3<f32> {
     );
 }
 
-fn from_oklab(lab: vec3<f32>) -> vec3<f32> {
+public fn from_oklab(lab: vec3<f32>) -> vec3<f32> {
     let r = vec3(
         lab.x + 0.3963377774 * lab.y + 0.2158037573 * lab.z,
         lab.x - 0.1055613458 * lab.y - 0.0638541728 * lab.z,
@@ -32,17 +29,17 @@ fn from_oklab(lab: vec3<f32>) -> vec3<f32> {
     ), vec3(0.0));
 }
 
-fn luma(c: vec3<f32>) -> f32 {
+public fn luma(c: vec3<f32>) -> f32 {
     return dot(c, vec3(0.2126, 0.7152, 0.0722));
 }
 
-fn hash21(p: vec2<f32>) -> f32 {
+public fn hash21(p: vec2<f32>) -> f32 {
     var q = fract(p * vec2(0.1031, 0.1030));
     q += dot(q, q.yx + 33.33);
     return fract((q.x + q.y) * q.x);
 }
 
-fn value_noise(p: vec2<f32>) -> f32 {
+public fn value_noise(p: vec2<f32>) -> f32 {
     let i = floor(p);
     let f = fract(p);
     let u = f * f * (3.0 - 2.0 * f);

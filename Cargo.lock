@@ -708,8 +708,15 @@ dependencies = [
 name = "koukan-art"
 version = "0.1.0"
 dependencies = [
+ "bon",
  "codspeed-divan-compat",
  "glam",
+ "koukan-util",
+ "log",
+ "naga",
+ "proptest",
+ "wesl",
+ "wesl-core",
 ]
 
 [[package]]
