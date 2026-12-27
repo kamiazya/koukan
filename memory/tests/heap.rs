@@ -2,9 +2,13 @@
 //!
 //! A global allocator counts the allocations, the bytes allocated and the most bytes held at
 //! once while one call runs. The counts depend only on the input, so they are pinned exactly
-//! rather than timed. Comparing three sizes is what catches an allocation that grows with the
-//! size: a step of the water grid that allocated a scratch buffer would show it at every size,
-//! and an extra copy of the star map would double its peak.
+//! rather than timed, and one extra allocation fails the test at any size. The three sizes show
+//! how each count grows with the input: none for the water grid, and the answer alone, of
+//! width × height × 4 bytes, for the star map.
+//!
+//! `realloc` and `alloc_zeroed` keep the default bodies, which go through `alloc` and
+//! `dealloc`, so a reallocation counts as a new allocation: the pinned numbers are those of
+//! this allocator, not of the system's.
 //!
 //! The counters are global, so this file holds a single test: two tests in one binary would
 //! run on two threads and count each other's allocations. An allocation whose memory is never
