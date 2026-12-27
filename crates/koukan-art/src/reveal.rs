@@ -252,7 +252,8 @@ impl Uniform {
 
 impl Progress {
     /// Fixes the seconds until all is placed, instead of those from the added strokes (for tests
-    /// and tools; None to go back). They hold for every picture from now on.
+    /// and tools; None to go back). They hold for every picture from now on, but are never less
+    /// than the least of [`REVEAL_RANGE`]. The [`Timing`] from [`Self::place`] does not have them.
     pub const fn fixed_seconds(&mut self, seconds: Option<Seconds>) {
         self.fixed_seconds = seconds;
     }
@@ -288,8 +289,8 @@ impl Progress {
         self.accent > 0.0
     }
 
-    /// The share of the time for painting the ground: 0 unless the canvas is blank, and 1 until
-    /// [`Self::place`] decides it.
+    /// The share of the time for painting the ground: 0 if the canvas is not blank or the plan has
+    /// no stage for the ground. Until [`Self::place`] decides the share, it is 1 instead.
     #[must_use]
     pub const fn ground(&self) -> f32 {
         self.ground
@@ -611,9 +612,20 @@ mod tests {
         assert_eq!(p.step(start + Duration::from_secs(5)), (0.25, false));
         p.begin(true, true, &plan);
         assert_eq!((p.length(), p.step(start).0), (Seconds(10.0), 0.25));
+        // The shares of one stroke are shares of the fixed time
+        let ten = HAND.uniform(Seconds(10.0), plan.details());
+        let u = p.uniform((&HAND, &plan), 0.0, None, (100.0, 100.0));
+        assert_eq!((u.order, u.stroke), ten);
         p.fixed_seconds(None);
         p.fixed_shown(None);
         assert_eq!((p.length(), p.step(start).0), (seconds, 0.0));
+        // Hidden while the rough picture is placed: all is placed, and not more, also by the fixed
+        // time (longer than the time from the strokes)
+        p.fixed_seconds(Some(Seconds(200.0)));
+        p.place(&HAND, &plan, Some(added(2000.0, false)), start);
+        let later = start + Duration::from_secs(1000);
+        p.hide(later);
+        assert_eq!(p.step(later), (1.0, true));
     }
 
     // Each value is in its place in the vectors, and the ground's share is also there on its own
@@ -703,10 +715,18 @@ mod tests {
         p.begin(true, true, &plan);
         let timing = p.place(&HAND, &plan, Some(added(0.0, false)), now);
         assert!(timing.seconds.abs() < Seconds(f32::EPSILON));
+        assert_eq!(p.length(), REVEAL_SECONDS);
         assert_eq!(p.step(now), (1.0, true));
         assert!(!p.revealing());
         for (amount, had) in [
             (Some(added(50.0, false)), true),
+            (
+                Some(Added {
+                    single: 0.0,
+                    ..added(50.0, false)
+                }),
+                true,
+            ),
             (None, true),
             (Some(added(0.0, false)), false),
         ] {
