@@ -3,8 +3,8 @@
 #![cfg(feature = "sky")]
 
 use koukan_nature::sky::atmosphere::Atmosphere;
-use koukan_nature::sky::{rayleigh_band, rayleigh_nm};
-use koukan_util::units::Km;
+use koukan_nature::sky::{Place, almanac, rayleigh_band, rayleigh_nm, sun};
+use koukan_util::units::{EpochMillis, Km, Millis};
 
 const BANDS: u32 = 10;
 /// u = 2^-24, the unit roundoff of binary32 with round to nearest.
@@ -79,4 +79,27 @@ fn every_visible_wavelength_is_within_the_measured_error() {
     }
     assert!(max_rel <= 7.9534 * U, "{} u", max_rel / U);
     assert!(max_rel > 7.9 * U, "the measured maximum moved: {} u", max_rel / U);
+}
+
+// Straight above or below, rounding can give a sine just outside -1 to 1, which has no arcsine
+#[test]
+fn elevation_at_the_zenith_and_the_nadir() {
+    let midnight = EpochMillis(1_778_371_200_000); // 2026-05-10 00:00 UTC
+    let below = Place { latitude: -17.827_115_672_225_926, longitude: 0.351_496_351_921_651_3 };
+    let near = Place { latitude: below.latitude + 0.001, ..below };
+    let (day, other) = (almanac::day(below, midnight), almanac::day(near, midnight));
+    assert!((day.set.unwrap() - other.set.unwrap()).abs() < 0.1, "{day:?} {other:?}");
+
+    for i in 0..20_000 {
+        let at = midnight + i * Millis(1_234_567);
+        // From the pole, the elevation is the declination and the azimuth is the hour angle
+        let pole = Place { latitude: 90.0, longitude: 0.0 };
+        let (declination, hour_angle) = (sun::elevation(pole, at).0, sun::azimuth(pole, at).0.to_degrees());
+        let longitude = |turn: f64| (180.0 - hour_angle + turn).rem_euclid(360.0) - 180.0;
+        for (latitude, turn, expected) in [(declination, 0.0, 90.0), (-declination, 180.0, -90.0)] {
+            let place = Place { latitude, longitude: longitude(turn) };
+            let elevation = sun::elevation(place, at).0;
+            assert!((elevation - expected).abs() < 1e-5, "{elevation} at {place:?} {at:?}");
+        }
+    }
 }

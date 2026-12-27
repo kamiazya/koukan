@@ -1,0 +1,28 @@
+# Tests that pin how much heap the crates of koukan use. Not a member of the workspace of
+# koukan: counting allocations needs a global allocator, which is unsafe code, and that
+# workspace forbids it.
+[workspace]
+
+[package]
+name = "koukan-memory"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97.1"
+license = "AGPL-3.0-only"
+publish = false
+description = "Tests of the heap use of koukan"
+autobins = false
+autoexamples = false
+autobenches = false
+
+[dev-dependencies]
+koukan-nature = { path = "../crates/koukan-nature", features = ["sky", "water"] }
+koukan-util = { path = "../crates/koukan-util", features = ["units"] }
+
+[lints.clippy]
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+pedantic = { level = "warn", priority = -1 }
+
+[lib]
+path = "lib.rs"

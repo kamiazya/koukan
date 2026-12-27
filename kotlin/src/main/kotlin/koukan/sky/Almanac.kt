@@ -20,7 +20,10 @@ public data class Place(public val latitude: Double, public val longitude: Doubl
      * decide how long that is: 24 hours, or 23 or 25 where they change. If it is not a whole number of minutes, a
      * sunrise or sunset in the last part of a minute is not found: end a day at midnight, not at 23:59:59.
      *
-     * @throws IllegalArgumentException if [end] is not after [start], or is more than 2 days after it.
+     * The formulas are made for the present. Thousands of years from now there is still an answer, but do not rely on it.
+     *
+     * @throws IllegalArgumentException if [end] is not after [start], or is more than 2 days after it, or if one of them is
+     * about 292 million years from now or further (the last 2 days that fit into epoch milliseconds are refused too).
      */
     public fun almanac(start: Instant, end: Instant): AlmanacDay = almanac(listOf(start..<end)).single()
 
@@ -29,6 +32,7 @@ public data class Place(public val latitude: Double, public val longitude: Doubl
         for (day in days) {
             require(day.start < day.endExclusive) { "$day does not end after its start" }
             require(day.endExclusive - day.start <= LONGEST) { "$day is longer than $LONGEST" }
+            require(day.start in TIMES && day.endExclusive in TIMES) { "$day is too far from now" }
         }
         fun millis(at: (OpenEndRange<Instant>) -> Instant) = LongArray(days.size) { at(days[it]).toEpochMilliseconds() }
         val found = Native.almanac(latitude, longitude, millis { it.start }, millis { it.endExclusive })
@@ -48,6 +52,10 @@ public data class Place(public val latitude: Double, public val longitude: Doubl
 
         /** A date that a zone had twice, when it moved across the date line, is a day of 48 hours. */
         val LONGEST = 2.days
+
+        /** What fits into epoch milliseconds, less a margin for the times that Rust looks at around a day. */
+        val TIMES =
+            Instant.fromEpochMilliseconds(Long.MIN_VALUE) + LONGEST..Instant.fromEpochMilliseconds(Long.MAX_VALUE) - LONGEST
     }
 }
 
@@ -60,6 +68,9 @@ public data class Place(public val latitude: Double, public val longitude: Doubl
  * [isSunUpAtStart] is whether the sun is up when the day starts. Without sunrise and sunset, it tells a sun that is up
  * all day from one that is down all day.
  * [moonIllumination] is the lit part of the moon 22 hours after the start of the day, from 0 (new) to 1 (full).
+ *
+ * Two results are equal if all their values are equal. That includes values that a later version adds: with one more
+ * value, results that were equal before can differ. Do not keep a hash code from one version to the next.
  */
 public class AlmanacDay internal constructor(
     public val sunrise: Instant?,
@@ -67,6 +78,13 @@ public class AlmanacDay internal constructor(
     public val moonIllumination: Double,
     public val isSunUpAtStart: Boolean,
 ) {
+    // Not a data class: each new value would break the programs that are compiled with its copy and componentN
+    private val values get() = listOf(sunrise, sunset, moonIllumination, isSunUpAtStart)
+
+    override fun equals(other: Any?): Boolean = other is AlmanacDay && values == other.values
+
+    override fun hashCode(): Int = values.hashCode()
+
     override fun toString(): String =
         "AlmanacDay(sunrise=$sunrise, sunset=$sunset, moonIllumination=$moonIllumination, " +
             "isSunUpAtStart=$isSunUpAtStart)"

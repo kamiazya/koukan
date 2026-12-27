@@ -11,6 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
@@ -175,6 +176,47 @@ class AlmanacTest {
         }
         assertNotNull(place.almanac(start, start + 2.days).sunrise)
         assertNull(place.almanac(start, start + 1.milliseconds).sunrise)
+    }
+
+    // An instant can be further away than the 64-bit milliseconds of Rust
+    @Test
+    fun aDayTooFarAway() {
+        val place = Place(0.0, 0.0)
+        val first = Instant.fromEpochMilliseconds(Long.MIN_VALUE) + 2.days
+        val last = Instant.fromEpochMilliseconds(Long.MAX_VALUE) - 2.days
+        for (start in listOf(first, last - 1.days)) {
+            // (the formulas are not made for these years, but the numbers do not overflow)
+            assertTrue(place.almanac(start, start + 1.days).moonIllumination in 0.0..1.0)
+        }
+        val farther = listOf(-1, 1).map { Instant.fromEpochSeconds(it * 31_000_000_000_000_000) }
+        for (start in listOf(first - 1.milliseconds, last - 1.days + 1.milliseconds) + farther) {
+            val failure = assertFailsWith<IllegalArgumentException> { place.almanac(start, start + 1.days) }
+            assertTrue("too far" in failure.message.orEmpty(), failure.message)
+        }
+        for (date in listOf(LocalDate.MIN, LocalDate.MAX)) {
+            val failure = assertFailsWith<IllegalArgumentException> { place.almanac(date, ZoneOffset.UTC) }
+            assertTrue("too far" in failure.message.orEmpty(), failure.message)
+        }
+    }
+
+    @Test
+    fun equalByAllValues() {
+        val start = Instant.fromEpochSeconds(0)
+        fun day(sunrise: Instant? = start, sunset: Instant? = start, moon: Double = 0.0, up: Boolean = false) =
+            AlmanacDay(sunrise, sunset, moon, up)
+        val others = listOf(day(sunrise = null), day(sunset = null), day(moon = 1.0), day(up = true))
+        // A new value needs a day that differs in it, here and in equals
+        assertEquals(others.size, AlmanacDay::class.java.declaredFields.size)
+        assertEquals(others.size + 1, (others + day()).toSet().size)
+        for (other in others) assertNotEquals(day(), other)
+        assertNotEquals<Any>(day(), "")
+        assertEquals(day(moon = Double.NaN), day(moon = Double.NaN))
+        assertNotEquals(day(moon = 0.0), day(moon = -0.0))
+
+        val place = Place(35.68, 139.77)
+        val (first, second) = List(2) { place.almanac(march20, ZoneOffset.UTC) }
+        assertEquals(first, second)
+        assertEquals(first.hashCode(), second.hashCode())
     }
 
     @Test
