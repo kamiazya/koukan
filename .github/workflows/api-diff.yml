@@ -1,0 +1,108 @@
+name: api-diff
+
+# Shows how a pull request changes the public API of the library crates. Report only: it
+# does not block a merge (`continue-on-error`, not a required check), since the crates are
+# in research and their API is not promised yet.
+#
+# Two tools, because neither sees everything:
+# - cargo-public-api lists every public item with its full signature, so the diff shows a
+#   changed parameter or return type. It needs a nightly toolchain, used by this job alone.
+# - cargo-semver-checks names the breaking changes it knows (a removed item, a removed
+#   variant, ...). It does not look at parameter types: a `u32` changed to `u64` passes.
+#
+# Traps to know when changing this job:
+# - The crates are `publish = false`, which `--workspace` skips without checking anything,
+#   so each crate is named with `-p`.
+# - Both sides have the same version. With no version change the tool assumes a major
+#   release and skips every check while reporting success, so `--release-type minor` is given.
+# - Modules behind a feature are only seen with `--all-features`.
+#
+# The Kotlin bindings in `kotlin/` are not covered here.
+on:
+  pull_request:
+    paths:
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/api-diff.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-diff-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Same as ci.yml.
+  RUST_TOOLCHAIN: 1.97.1
+  NIGHTLY: nightly-2026-12-20
+  CARGO_SEMVER_CHECKS_VERSION: 0.52.0
+  CARGO_PUBLIC_API_VERSION: 0.53.0
+  CARGO_TERM_COLOR: never
+  # koukan-gpu-check is the GPU test harness, not a library.
+  CRATES: koukan-util koukan-nature koukan-art
+
+jobs:
+  api-diff:
+    name: api-diff (report only)
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install Rust ${{ env.RUST_TOOLCHAIN }} and ${{ env.NIGHTLY }}
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+          rustup toolchain install "$NIGHTLY" --profile minimal --no-self-update
+
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        with:
+          tool: cargo-semver-checks@${{ env.CARGO_SEMVER_CHECKS_VERSION }}
+
+      # Built from crates.io: this version of install-action has no binary of it and would
+      # fetch one built by a third party.
+      - name: Install cargo-public-api ${{ env.CARGO_PUBLIC_API_VERSION }}
+        run: cargo "+$RUST_TOOLCHAIN" install --locked "cargo-public-api@$CARGO_PUBLIC_API_VERSION"
+
+      - name: Check out the base
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
+
+      # Each report is written to the log as well as to the summary, so it can be read
+      # without the web page.
+      - name: Public API, base and head
+        run: |
+          {
+            echo "## Public API changes"
+            for c in $CRATES; do
+              dir="crates/$c"
+              if [ -d "$RUNNER_TEMP/base/$dir" ]; then
+                (cd "$RUNNER_TEMP/base/$dir" && cargo "+$NIGHTLY" public-api --all-features -sss) > "$RUNNER_TEMP/old.txt"
+              else
+                echo "$c is not in the base."; : > "$RUNNER_TEMP/old.txt"
+              fi
+              (cd "$dir" && cargo "+$NIGHTLY" public-api --all-features -sss) > "$RUNNER_TEMP/new.txt"
+              if diff -u "$RUNNER_TEMP/old.txt" "$RUNNER_TEMP/new.txt" > "$RUNNER_TEMP/d.txt"; then
+                echo "$c: no change ($(wc -l < "$RUNNER_TEMP/new.txt") public items)."
+              else
+                echo "### $c"; echo '```diff'; tail -n +3 "$RUNNER_TEMP/d.txt"; echo '```'
+              fi
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Breaking changes that cargo-semver-checks knows
+        if: always()
+        run: |
+          args=(); for c in $CRATES; do args+=(-p "$c"); done
+          {
+            echo "## cargo-semver-checks"; echo '```'
+            RUSTUP_TOOLCHAIN="$RUST_TOOLCHAIN" cargo semver-checks "${args[@]}" \
+              --baseline-root "$RUNNER_TEMP/base" --all-features --release-type minor 2>&1 || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
