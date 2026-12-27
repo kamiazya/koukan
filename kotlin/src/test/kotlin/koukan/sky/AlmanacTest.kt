@@ -189,6 +189,8 @@ class AlmanacTest {
         assertEquals(others.size + 1, (others + day()).toSet().size)
         for (other in others) assertNotEquals(day(), other)
         assertNotEquals<Any>(day(), "")
+        assertEquals(day(moon = Double.NaN), day(moon = Double.NaN))
+        assertNotEquals(day(moon = 0.0), day(moon = -0.0))
 
         val place = Place(35.68, 139.77)
         val (first, second) = List(2) { place.almanac(march20, ZoneOffset.UTC) }
