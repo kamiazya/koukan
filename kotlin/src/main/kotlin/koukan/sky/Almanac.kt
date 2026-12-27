@@ -20,8 +20,8 @@ public data class Place(public val latitude: Double, public val longitude: Doubl
      * decide how long that is: 24 hours, or 23 or 25 where they change. If it is not a whole number of minutes, a
      * sunrise or sunset in the last part of a minute is not found: end a day at midnight, not at 23:59:59.
      *
-     * @throws IllegalArgumentException if [end] is not after [start], or is more than 2 days after it, or if one of them does
-     * not fit into epoch milliseconds (about 292 million years from now).
+     * @throws IllegalArgumentException if [end] is not after [start], or is more than 2 days after it, or if one of them is
+     * about 292 million years from now or further (the last 2 days that fit into epoch milliseconds are refused too).
      */
     public fun almanac(start: Instant, end: Instant): AlmanacDay = almanac(listOf(start..<end)).single()
 

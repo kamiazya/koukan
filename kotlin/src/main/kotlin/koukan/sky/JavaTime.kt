@@ -8,7 +8,8 @@ import kotlin.time.toKotlinInstant
 /**
  * [Place.almanac] for the day that is [date] on the calendar and the clocks of [zone].
  *
- * @throws IllegalArgumentException if the zone skipped that date, as Samoa skipped 2011-12-30.
+ * @throws IllegalArgumentException if the zone skipped that date, as Samoa skipped 2011-12-30, or if the date is about
+ * 292 million years from now or further.
  */
 public fun Place.almanac(date: LocalDate, zone: ZoneId): AlmanacDay = almanac(listOf(date), zone).single()
 
