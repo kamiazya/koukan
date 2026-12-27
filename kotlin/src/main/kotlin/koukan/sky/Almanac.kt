@@ -31,7 +31,9 @@ public data class Place(public val latitude: Double, public val longitude: Doubl
         val found = Native.almanac(latitude, longitude, millis(starts), millis(ends))
         return dates.mapIndexed { i, date ->
             fun time(minutes: Float): ZonedDateTime? =
-                if (minutes.isNaN()) null else starts[i].plusSeconds((minutes * 60.0).toLong())
+                // Just before the end of the day, the minutes can round up to the end
+                if (minutes.isNaN()) null
+                else minOf(starts[i].plusSeconds((minutes * 60.0).toLong()), ends[i].minusSeconds(1))
             val at = STEP * i
             AlmanacDay(date, time(found[at]), time(found[at + 1]), found[at + 2].toDouble(), found[at + 3] == 1f)
         }

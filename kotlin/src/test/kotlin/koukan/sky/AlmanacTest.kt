@@ -114,14 +114,19 @@ class AlmanacTest {
     fun theLastOfTwoSunsets() {
         val day = Place(70.0, 140.0).almanac(LocalDate.of(2027, 7, 28), ZoneOffset.ofHoursMinutes(9, 20))
         assertNear(LocalTime.of(23, 30, 41), assertNotNull(day.sunset).toLocalTime(), 1)
+        // Up when the day starts, down when it ends
+        assertTrue(day.isSunUpAtStart)
     }
 
-    // The sun rises less than half a second before midnight, so a time rounded up would be on the next day
+    // The sun rises less than half a second before midnight, so a time rounded up would be on the next day. In the
+    // second case it sets a few milliseconds before midnight, which is midnight in the minutes that Rust returns
     @Test
     fun aTimeIsNotRoundedIntoTheNextDay() {
         val date = LocalDate.of(2011, 1, 24)
         val day = Place(-40.0, 0.0).almanac(date, ZoneId.of("America/New_York"))
         assertEquals(date, assertNotNull(day.sunrise).toLocalDate())
+        val other = Place(-40.0, 36.0).almanac(LocalDate.of(2017, 8, 18), ZoneId.of("Asia/Tokyo"))
+        assertEquals(other.date, assertNotNull(other.sunset).toLocalDate())
     }
 
     // At the end of 2011-12-29 Samoa moved across the date line
