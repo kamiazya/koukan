@@ -24,3 +24,11 @@ required-features = ["grading"]
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+# Benchmarks: CodSpeed's build of divan; under plain `cargo bench` it measures wall time like divan.
+divan = { package = "codspeed-divan-compat", version = "6.2.0" }
+
+[[bench]]
+name = "art"
+harness = false

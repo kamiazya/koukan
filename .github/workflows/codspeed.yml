@@ -1,0 +1,87 @@
+name: codspeed
+
+# Benchmarks of koukan-nature and koukan-art on CodSpeed: instruction counts (simulation mode)
+# on every push to main, which builds the history, and on every pull request, which gets a
+# report. Not a required check: the variance on this repository is not known yet.
+# The memory profile runs weekly.
+# CodSpeed authenticates the upload with OIDC, so no token is stored in the repository.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "41 4 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Same as ci.yml.
+  RUST_TOOLCHAIN: 1.97.1
+  CARGO_CODSPEED_VERSION: 6.2.0
+  CARGO_TERM_COLOR: always
+
+jobs:
+  simulation:
+    name: simulation
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write # the OIDC token of the upload to CodSpeed
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Install Rust ${{ env.RUST_TOOLCHAIN }}
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+          echo "RUSTUP_TOOLCHAIN=$RUST_TOOLCHAIN" >> "$GITHUB_ENV"
+
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        with:
+          tool: cargo-codspeed@${{ env.CARGO_CODSPEED_VERSION }}
+
+      - name: Build
+        run: |
+          cargo codspeed build -m simulation -p koukan-nature --features sky,water --locked
+          cargo codspeed build -m simulation -p koukan-art --locked
+
+      - uses: CodSpeedHQ/action@01e9a8a1ba73bc29137fe35fcee980e6c565fe16 # v5.8.3
+        with:
+          mode: simulation
+          run: cargo codspeed run -m simulation
+
+  memory:
+    name: memory
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write # the OIDC token of the upload to CodSpeed
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Install Rust ${{ env.RUST_TOOLCHAIN }}
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+          echo "RUSTUP_TOOLCHAIN=$RUST_TOOLCHAIN" >> "$GITHUB_ENV"
+
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        with:
+          tool: cargo-codspeed@${{ env.CARGO_CODSPEED_VERSION }}
+
+      - name: Build
+        run: |
+          cargo codspeed build -m memory -p koukan-nature --features sky,water --locked
+          cargo codspeed build -m memory -p koukan-art --locked
+
+      - uses: CodSpeedHQ/action@01e9a8a1ba73bc29137fe35fcee980e6c565fe16 # v5.8.3
+        with:
+          mode: memory
+          run: cargo codspeed run -m memory
