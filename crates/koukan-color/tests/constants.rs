@@ -1,16 +1,17 @@
 //! The formulas that this workspace still writes twice have the same digits. A shader cannot call Rust, and the `OKLab` of
-//! koukan-art follows its shader, so they keep the matrices and the weights as numbers. This compares the text; whether the
-//! results agree is for `tests/art.rs` and koukan-gpu-check.
+//! koukan-art follows its shader, so they keep the matrices and the weights as numbers. This compares only the digits: not
+//! signs, nor how a formula uses them.
 
 use std::{
     fs,
     path::{Path, PathBuf},
 };
 
-/// The numbers of a source file that have a decimal point, as written, in their order.
-fn numbers(text: &str) -> Vec<&str> {
+/// The numbers of a source file that have a decimal point, in their order, without the `_` that Rust allows in them.
+fn numbers(text: &str) -> Vec<String> {
     let code = text.lines().map(|line| line.split("//").next().unwrap());
-    code.flat_map(|line| line.split(|c: char| !c.is_ascii_digit() && c != '.'))
+    code.flat_map(|line| line.split(|c: char| !c.is_ascii_digit() && c != '.' && c != '_'))
+        .map(|n| n.trim_start_matches('_').replace('_', ""))
         .filter(|n| n.contains('.') && n.starts_with(|c: char| c.is_ascii_digit()))
         .collect()
 }
@@ -35,7 +36,7 @@ fn every_copy_of_a_formula_has_the_same_digits() {
         let start = own.find(from).unwrap();
         // 1.0 is in the matrices of Rust only
         let numbers = numbers(&own[start..start + own[start..].find(to).unwrap()]).into_iter();
-        numbers.filter(|&n| n != "1.0").collect::<Vec<_>>()
+        numbers.filter(|n| n != "1.0").collect::<Vec<_>>()
     };
     let to_lab = between("const RGB_TO_LMS", "const LAB_TO_LMS");
     let from_lab = between("const LAB_TO_LMS", "fn mul");
