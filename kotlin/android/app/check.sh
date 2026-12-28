@@ -51,6 +51,7 @@ ivy = (source / f"koukan-kt-{old}.ivy.xml").read_text()
 PY
 app assembleKoukanRelease -PkotlinApi=9.9.9
 cp "$(apk koukan)" build/mixed.apk
+rm -r ../../build/release/v9.9.9
 
 echo "== in an emulator"
 export ANDROID_AVD_HOME=$PWD/build/avd
