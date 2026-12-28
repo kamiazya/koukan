@@ -44,6 +44,8 @@ builds it (a JAR with the classifier `natives-linux-amd64` or similar, for tests
 x86_64). With them come the licenses, a description of each module for the `ivy` repositories of Gradle,
 and `SHA256SUMS`. A program that uses these files needs neither Rust nor the NDK. Nothing is published
 yet: there is no artifact to download. The names may change.
+[Use koukan from Kotlin](docs/how-to-guides/use-from-kotlin.md) has the steps for a PC and for Android, and
+[Rebuild the files](docs/how-to-guides/rebuild-the-kotlin-files.md) says how to get the same bytes again.
 
 An app that has a Rust library of its own can have koukan in it instead of in a second library: its crate
 depends on `kotlin/native`, has the line `pub use koukan_kt as _koukan_kt;` so that the functions stay,
