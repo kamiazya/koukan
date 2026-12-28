@@ -55,6 +55,7 @@ public final class MainActivity extends Activity {
         boolean same = library.equals(processor) || library.equals("arm64") && processor.equals("aarch64");
         return Checks.run()
             + "koukan: " + BuildConfig.VERSION_NAME + ", commit " + BuildConfig.COMMIT + "\n"
+            + "built with: " + BuildConfig.RUST + "\n"
             + "library: " + library + ", processor: " + processor + (same ? "" : " (translated)") + "\n"
             + "Android: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\n"
             + "device: " + Build.MANUFACTURER + " " + Build.MODEL + "\n";

@@ -12,6 +12,7 @@ android {
         targetSdk = 36
         versionName = "0.1.0"
         buildConfigField("String", "COMMIT", "\"${providers.gradleProperty("sourceCommit").getOrElse("unknown")}\"")
+        buildConfigField("String", "RUST", "\"${providers.gradleProperty("rustVersion").getOrElse("rustc unknown")}\"")
     }
     buildFeatures { buildConfig = true }
     compileOptions {

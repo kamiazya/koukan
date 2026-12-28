@@ -11,7 +11,9 @@ tools=$(printf '%s\n' "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
 
 echo "== the app with and without koukan"
 commit=$(unzip -p ../../build/release/v0.1.0/koukan-kt-0.1.0.jar META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Source-Commit: //p')
-app assembleRelease -PsourceCommit="$commit"
+rust=$(unzip -p ../../build/release/v0.1.0/koukan-kt-android-0.1.0.aar META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Rust-Version: //p')
+[[ $rust == "rustc "* ]]
+app assembleRelease -PsourceCommit="$commit" -PrustVersion="$rust"
 for flavor in without koukan; do
     stat -c '%s bytes: %n' "$(apk $flavor)"
 done
@@ -87,6 +89,7 @@ for abi in x86_64 arm64-v8a; do
     echo "$right"
     [[ $right == "result: passed (5 of 5)"* ]]
     [[ $right == *"koukan: 0.1.0, commit $commit"* ]]
+    [[ $right == *"built with: $rust"* ]]
     case $abi in
         x86_64) [[ $right == *"library: x86_64, processor: x86_64"* ]] ;;
         *) [[ $right == *"library: arm64, processor: x86_64 (translated)"* ]] ;;
