@@ -22,6 +22,8 @@ painting = ["dep:glam", "dep:koukan-util", "dep:log"]
 wesl = ["dep:wesl-core", "dep:wesl"]
 
 [dependencies]
+# Luminance, and OKLab to linear sRGB
+koukan-color = { path = "../koukan-color" }
 koukan-util = { path = "../koukan-util", features = ["units"], optional = true }
 # The matrices of the white balance, and the projection of koukan_art::pace
 glam = { version = "0.33", optional = true }

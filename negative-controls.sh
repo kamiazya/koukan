@@ -78,7 +78,7 @@ cpu_controls=(
     "screen-gamut-steps|$C/lib.rs|s/for _ in 0..24/for _ in 0..12/|koukan-color|vectors|a_grid_of_oklch oklch_to_colors"
     "screen-hue-turn|$C/lib.rs|s/if h < 360.0 { h } else { 0.0 }/h/|koukan-color|independent|hues_are_below_a_full_turn"
     "screen-hue-infinite|$C/lib.rs|s/if !self.h.is_finite()/if self.h.0.is_nan()/|koukan-color|independent|colors_that_are_not_finite"
-    "screen-art-back|$A/color.rs|s/2.6097574011/2.6097674011/|koukan-color|art|the_formulas_of_koukan_art"
+    "screen-art-oklab|$A/color.rs|s/2.4285922050/2.4285932050/|koukan-color|art|the_formulas_of_koukan_art"
     "hues-circle|$C/hue.rs|s/d.min(bins - d)/d/|koukan-color|independent|hues_counted_by_hand"
     "hues-turn|$C/hue.rs|s/ as usize % bins;/ as usize;/|koukan-color|independent|hues_counted_by_hand"
     "hues-order|$C/hue.rs|s/self.chroma\[b\].total_cmp(&self.chroma\[a\])/self.count[b].cmp(\&self.count[a])/|koukan-color|independent|hues_counted_by_hand hues_of_colors_that_are_not_finite"

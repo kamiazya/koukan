@@ -129,6 +129,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "koukan-color"
+version = "0.1.0"
+dependencies = [
+ "koukan-util",
+]
+
+[[package]]
 name = "koukan-kt"
 version = "0.1.0"
 dependencies = [
@@ -142,6 +149,7 @@ name = "koukan-nature"
 version = "0.1.0"
 dependencies = [
  "bon",
+ "koukan-color",
  "koukan-util",
 ]
 

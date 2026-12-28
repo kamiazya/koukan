@@ -91,12 +91,7 @@ pub struct Weather {
 /// Converts one sRGB component to linear with the sRGB transfer curve. The input is clamped to 0 to 1.
 #[must_use]
 pub fn srgb_to_linear(c: f32) -> f32 {
-    let c = c.clamp(0.0, 1.0);
-    if c <= 0.040_45 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
-    }
+    koukan_color::f32::srgb_to_linear(c.clamp(0.0, 1.0))
 }
 
 /// A linear RGB colour, nominally 0 to 1. Use [`Rgb::from_srgb`] to convert a colour written in sRGB.
@@ -142,7 +137,8 @@ impl Rgb {
     /// Luminance (Rec. 709 weights).
     #[must_use]
     pub fn luma(self) -> f32 {
-        0.2126 * self.r + 0.7152 * self.g + 0.0722 * self.b
+        let Self { r, g, b } = self;
+        koukan_color::f32::LinearRgb { r, g, b }.luminance().0
     }
 
     /// The colour with its brightness multiplied by `k`.
