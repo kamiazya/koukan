@@ -8,6 +8,7 @@ members = [
     "crates/koukan-util",
     "crates/koukan-nature",
     "crates/koukan-art",
+    "crates/koukan-color",
     "crates/koukan-gpu-check",
 ]
 
