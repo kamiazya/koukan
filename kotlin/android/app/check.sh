@@ -57,7 +57,8 @@ rm -r ../../build/release/v9.9.9
 echo "== in an emulator"
 export ANDROID_AVD_HOME=$PWD/build/avd
 mkdir -p "$ANDROID_AVD_HOME"
-image="system-images;android-34;aosp_atd;x86_64"
+# This image can also run libraries for ARM, which it translates. The smaller ones for tests (aosp_atd, google_atd) cannot
+image="system-images;android-34;google_apis;x86_64"
 "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$image" emulator platform-tools > /dev/null
 echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name koukan --package "$image"
 adb="$ANDROID_HOME/platform-tools/adb"
@@ -68,9 +69,9 @@ trap '"$adb" emu kill || true' EXIT
 timeout 300 "$adb" wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done' ||
     { tail -50 build/emulator.log; exit 1; }
 
-# What the app in $1 writes to the log
+# What the app in $1, installed for the processor $2, writes to the log
 run() {
-    "$adb" install -r "$1" >&2
+    "$adb" install -r --abi "$2" "$1" >&2
     "$adb" logcat -c
     "$adb" shell am start -W -n koukan.check/.MainActivity >&2
     local lines
@@ -81,12 +82,17 @@ run() {
     done
     echo "$lines"
 }
-right=$(run build/right.apk)
-echo "$right"
-[[ $right == "result: passed (5 of 5)"* ]]
-[[ $right == *"koukan: 0.1.0, commit $commit"* ]]
-[[ $right == *"library: x86_64, processor: x86_64"* ]]
-mixed=$(run build/mixed.apk)
+for abi in x86_64 arm64-v8a; do
+    right=$(run build/right.apk $abi)
+    echo "$right"
+    [[ $right == "result: passed (5 of 5)"* ]]
+    [[ $right == *"koukan: 0.1.0, commit $commit"* ]]
+    case $abi in
+        x86_64) [[ $right == *"library: x86_64, processor: x86_64"* ]] ;;
+        *) [[ $right == *"library: arm64, processor: x86_64 (translated)"* ]] ;;
+    esac
+done
+mixed=$(run build/mixed.apk x86_64)
 echo "$mixed"
 [[ $mixed == "result: FAILED (0 of 5)"* ]]
 [[ $mixed == *"koukan-kt 9.9.9 found the library of version 0.1.0. Use one version of both"* ]]
