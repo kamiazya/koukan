@@ -86,7 +86,19 @@ for abi in x86_64 arm64-v8a; do
     right=$(run build/right.apk "$abi")
     echo "$abi: $right"
     # As on a desktop JVM. The last digits of the moon can depend on the mathematical functions of the system
-    [[ $right == "AlmanacDay(sunrise=2026-06-20T19:25:20Z, sunset=2026-06-21T09:59:59Z, moonIllumination=0.46408"*", isSunUpAtStart=false)" ]]
+    if [[ $right != "AlmanacDay(sunrise=2026-06-20T19:25:20Z, sunset=2026-06-21T09:59:59Z, moonIllumination=0.46408"*", isSunUpAtStart=false)" ]]; then
+        "$adb" logcat -d | tail -300
+        for extra in "--ez load true" "--ez load false"; do
+            echo "== $extra"
+            "$adb" shell am force-stop koukan.check
+            "$adb" logcat -c
+            # shellcheck disable=SC2086 # words
+            "$adb" shell am start -W -n koukan.check/.MainActivity $extra
+            sleep 5
+            "$adb" logcat -d | grep -i "koukan\|native\|linker\|jni" || true
+        done
+        exit 1
+    fi
     "$adb" shell dumpsys package koukan.check | grep "primaryCpuAbi=$abi"
 done
 mixed=$(run build/mixed.apk x86_64)

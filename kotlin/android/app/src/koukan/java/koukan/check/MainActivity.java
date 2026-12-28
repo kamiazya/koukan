@@ -16,6 +16,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         String result;
         try {
+            if (getIntent().getBooleanExtra("load", false)) System.loadLibrary("koukan_kt");
             Place tokyo = new Place(35.68, 139.77);
             AlmanacDay day = JavaTimeKt.almanac(tokyo, LocalDate.of(2026, 6, 21), ZoneId.of("Asia/Tokyo"));
             result = day.toString();
