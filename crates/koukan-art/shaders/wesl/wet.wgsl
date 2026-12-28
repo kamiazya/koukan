@@ -14,7 +14,7 @@
 // Here sharp edges and narrow bleeds alternate along one border over the length `run`, and no edge becomes a wide
 // blur.
 
-import package::color::value_noise;
+import package::color::{luma, value_noise};
 
 // The shares and the widths of the edges by wetness, from the painter (lengths in px of a picture 1200 px high)
 public struct CvWetHand {
@@ -115,8 +115,7 @@ public fn cv_wet_by_contrast(e: CvWetEdge, gap: f32, amount: f32) -> CvWetEdge {
 // near sRGB)
 public fn cv_border(c: vec3<f32>, other: vec3<f32>, upper: bool, d: f32, e0: CvWetEdge, tooth: f32, p: vec2<f32>, scale: f32,
     hand: CvBorderHand) -> vec3<f32> {
-    let w = vec3(0.2126, 0.7152, 0.0722);
-    let e = cv_wet_by_contrast(e0, abs(pow(dot(c, w), 0.4545) - pow(dot(other, w), 0.4545)), hand.by_contrast);
+    let e = cv_wet_by_contrast(e0, abs(pow(luma(c), 0.4545) - pow(luma(other), 0.4545)), hand.by_contrast);
     if upper {
         let bleed = e.damp * (1.0 - smoothstep(0.0, hand.damp_w * scale, d)) * (0.5 + 0.5 * value_noise(p / (5.0 * scale) + 251.0));
         let spread = e.lost * exp(-d / (0.35 * hand.reach * scale));

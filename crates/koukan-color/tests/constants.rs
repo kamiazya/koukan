@@ -47,7 +47,6 @@ fn every_copy_of_a_formula_has_the_same_digits() {
     // A formula with colour belongs in koukan-color (AGENTS.md). A new copy needs a reason, and a line here
     let copies = [
         ("koukan-art/shaders/wesl/color.wgsl", all.clone()),
-        ("koukan-art/shaders/wesl/wet.wgsl", luminance.clone()),
         ("koukan-art/src/color.rs", to_lab),
         ("koukan-nature/shaders/sky/adapt.wgsl", luminance.clone()),
         ("koukan-nature/shaders/sky/moon_sky.wgsl", luminance),
