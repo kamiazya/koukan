@@ -102,7 +102,8 @@ differs by part:
 - The WESL of `koukan-art`: that every module links and passes naga's validation. The brush, marks, colour
   and pigment mixing of `koukan_art::wgsl` are the same files, compared with the Rust as above.
 - `koukan-color`: the matrices of CSS Color 4, the contrasts that WCAG names and pictures counted by hand; and values
-  recorded from the code itself (`vectors/color.txt`), for other implementations to compare with.
+  recorded from the code itself (`vectors/color.txt`), for other implementations to compare with. The colour of
+  `koukan-art` is compared with it: the Rust on the CPU, and the WGSL on the GPU.
 - `framing` and `painting` of `koukan-art`: properties (the crop holds the subject, a short picture keeps time
   for its strokes). Many limits are named constants
   that the tests read too, so a change of such a value goes unnoticed.
@@ -119,7 +120,7 @@ The recorded values are fixed data: a change of a formula that changes them must
 record new ones.
 
 The two `neg-` steps check the tests themselves: `negative-controls.sh` lists small wrong changes
-to the formulas (69 on the CPU, 19 on the GPU), makes each in a copy, runs one named test file (CPU) or
+to the formulas (70 on the CPU, 21 on the GPU), makes each in a copy, runs one named test file (CPU) or
 one named test (GPU), and requires the expected failure. When you add a formula, add such a line.
 
 ## Contributing

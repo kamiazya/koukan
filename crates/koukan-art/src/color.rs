@@ -4,6 +4,9 @@
 //! `OKLab` separates lightness `L` from the hue `a`, `b`. The cube root is `pow(x, 1.0 / 3.0)` as
 //! in the WGSL (`f32::powf` with the exponent `0.33333334`), so it is not the exact cube root:
 //! within 3.9e-7 of the exact-cube-root reading per component on the sRGB grid `k / 255`.
+//!
+//! These are the formulas of the shader, for its tests and to follow it on the CPU. To choose colours on the CPU, take
+//! `koukan-color`: it has `f64`, the encoding of sRGB, hues, gamut mapping and contrast.
 
 #![expect(
     clippy::excessive_precision,

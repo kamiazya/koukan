@@ -55,6 +55,14 @@ assert!(HueHistogram::new(grey, bins, &chromatic).main_hues(MainHueOptions { min
 The modules `koukan_color::f32` and `koukan_color::f64` have the same types with the same formulas. Choose `f64` for a
 palette, and `f32` for many pixels or to follow a shader. Hues are counted in `f64`.
 
+## This crate or `koukan-art`
+
+`koukan_art::color` also has OKLab and luma. It is the Rust of a shader (`koukan_art::wgsl::Shader::Color`): `f32` only,
+with the cube root that the shader takes, and negative light becomes 0. Take it to follow that shader, and this crate to
+choose colours. Tests keep the two together: `luma` and `from_oklab` have the same bits as `koukan_color::f32`, and
+`oklab` is within 3e-7, for the colours of the screen that are tried. On a GPU (Mesa lavapipe, a software one), the
+shader was within 1e-6 of `koukan_color::f64`, and each colour came back from OKLab as the same colour.
+
 ## Numbers that are not finite
 
 Nothing panics. An OKLCH colour without a finite lightness becomes black, and one without a finite chroma or hue the grey

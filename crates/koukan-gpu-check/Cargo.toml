@@ -13,6 +13,7 @@ description = "Not a library: runs the WGSL of the koukan crates on a GPU (wgpu,
 koukan-util = { path = "../koukan-util", features = ["rng"] }
 koukan-nature = { path = "../koukan-nature", features = ["sky", "water"] }
 koukan-art = { path = "../koukan-art" }
+koukan-color = { path = "../koukan-color" }
 wgpu = { version = "=30.0.2", default-features = false, features = ["std", "parking_lot", "vulkan", "wgsl"] }
 pollster = "=1.0.3"
 
