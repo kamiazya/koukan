@@ -29,6 +29,30 @@ if app assembleKoukanRelease -Psecond > build/second.log 2>&1; then
 fi
 grep -F "2 files found with path 'lib/x86_64/libkoukan_kt.so'" build/second.log || { cat build/second.log; exit 1; }
 
+echo "== the Kotlin API of another version"
+python3 - ../../build/release <<'PY'
+import pathlib
+import sys
+import zipfile
+
+release = pathlib.Path(sys.argv[1])
+old, new = "0.1.0", "9.9.9"
+source, target = release / f"v{old}", release / f"v{new}"
+target.mkdir(exist_ok=True)
+with zipfile.ZipFile(source / f"koukan-kt-{old}.jar") as right, zipfile.ZipFile(target / f"koukan-kt-{new}.jar", "w") as wrong:
+    for entry in right.infolist():
+        data = right.read(entry)
+        if entry.filename == "koukan/Native.class":
+            assert old.encode() in data
+            data = data.replace(old.encode(), new.encode())
+        wrong.writestr(entry, data)
+ivy = (source / f"koukan-kt-{old}.ivy.xml").read_text()
+(target / f"koukan-kt-{new}.ivy.xml").write_text(ivy.replace(f'revision="{old}"', f'revision="{new}"'))
+PY
+app assembleKoukanRelease -PkotlinApi=9.9.9
+cp "$(apk koukan)" build/mixed.apk
+rm -r ../../build/release/v9.9.9
+
 echo "== in an emulator"
 export ANDROID_AVD_HOME=$PWD/build/avd
 mkdir -p "$ANDROID_AVD_HOME"
@@ -60,3 +84,6 @@ right=$(run build/right.apk)
 echo "$right"
 # As on a desktop JVM. The last digits of the moon can depend on the mathematical functions of the system
 [[ $right == "AlmanacDay(sunrise=2026-06-20T19:25:20Z, sunset=2026-06-21T09:59:59Z, moonIllumination=0.46408"*", isSunUpAtStart=false)" ]]
+mixed=$(run build/mixed.apk)
+echo "$mixed"
+[[ $mixed == *"koukan-kt 9.9.9 found the library of version 0.1.0. Use one version of both" ]]

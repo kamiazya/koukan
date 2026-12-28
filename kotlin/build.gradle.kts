@@ -179,5 +179,6 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    systemProperty("koukan.version", version)
     testLogging { events("passed", "failed") }
 }

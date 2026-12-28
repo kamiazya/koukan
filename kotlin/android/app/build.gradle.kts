@@ -46,6 +46,7 @@ val second by tasks.registering(Zip::class) {
 
 dependencies {
     "koukanImplementation"("koukan:koukan-kt-android:0.1.0")
-    // For the mistake that `check.sh` makes
+    // For the two mistakes that `check.sh` makes
     if (providers.gradleProperty("second").isPresent) "koukanImplementation"(files(second))
+    providers.gradleProperty("kotlinApi").orNull?.let { "koukanImplementation"("koukan:koukan-kt:$it") }
 }
