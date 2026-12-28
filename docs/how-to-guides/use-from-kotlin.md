@@ -3,8 +3,11 @@
 This adds the Kotlin bindings to a program for a PC or to an Android app. The program needs neither Rust nor the NDK.
 
 There is no release yet, so nothing can be downloaded: write the files yourself first, with
-`./gradlew release -PsourceCommit=<commit>` in `kotlin/`. For Android, `ANDROID_NDK_HOME` must be set. The names of the
-files may change before the first release.
+`./gradlew release -PsourceCommit=<commit>` in `kotlin/`. The library for Android also needs
+`rustup target add aarch64-linux-android x86_64-linux-android`, and `ANDROID_NDK_HOME`. The names of the files may
+change before the first release.
+
+Your program needs Kotlin 2.3 or later (tried: 2.3.21 and 2.4.21), and Java 17 on a PC.
 
 ## 1. Tell Gradle where the files are
 
@@ -53,7 +56,9 @@ dependencies {
 }
 ```
 
-R8 needs no rules from you: they are in the JAR.
+R8 needs no rules from you: they are in the JAR. CI builds such an app with version 8.13.2 of the Android Gradle plugin
+and `compileSdk` 36. Lint is off in its release build (`lint { checkReleaseBuilds = false }`), because the Lint of that
+version reads Kotlin only up to 2.2.
 
 ## 3. Call it
 
@@ -85,6 +90,7 @@ Gradle does not read `SHA256SUMS`. Let it record the hash of every dependency on
 
 | What you see | Why | What to do |
 |---|---|---|
+| "Module was compiled with an incompatible version of Kotlin" | The Kotlin of your program is older than 2.3 | Update it |
 | `UnsatisfiedLinkError`: "Add koukan-kt-android on Android, or koukan-kt with the classifier …" | The compiled library is not there | Add the dependency that the message names |
 | `UnsatisfiedLinkError`: "koukan-kt … found the library of version …" | The Kotlin API and the library have different versions, for example because another dependency asks for a newer `koukan-kt` | Use one version of both |
 | An Android build stops because two files have the path `lib/…/libkoukan_kt.so` | Two dependencies contain the library | Keep one of them. Do not use `pickFirsts`: it takes one without a look at the version |

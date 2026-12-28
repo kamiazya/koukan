@@ -9,12 +9,12 @@ same, the files come from the sources that you see. This says what must be the s
 | `koukan-kt-<version>-natives-linux-amd64.jar` | Also the folder of koukan, and the revision of the package of GCC |
 | `koukan-kt-android-<version>.aar` | Also the folder of koukan, and the version of the NDK. Not tried on a second computer |
 
-The commit is written in the files, as `Source-Commit` in the manifest.
+The commit is written in the files, as `Source-Commit` in the manifest, with all 40 digits.
 
 - **Rust**: `RUST_VERSION` in `.github/workflows/ci.yml`.
 - **The folder**: CI builds in `/home/runner/work/koukan/koukan`. cargo gives koukan's own crates a hash from their
-  absolute path, and the hash can change the order of the functions in the library. In 8 folders, there were 3 different
-  libraries. The folder where cargo keeps the other crates made no difference.
+  absolute path, and the hash can change the order of the functions in the library. In 8 folders on one computer, there
+  were 3 different libraries. The folder where cargo keeps the other crates made no difference.
 - **GCC**: two of its files become part of the library, with their version as text. To see the version in a library:
   `readelf -p .comment libkoukan_kt.so`.
 - **The NDK**: the one that `ANDROID_NDK_HOME` names in the image of the runner. The log of a run links to the list of
@@ -22,13 +22,17 @@ The commit is written in the files, as `Source-Commit` in the manifest.
 
 ## Build and compare
 
-On Linux x86_64, with that version of Rust and a JDK, get the commit into the folder `/home/runner/work/koukan/koukan`.
-Then, in `kotlin/`:
+On Ubuntu 24.04 (x86_64), with that version of Rust and a JDK, get the commit into the folder `/home/runner/work/koukan/koukan`.
+Then, in `kotlin/`,
+with all 40 digits of the commit:
 
 ```sh
 ./gradlew release -PsourceCommit=<commit>
 cat build/release/v*/SHA256SUMS
 ```
+
+For the AAR, run `rustup target add aarch64-linux-android x86_64-linux-android` and set `ANDROID_NDK_HOME` first.
+Without `ANDROID_NDK_HOME`, it is left out.
 
 CI does the same for each commit of `main`, and prints its `SHA256SUMS` in the log of the job `kotlin`.
 
