@@ -87,7 +87,7 @@ for abi in x86_64 arm64-v8a; do
     echo "$abi: $right"
     # As on a desktop JVM. The last digits of the moon can depend on the mathematical functions of the system
     if [[ $right != "AlmanacDay(sunrise=2026-06-20T19:25:20Z, sunset=2026-06-21T09:59:59Z, moonIllumination=0.46408"*", isSunUpAtStart=false)" ]]; then
-        "$adb" logcat -d | tail -300
+        "$adb" logcat -d | grep "koukan-probe\|koukan-check\|AndroidRuntime"
         for extra in "--ez load true" "--ez load false"; do
             echo "== $extra"
             "$adb" shell am force-stop koukan.check

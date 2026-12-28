@@ -11,6 +11,8 @@ use koukan_util::units::EpochMillis;
 // SAFETY: the name is that of the Kotlin function, and no other function has it
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_koukan_Native_version<'a>(mut env: EnvUnowned<'a>, _: JClass<'a>) -> JString<'a> {
+    #[cfg(target_os = "android")]
+    probe(&mut env);
     env.with_env(|env| env.new_string(env!("CARGO_PKG_VERSION")))
         .resolve::<ThrowRuntimeExAndDefault>()
 }
@@ -53,4 +55,35 @@ pub extern "system" fn Java_koukan_Native_almanac<'a>(
         Ok(array)
     })
     .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+#[cfg(target_os = "android")]
+fn probe(env: &mut EnvUnowned) {
+    #[link(name = "log")]
+    unsafe extern "C" {
+        fn __android_log_write(level: i32, tag: *const std::ffi::c_char, text: *const std::ffi::c_char) -> i32;
+    }
+    let log = |text: String| {
+        let text = std::ffi::CString::new(text).unwrap();
+        // SAFETY: both strings end with 0
+        unsafe { __android_log_write(4, c"koukan-probe".as_ptr(), text.as_ptr()) };
+    };
+    let raw = env.as_raw();
+    // SAFETY: `raw` is the one of this call, and the wider answer only reads the whole register
+    unsafe {
+        let table = &**raw;
+        let check: extern "system" fn(*mut jni::sys::JNIEnv) -> u64 = std::mem::transmute(table.v1_2.ExceptionCheck);
+        log(format!("before: exception {:#x}", check(raw)));
+        log(format!("version {:#x}", (table.v1_1.GetVersion)(raw)));
+        let string = (table.v1_1.NewStringUTF)(raw, c"0.1.0".as_ptr());
+        log(format!("string {string:?}, exception {:#x}", check(raw)));
+    }
+    let _ = env
+        .with_env(|env| -> jni::errors::Result<()> {
+            log(format!("exception_check {}", env.exception_check()));
+            log(format!("get_java_vm {:?}", env.get_java_vm().map(|_| ())));
+            log(format!("new_string {:?}", env.new_string("0.1.0").map(|s| s.as_raw())));
+            Ok(())
+        })
+        .resolve::<ThrowRuntimeExAndDefault>();
 }
