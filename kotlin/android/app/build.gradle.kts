@@ -23,6 +23,8 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+    // The Lint of this version of the plugin reads Kotlin up to 2.2, and there is nothing to find in this app
+    lint { checkReleaseBuilds = false }
     // The same app with and without koukan, to compare the sizes
     flavorDimensions += "library"
     productFlavors {

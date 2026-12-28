@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 app() { ../../gradlew --console=plain -p . "$@"; }
-apk() { echo "build/outputs/apk/$1/release/app-$1-release.apk"; }
+apk() { echo "build/outputs/apk/$1/release/check-$1-release.apk"; }
 tools=$(printf '%s\n' "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
 
 echo "== the app with and without koukan"
