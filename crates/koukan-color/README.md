@@ -59,8 +59,8 @@ palette, and `f32` for many pixels or to follow a shader. Hues are counted in `f
 
 `koukan_art::color` also has OKLab and luma. It is the Rust of a shader (`koukan_art::wgsl::Shader::Color`): `f32` only,
 with the cube root that the shader takes, and negative light becomes 0. Take it to follow that shader, and this crate to
-choose colours. Tests keep the two together: `luma` and `from_oklab` have the same bits as `koukan_color::f32`, and
-`oklab` is within 3e-7, for the colours of the screen that are tried. On a GPU (Mesa lavapipe, a software one), the
+choose colours. Its `luma` and `from_oklab` call `koukan_color::f32`. Its `oklab` has its own formula, and a test keeps
+it within 3e-7 of this crate for the colours of the screen that are tried. On a GPU (Mesa lavapipe, a software one), the
 shader was within 1e-6 of `koukan_color::f64`, and each colour came back from OKLab as the same colour.
 
 ## Numbers that are not finite
@@ -71,8 +71,8 @@ of its lightness. `SPEC.md` has the other cases.
 ## Other implementations
 
 [SPEC.md](SPEC.md) says what is calculated, and [vectors/color.txt](vectors/color.txt) has values to compare with. The
-colour helpers of `koukan-art` (`f32` and WGSL) are separate: they use the same matrices, but take values below 0 as 0 and
-a power for the cube root, so the last bits differ.
+WGSL of `koukan-art` has the same matrices, but takes values below 0 as 0 and a power for the cube root, so the last bits
+differ.
 
 ## License
 

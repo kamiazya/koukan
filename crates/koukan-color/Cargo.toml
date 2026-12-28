@@ -15,10 +15,10 @@ categories = ["graphics"]
 koukan-util = { path = "../koukan-util", features = ["units"] }
 
 [dev-dependencies]
+# Has its own OKLab, that of a shader (tests/art.rs)
+koukan-art = { path = "../koukan-art" }
 # The digest of a grid of colours in the vectors
 koukan-util = { path = "../koukan-util", features = ["digest"] }
-# Has some of the same formulas (tests/art.rs)
-koukan-art = { path = "../koukan-art" }
 
 [lints]
 workspace = true

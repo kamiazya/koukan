@@ -5,8 +5,9 @@
 //! in the WGSL (`f32::powf` with the exponent `0.33333334`), so it is not the exact cube root:
 //! within 3.9e-7 of the exact-cube-root reading per component on the sRGB grid `k / 255`.
 //!
-//! These are the formulas of the shader, for its tests and to follow it on the CPU. To choose colours on the CPU, take
-//! `koukan-color`: it has `f64`, the encoding of sRGB, hues, gamut mapping and contrast.
+//! These functions follow the shader on the CPU, and test it. To choose colours on the CPU, take `koukan-color`: it has
+//! `f64`, the encoding of sRGB, hues, gamut mapping and contrast. [`luma`] and [`from_oklab`] call it. Only [`oklab`] has
+//! its own formula, because `koukan-color` takes the exact cube root and the last bits would differ from before.
 
 #![expect(
     clippy::excessive_precision,
@@ -15,6 +16,7 @@
 )]
 
 use crate::builtin::{dot, fract, max, mix};
+use koukan_color::f32::{LinearRgb, Oklab};
 
 /// Linear sRGB to `OKLab` (`L`, `a`, `b`). Negative LMS values are taken as 0.
 #[must_use]
@@ -35,25 +37,16 @@ pub fn oklab(c: [f32; 3]) -> [f32; 3] {
 /// `OKLab` to linear sRGB, each component at least 0.
 #[must_use]
 pub fn from_oklab(lab: [f32; 3]) -> [f32; 3] {
-    let [x, y, z] = lab;
-    let r = [
-        x + 0.3963377774 * y + 0.2158037573 * z,
-        x - 0.1055613458 * y - 0.0638541728 * z,
-        x - 0.0894841775 * y - 1.2914855480 * z,
-    ];
-    let lms = r.map(|v| v * v * v);
-    [
-        dot(lms, [4.0767416621, -3.3077115913, 0.2309699292]),
-        dot(lms, [-1.2684380046, 2.6097574011, -0.3413193965]),
-        dot(lms, [-0.0041960863, -0.7034186147, 1.7076147010]),
-    ]
-    .map(|v| max(v, 0.0))
+    let [l, a, b] = lab;
+    let LinearRgb { r, g, b } = Oklab { l, a, b }.into();
+    [r, g, b].map(|v| max(v, 0.0))
 }
 
 /// Rec. 709 luma of a linear colour.
 #[must_use]
 pub fn luma(c: [f32; 3]) -> f32 {
-    dot(c, [0.2126, 0.7152, 0.0722])
+    let [r, g, b] = c;
+    LinearRgb { r, g, b }.luminance().0
 }
 
 /// A hash of a point to [0, 1) (Dave Hoskins' `hash12` family: `fract` of products).
