@@ -22,12 +22,31 @@ koukan-util = { git = "https://github.com/kamiazya/koukan", rev = "<commit>", fe
 `kotlin/` has Kotlin bindings, so far for one part: sunrise, sunset and the moon of each day.
 
 ```kotlin
-val days: List<Day> = Day.of(latitude, longitude, firstMidnight, days = 30)
+import koukan.sky.AlmanacDay
+import koukan.sky.Place
+import koukan.sky.almanac // for a java.time.LocalDate
+
+val here = Place(latitude = 40.71, longitude = -74.01)
+val today: AlmanacDay = here.almanac(midnight, nextMidnight) // two kotlin.time.Instant
+val sunrise: Instant? = today.sunrise // null if the sun does not rise that day
+
+// With java.time, the day can be a date in a time zone
+val zone = ZoneId.of("America/New_York")
+val same: AlmanacDay = here.almanac(LocalDate.now(zone), zone)
+val clock: LocalTime? = same.sunrise?.toJavaInstant()?.atZone(zone)?.toLocalTime()
 ```
 
-`./gradlew jar nativesJar` in `kotlin/` (with Rust and a JDK) builds the Kotlin API and the library for
-the computer that builds it. Nothing is published yet: there is no artifact to download, and no build
-for Android. The names may change.
+`./gradlew release -PsourceCommit=<commit>` in `kotlin/` (with Rust and a JDK) writes the files of a release into
+`kotlin/build/release`: the Kotlin API (`koukan-kt`, a JAR), the compiled library for the computer that
+builds it (a JAR with the classifier `natives-linux-amd64` or similar, for tests on a PC), and, if
+`ANDROID_NDK_HOME` is set, the one for Android 8 and later (`koukan-kt-android`, an AAR for arm64-v8a and
+x86_64). With them come the licenses, a description of each module for the `ivy` repositories of Gradle,
+and `SHA256SUMS`. A program that uses these files needs neither Rust nor the NDK. Nothing is published
+yet: there is no artifact to download. The names may change.
+
+An app that has a Rust library of its own can have koukan in it instead of in a second library: its crate
+depends on `kotlin/native`, has the line `pub use koukan_kt as _koukan_kt;` so that the functions stay,
+and is loaded before the first call. The app then needs only the JAR of the Kotlin API.
 
 The crates know nothing of the bindings: `kotlin/native` depends on them, and is not a member of the
 workspace.
@@ -84,8 +103,9 @@ differs by part:
 - The other formulas of `koukan-nature` (sky, water, wind, season, plants, motion): values of a few
   inputs per formula recorded from the code itself (`tests/values.txt`). They show that a value
   changed, not that it is right, and formulas and inputs outside that file can change unnoticed.
-- The Kotlin bindings: that the numbers come through in their places, on a desktop JVM. Android is not
-  tested.
+- The Kotlin bindings: that the numbers come through in their places, what a call allocates, and that
+  the public API is the recorded one (`kotlin/api`), on a desktop JVM. The library for Android is built and
+  looked at, but not run.
 
 The recorded values are fixed data: a change of a formula that changes them must say so and
 record new ones.

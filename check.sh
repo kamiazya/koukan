@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Every check of this repository. Steps: cpu (clippy, tests in the release and debug profiles,
-# each crate with each feature alone), gpu (the WGSL on Mesa lavapipe against the Rust),
-# neg-cpu and neg-gpu (negative controls: the same tests must fail on wrong formulas,
-# negative-controls.sh), and kotlin (the Kotlin bindings).
+# each crate with each feature alone, and the heap-use tests in memory/), gpu (the WGSL on
+# Mesa lavapipe against the Rust), neg-cpu and neg-gpu (negative controls: the same tests
+# must fail on wrong formulas, negative-controls.sh), and kotlin (the Kotlin bindings).
 #
 #   bash check.sh            # every step
 #   bash check.sh cpu        # one step
@@ -31,6 +31,9 @@ cpu() {
     # The debug profile too: the results must not depend on optimization
     cargo test --locked --workspace --all-features --exclude koukan-gpu-check
     cargo doc --locked --no-deps --workspace --all-features
+    # The heap-use tests live in a workspace of their own (memory/Cargo.toml says why).
+    (cd memory && cargo clippy --locked --release --all-targets -- -D warnings)
+    (cd memory && cargo test --locked --release)
 }
 
 gpu() {
@@ -40,7 +43,23 @@ gpu() {
 
 kotlin() {
     (cd kotlin/native && cargo clippy --locked --release --all-targets -- -D warnings)
-    (cd kotlin && ./gradlew --console=plain test)
+    # Without the NDK, the Android library is not built. CI must not leave it out without a word
+    [ -z "${CI:-}" ] || : "${ANDROID_NDK_HOME:?}"
+    if [ -n "${ANDROID_NDK_HOME:-}" ]; then
+        rustup target add aarch64-linux-android x86_64-linux-android
+    fi
+    (cd kotlin && ./gradlew --console=plain check release -PsourceCommit="$(git rev-parse HEAD)")
+    # What is wrong with an Android library shows only on a device, so look at the file: the function of
+    # Kotlin is there, and it can be loaded with memory pages of 16 KB
+    if [ -n "${ANDROID_NDK_HOME:-}" ]; then
+        local readelf="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" so
+        for so in kotlin/native/target/{aarch64,x86_64}-linux-android/release/libkoukan_kt.so; do
+            "$readelf" --dyn-syms "$so" | grep -E 'FUNC +GLOBAL .* Java_koukan_Native_almanac$'
+            "$readelf" -lW "$so" | awk '$1 == "LOAD" { n++; if ($NF != "0x4000") bad = 1 } END { exit bad || !n }'
+        done
+    fi
+    ls -l kotlin/build/release/v*
+    cat kotlin/build/release/v*/SHA256SUMS
 }
 
 for s in "${steps[@]}"; do
