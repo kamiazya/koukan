@@ -105,9 +105,9 @@ jobs:
       - run: bash check.sh neg-gpu
 
   kotlin:
-    name: kotlin (the bindings, on a desktop JVM)
+    name: kotlin (the bindings, on a desktop JVM and in an Android emulator)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -119,6 +119,9 @@ jobs:
       # The JDK is the one of the image; the Gradle wrapper fetches Gradle and checks its digest
       - run: java -version
       - run: bash check.sh kotlin
+      # The emulator needs the virtual machine of the runner
+      - run: sudo chmod 666 /dev/kvm
+      - run: bash kotlin/android/app/check.sh
 
   ci:
     name: ci
