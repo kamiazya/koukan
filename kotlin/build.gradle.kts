@@ -101,7 +101,7 @@ val nativesJar by tasks.registering(Jar::class) {
     val computer = "${System.getProperty("os.name").lowercase().substringBefore(' ')}-${System.getProperty("os.arch")}"
     archiveClassifier = "natives-$computer"
     from(rustNotices) { into("META-INF/koukan") }
-    manifest { attributes("Rust-Version" to rustVersion.get()) }
+    manifest { attributes("Rust-Version" to rustVersion) }
     from("native/target/release/${System.mapLibraryName("koukan_kt")}") { into("koukan/native/$computer") }
 }
 
@@ -132,7 +132,7 @@ val aar by tasks.registering(Jar::class) {
     archiveExtension = "aar"
     destinationDirectory = layout.buildDirectory.dir("libs")
     from("android/AndroidManifest.xml", androidNotices)
-    manifest { attributes("Rust-Version" to rustVersion.get()) }
+    manifest { attributes("Rust-Version" to rustVersion) }
     for ((abi, target, build) in androidBuilds) {
         dependsOn(build)
         from("native/target/$target/release/libkoukan_kt.so") { into("jni/$abi") }
