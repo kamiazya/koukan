@@ -56,7 +56,8 @@ rm -r ../../build/release/v9.9.9
 echo "== in an emulator"
 export ANDROID_AVD_HOME=$PWD/build/avd
 mkdir -p "$ANDROID_AVD_HOME"
-image="system-images;android-34;aosp_atd;x86_64"
+# The images with the APIs of Google can also run libraries for ARM, which they translate
+image="system-images;android-34;google_atd;x86_64"
 "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$image" emulator platform-tools > /dev/null
 echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name koukan --package "$image"
 adb="$ANDROID_HOME/platform-tools/adb"
@@ -67,9 +68,9 @@ trap '"$adb" emu kill || true' EXIT
 timeout 300 "$adb" wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done' ||
     { tail -50 build/emulator.log; exit 1; }
 
-# What the app in $1 writes to the log
+# What the app in $1, installed for the processor $2, writes to the log
 run() {
-    "$adb" install -r "$1" >&2
+    "$adb" install -r --abi "$2" "$1" >&2
     "$adb" logcat -c
     "$adb" shell am start -W -n koukan.check/.MainActivity >&2
     local line
@@ -80,10 +81,14 @@ run() {
     done
     echo "$line"
 }
-right=$(run build/right.apk)
-echo "$right"
-# As on a desktop JVM. The last digits of the moon can depend on the mathematical functions of the system
-[[ $right == "AlmanacDay(sunrise=2026-06-20T19:25:20Z, sunset=2026-06-21T09:59:59Z, moonIllumination=0.46408"*", isSunUpAtStart=false)" ]]
-mixed=$(run build/mixed.apk)
+"$adb" shell getprop ro.product.cpu.abilist
+for abi in x86_64 arm64-v8a; do
+    right=$(run build/right.apk "$abi")
+    echo "$abi: $right"
+    # As on a desktop JVM. The last digits of the moon can depend on the mathematical functions of the system
+    [[ $right == "AlmanacDay(sunrise=2026-06-20T19:25:20Z, sunset=2026-06-21T09:59:59Z, moonIllumination=0.46408"*", isSunUpAtStart=false)" ]]
+    "$adb" shell dumpsys package koukan.check | grep "primaryCpuAbi=$abi"
+done
+mixed=$(run build/mixed.apk x86_64)
 echo "$mixed"
 [[ $mixed == *"koukan-kt 9.9.9 found the library of version 0.1.0. Use one version of both" ]]

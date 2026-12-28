@@ -112,9 +112,9 @@ differs by part:
 - The Kotlin bindings: that the numbers come through in their places, what a call allocates, and that
   the public API is the recorded one (`kotlin/api`), on a desktop JVM. For Android, a small app
   (`kotlin/android/app`, not a part of a release) uses the files of a release: shrunk with R8, it gives the almanac
-  of one day in an emulator (x86_64), and names both versions if the Kotlin API is of another one. No device is
-  tested, and the Android library for arm64 is not run. CI runs the tests of the crates (without the GPU) and of the
-  bindings also on Linux on an ARM processor.
+  of one day in an emulator (x86_64), and names both versions if the Kotlin API is of another one. The emulator also
+  runs the library for arm64, translated for x86_64. No device is tested. CI runs the tests of the crates
+  (without the GPU) and of the bindings also on Linux on an ARM processor.
 
 The recorded values are fixed data: a change of a formula that changes them must say so and
 record new ones.
