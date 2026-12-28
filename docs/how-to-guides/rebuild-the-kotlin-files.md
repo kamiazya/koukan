@@ -11,7 +11,8 @@ same, the files come from the sources that you see. This says what must be the s
 
 The commit is written in the files, as `Source-Commit` in the manifest, with all 40 digits.
 
-- **Rust**: `RUST_VERSION` of the job `kotlin` in `.github/workflows/ci.yml`.
+- **Rust**: `Rust-Version` in the manifest of the two files with a library (the `-natives-` one and the AAR). CI takes it
+  from `RUST_VERSION` of the job `kotlin` in `.github/workflows/ci.yml`.
 - **The folder**: CI builds in `/home/runner/work/koukan/koukan`. cargo gives koukan's own crates a hash from their
   absolute path, and the hash can change the order of the functions in the library. In 8 folders on one computer, there
   were 3 different libraries. The folder where cargo keeps the other crates made no difference.
