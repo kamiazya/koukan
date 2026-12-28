@@ -1,5 +1,5 @@
-// A small app that uses the files of a release, for `check.sh`. It is not part of a release, and the Android Gradle
-// plugin is a dependency of this build alone.
+// A small app that uses the files of a release, for `check.sh` and to check a device by hand: it shows what it found. It
+// is not part of a release, and the Android Gradle plugin is a dependency of this build alone.
 plugins {
     id("com.android.application") version "8.13.2"
 }
@@ -10,7 +10,10 @@ android {
     defaultConfig {
         minSdk = 26
         targetSdk = 36
+        versionName = "0.1.0"
+        buildConfigField("String", "COMMIT", "\"${providers.gradleProperty("sourceCommit").getOrElse("unknown")}\"")
     }
+    buildFeatures { buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -19,7 +22,7 @@ android {
         release {
             // Without the rules of the plugin, which keep native methods too: those of koukan must be enough
             isMinifyEnabled = true
-            // Only for the emulator
+            // Of the computer that builds it: Android takes an app from another one only after the first is removed
             signingConfig = signingConfigs.getByName("debug")
         }
     }

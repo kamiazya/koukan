@@ -10,7 +10,8 @@ apk() { echo "build/outputs/apk/$1/release/check-$1-release.apk"; }
 tools=$(printf '%s\n' "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
 
 echo "== the app with and without koukan"
-app assembleRelease
+commit=$(unzip -p ../../build/release/v0.1.0/koukan-kt-0.1.0.jar META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Source-Commit: //p')
+app assembleRelease -PsourceCommit="$commit"
 for flavor in without koukan; do
     stat -c '%s bytes: %n' "$(apk $flavor)"
 done
@@ -72,18 +73,20 @@ run() {
     "$adb" install -r "$1" >&2
     "$adb" logcat -c
     "$adb" shell am start -W -n koukan.check/.MainActivity >&2
-    local line
-    for _ in $(seq 30); do
-        line=$("$adb" logcat -d -v raw -s koukan-check | grep -v '^-' || true)
-        [ -z "$line" ] || break
+    local lines
+    for _ in $(seq 120); do
+        lines=$("$adb" logcat -d -v raw -s koukan-check | grep -v '^-' || true)
+        [[ $lines != *"device: "* ]] || break # the last line
         sleep 1
     done
-    echo "$line"
+    echo "$lines"
 }
 right=$(run build/right.apk)
 echo "$right"
-# As on a desktop JVM. The last digits of the moon can depend on the mathematical functions of the system
-[[ $right == "AlmanacDay(sunrise=2026-06-20T19:25:20Z, sunset=2026-06-21T09:59:59Z, moonIllumination=0.46408"*", isSunUpAtStart=false)" ]]
+[[ $right == "result: passed (5 of 5)"* ]]
+[[ $right == *"koukan: 0.1.0, commit $commit"* ]]
+[[ $right == *"library: x86_64, processor: x86_64"* ]]
 mixed=$(run build/mixed.apk)
 echo "$mixed"
-[[ $mixed == *"koukan-kt 9.9.9 found the library of version 0.1.0. Use one version of both" ]]
+[[ $mixed == "result: FAILED (0 of 5)"* ]]
+[[ $mixed == *"koukan-kt 9.9.9 found the library of version 0.1.0. Use one version of both"* ]]

@@ -1,27 +1,62 @@
 package koukan.check;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
+import android.system.Os;
 import android.util.Log;
-import java.time.LocalDate;
-import java.time.ZoneId;
-import koukan.sky.AlmanacDay;
-import koukan.sky.JavaTimeKt;
-import koukan.sky.Place;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import java.io.File;
 
-/** Writes the almanac of a day to the log, or why there is none. */
+/**
+ * Checks the library on this device, and shows a report that can be read and shared without a computer. The app has no
+ * permission for the network: a report leaves the device only if somebody shares it.
+ */
 public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        String result;
-        try {
-            Place tokyo = new Place(35.68, 139.77);
-            AlmanacDay day = JavaTimeKt.almanac(tokyo, LocalDate.of(2026, 6, 21), ZoneId.of("Asia/Tokyo"));
-            result = day.toString();
-        } catch (Throwable e) {
-            result = e.toString();
-        }
-        Log.i("koukan-check", result);
+        TextView text = new TextView(this);
+        text.setText("Checking...");
+        text.setTextIsSelectable(true);
+        Button share = new Button(this);
+        share.setText("Share this report");
+        share.setEnabled(false);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.addView(share);
+        page.addView(text);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFitsSystemWindows(true); // below the bars of the system
+        scroll.addView(page);
+        setContentView(scroll);
+
+        new Thread(() -> {
+            String report = report();
+            for (String line : report.split("\n")) Log.i("koukan-check", line);
+            runOnUiThread(() -> {
+                text.setText(report);
+                share.setOnClickListener(view -> startActivity(Intent.createChooser(
+                    new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report), null)));
+                share.setEnabled(true);
+            });
+        }).start();
+    }
+
+    private String report() {
+        // Where Android looks for the libraries: its name is that of the processor they are for
+        String library = new File(getApplicationInfo().nativeLibraryDir).getName();
+        String processor = Os.uname().machine;
+        // On a processor of another kind, Android translates the library
+        boolean same = library.equals(processor) || library.equals("arm64") && processor.equals("aarch64");
+        return Checks.run()
+            + "koukan: " + BuildConfig.VERSION_NAME + ", commit " + BuildConfig.COMMIT + "\n"
+            + "library: " + library + ", processor: " + processor + (same ? "" : " (translated)") + "\n"
+            + "Android: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\n"
+            + "device: " + Build.MANUFACTURER + " " + Build.MODEL + "\n";
     }
 }
