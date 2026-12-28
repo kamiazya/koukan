@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-U=crates/koukan-util/src N=crates/koukan-nature/src A=crates/koukan-art/src
+U=crates/koukan-util/src N=crates/koukan-nature/src A=crates/koukan-art/src C=crates/koukan-color/src
 K=crates/koukan-nature/shaders/sky
 
 # name | file | sed expression | crate | test file, or lib for the unit tests | the tests that must fail
@@ -64,6 +64,24 @@ cpu_controls=(
     "pigment-body-floor|$A/pigment.rs|/^pub fn pg_body(/,/^}/s/1e-4/2e-4/|koukan-art|vectors|pigment"
     "pigment-body-stable-guard|$A/pigment.rs|/^fn refl_stable/,/^}/s/q < 0.0/q < -3.0/|koukan-art|vectors|pigment"
     "pigment-km-stable-root|$A/pigment.rs|/^fn refl_stable/,/^}/s/(q + 2.0)/(q + 2.01)/|koukan-art|vectors|pigment"
+    "screen-decode-end|$C/lib.rs|s/v <= 0.04045/v <= 0.0406/|koukan-color|independent|the_transfer_of_srgb"
+    "screen-encode-power|$C/lib.rs|s,powf(1.0 / 2.4),powf(1.0 / 2.41),|koukan-color|independent|the_transfer_of_srgb"
+    "screen-encode-round|$C/lib.rs|s/\* 255.0 + 0.5)/* 255.0)/|koukan-color|vectors|a_grid_of_oklch colors_to_oklch_and_luminance oklch_to_colors"
+    "screen-oklab-coef|$C/lib.rs|s/0.7936177850/0.7936277850/|koukan-color|independent|distances_by_hand oklab_and_luminance_agree_with_css_color_4 oklab_outside_the_gamut"
+    "screen-oklab-back-coef|$C/lib.rs|s/2.6097574011/2.6097674011/|koukan-color|independent|oklab_and_luminance_agree_with_css_color_4"
+    "screen-cbrt-sign|$C/lib.rs|s/map(\$module::cbrt)/map(\$module::abs).map(\$module::cbrt)/|koukan-color|independent|oklab_outside_the_gamut"
+    "screen-luminance-weight|$C/lib.rs|s/0.7152 \* self.g + 0.0722/0.7142 * self.g + 0.0732/|koukan-color|independent|oklab_and_luminance_agree_with_css_color_4"
+    "screen-contrast-flare|$C/lib.rs|s/max(other.0) + 0.05/max(other.0) + 0.04/|koukan-color|independent|contrasts_of_wcag numbers_that_are_nan"
+    "screen-distance|$C/lib.rs|s/(l \* l + a \* a + b \* b)/(l * l + a * a - b * b)/|koukan-color|independent|distances_by_hand"
+    "screen-gamut-slack|$C/lib.rs|s/(-1e-4..=1.0 + 1e-4)/(0.0..=1.0)/|koukan-color|independent|the_gamut"
+    "screen-gamut-high|$C/lib.rs|s/c: low, ..self/c: high, ..self/|koukan-color|independent|colors_that_are_not_finite the_gamut"
+    "screen-gamut-steps|$C/lib.rs|s/for _ in 0..24/for _ in 0..12/|koukan-color|vectors|a_grid_of_oklch oklch_to_colors"
+    "screen-hue-turn|$C/lib.rs|s/if h < 360.0 { h } else { 0.0 }/h/|koukan-color|independent|hues_are_below_a_full_turn"
+    "screen-hue-infinite|$C/lib.rs|s/if !self.h.is_finite()/if self.h.0.is_nan()/|koukan-color|independent|colors_that_are_not_finite"
+    "hues-circle|$C/hue.rs|s/d.min(bins - d)/d/|koukan-color|independent|hues_counted_by_hand"
+    "hues-order|$C/hue.rs|s/self.chroma\[b\].total_cmp(&self.chroma\[a\])/self.count[b].cmp(\&self.count[a])/|koukan-color|independent|hues_counted_by_hand hues_of_colors_that_are_not_finite"
+    "hues-twice|$C/hue.rs|s/(2 \* each_side + 1).min(bins)/(2 * each_side + 1)/|koukan-color|independent|hues_counted_by_hand"
+    "hues-share|$C/hue.rs|s/all.colors += 1;/all.colors += u64::from(color.c >= chromatic.min_chroma);/|koukan-color|independent|hues_counted_by_hand"
 )
 
 UG=crates/koukan-util/shaders NG=crates/koukan-nature/shaders/plain AG=crates/koukan-art/shaders

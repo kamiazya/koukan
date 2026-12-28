@@ -720,6 +720,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "koukan-color"
+version = "0.1.0"
+dependencies = [
+ "koukan-util",
+]
+
+[[package]]
 name = "koukan-gpu-check"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,22 @@
+[package]
+name = "koukan-color"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Colour spaces of the screen: sRGB, OKLab and OKLCH, gamut mapping, luminance and contrast, and the main hues of a picture"
+readme = "README.md"
+keywords = ["color", "oklab", "oklch", "srgb", "contrast"]
+categories = ["graphics"]
+
+[dependencies]
+# The angle types
+koukan-util = { path = "../koukan-util", features = ["units"] }
+
+[dev-dependencies]
+# The digest of a grid of colours in the vectors
+koukan-util = { path = "../koukan-util", features = ["digest"] }
+
+[lints]
+workspace = true

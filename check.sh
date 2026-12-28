@@ -27,6 +27,7 @@ cpu() {
     for f in "" grading framing painting wesl; do
         cargo clippy --locked --release -p koukan-art ${f:+--features "$f"} --all-targets -- -D warnings
     done
+    cargo clippy --locked --release -p koukan-color --all-targets -- -D warnings
     cargo test --locked --release --workspace --all-features --exclude koukan-gpu-check
     # The debug profile too: the results must not depend on optimization
     cargo test --locked --workspace --all-features --exclude koukan-gpu-check
