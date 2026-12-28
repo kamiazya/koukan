@@ -9,7 +9,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # Only the runs of a pull request share a group, so a new push to it cancels the run of the old commit. Every other run
+  # (main, by hand) has a group of its own: a shared group would also replace a run still waiting, and leave a commit of
+  # main unchecked.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
