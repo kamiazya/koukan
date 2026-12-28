@@ -42,9 +42,10 @@ class NativeTest {
     // The class as it is in another version. The library that it finds is still the one of this version
     @Test
     fun libraryOfAnotherVersion() {
+        val version = System.getProperty("koukan.version") // of build.gradle.kts
         val name = Native::class.java.name
         val bytes = Native::class.java.getResource("Native.class")!!.readBytes().toString(Charsets.ISO_8859_1)
-        val other = bytes.replace("0.1.0", "9.9.9").toByteArray(Charsets.ISO_8859_1)
+        val other = bytes.replace(version, "9.9.9").toByteArray(Charsets.ISO_8859_1)
         val loader =
             object : ClassLoader(Native::class.java.classLoader) {
                 override fun loadClass(asked: String, resolve: Boolean): Class<*> =
@@ -52,7 +53,7 @@ class NativeTest {
                     else super.loadClass(asked, resolve)
             }
         val error = assertFailsWith<UnsatisfiedLinkError> { Class.forName(name, true, loader) }
-        assertEquals("koukan-kt 9.9.9 found the library of version 0.1.0. Use one version of both", error.message)
+        assertEquals("koukan-kt 9.9.9 found the library of version $version. Use one version of both", error.message)
     }
 
     // The bytes on the heap of the JVM do not depend on the speed of the computer. The library adds the array of its

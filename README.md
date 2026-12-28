@@ -46,7 +46,8 @@ yet: there is no artifact to download. The names may change.
 
 An app that has a Rust library of its own can have koukan in it instead of in a second library: its crate
 depends on `kotlin/native`, has the line `pub use koukan_kt as _koukan_kt;` so that the functions stay,
-and is loaded before the first call. The app then needs only the JAR of the Kotlin API.
+and is loaded before the first call. The app then needs only the JAR of the Kotlin API, of the same version
+as `kotlin/native`: a call with a library of another version fails, and names both versions.
 
 The crates know nothing of the bindings: `kotlin/native` depends on them, and is not a member of the
 workspace.

@@ -16,7 +16,7 @@ internal object Native {
         }
     }
 
-    /** The version of the library. It has no arguments, so a library of any version can answer. */
+    /** The version of the library. It has no arguments, so it is safe to ask a library of any version. */
     @JvmStatic private external fun version(): String
 
     @JvmStatic external fun almanac(latitude: Double, longitude: Double, midnights: LongArray, ends: LongArray): FloatArray
@@ -53,6 +53,6 @@ internal object Native {
 
     private const val NAME = "koukan_kt"
 
-    // The version of native/Cargo.toml. If they differ, no test can load the library
+    // Also in native/Cargo.toml and build.gradle.kts. If they differ, the tests fail
     private const val VERSION = "0.1.0"
 }
