@@ -108,6 +108,10 @@ jobs:
     name: kotlin (the bindings, on a desktop JVM and in an Android emulator)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      # Before 1.99, Rust can misread a `bool` that Android gives back to the library for arm64
+      # (https://github.com/rust-lang/rust/issues/159244)
+      RUST_VERSION: 1.99.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
