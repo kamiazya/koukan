@@ -44,6 +44,8 @@ gpu() {
 
 kotlin() {
     (cd kotlin/native && cargo clippy --locked --release --all-targets -- -D warnings)
+    local first
+    first=$(mktemp)
     # Without the NDK, the Android library is not built. CI must not leave it out without a word
     [ -z "${CI:-}" ] || : "${ANDROID_NDK_HOME:?}"
     if [ -n "${ANDROID_NDK_HOME:-}" ]; then
@@ -59,8 +61,15 @@ kotlin() {
                 "$readelf" --dyn-syms "$so" | grep -E "FUNC +GLOBAL .* Java_koukan_Native_$f\$"
             done
             "$readelf" -lW "$so" | awk '$1 == "LOAD" { n++; if ($NF != "0x4000") bad = 1 } END { exit bad || !n }'
+            # Every Android has these. Another library, such as the one of C++, would have to come with the app
+            "$readelf" -dW "$so" | awk '/NEEDED/ { n++; print; if ($NF !~ /^\[lib(c|dl|m)\.so\]$/) bad = 1 } END { exit bad || !n }'
         done
     fi
+    # The same commit gives the same files, also without anything from the first build
+    cp kotlin/build/release/v*/SHA256SUMS "$first"
+    rm -r kotlin/build kotlin/native/target
+    (cd kotlin && ./gradlew --console=plain --no-build-cache release -PsourceCommit="$(git rev-parse HEAD)")
+    diff "$first" kotlin/build/release/v*/SHA256SUMS
     ls -l kotlin/build/release/v*
     cat kotlin/build/release/v*/SHA256SUMS
 }

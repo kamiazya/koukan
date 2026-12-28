@@ -35,7 +35,8 @@ cat build/release/v*/SHA256SUMS
 For the AAR, run `rustup target add aarch64-linux-android x86_64-linux-android` and set `ANDROID_NDK_HOME` first.
 Without `ANDROID_NDK_HOME`, it is left out.
 
-CI does the same for each commit of `main`, and prints its `SHA256SUMS` in the log of the job `kotlin`.
+CI does the same for each commit of `main`, and prints its `SHA256SUMS` in the log of the job `kotlin`. It builds the
+files twice, the second time from nothing, and fails if one of them differs.
 
 ## What was tried
 
