@@ -105,8 +105,9 @@ differs by part:
   inputs per formula recorded from the code itself (`tests/values.txt`). They show that a value
   changed, not that it is right, and formulas and inputs outside that file can change unnoticed.
 - The Kotlin bindings: that the numbers come through in their places, what a call allocates, and that
-  the public API is the recorded one (`kotlin/api`), on a desktop JVM. The library for Android is built and
-  looked at, but not run.
+  the public API is the recorded one (`kotlin/api`), on a desktop JVM. For Android, a small app
+  (`kotlin/android/app`, not a part of a release) uses the files of a release: shrunk with R8, it gives the almanac
+  of one day in an emulator (x86_64). No device is tested, and the library for arm64 is not run.
 
 The recorded values are fixed data: a change of a formula that changes them must say so and
 record new ones.
