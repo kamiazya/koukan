@@ -46,6 +46,7 @@ cpu_controls=(
     "color-oklab-coef|$A/color.rs|s/2.4285922050/2.4285932050/|koukan-art|vectors|color pond"
     "color-floor|$A/lib.rs|s/x - x.floor()/x - x.trunc()/|koukan-art|vectors|color marks pond print"
     "color-cbrt|$A/color.rs|s,powf(1.0 / 3.0),powf(1.0 / 3.0001),|koukan-art|vectors|color pond"
+    "color-dot-order|$A/lib.rs|s/(x\[0\] \* y\[0\] + x\[1\] \* y\[1\]) + x\[2\] \* y\[2\]/x[0] * y[0] + (x[1] * y[1] + x[2] * y[2])/|koukan-color|art|the_formulas_of_koukan_art"
     "color-luma-order|$C/lib.rs|s/0.2126 \* self.r + 0.7152 \* self.g + 0.0722 \* self.b/0.2126 * self.r + (0.7152 * self.g + 0.0722 * self.b)/|koukan-art|vectors|color"
     "brush-entry|$A/brush.rs|s/1.0 + 0.08/1.0 + 0.09/|koukan-art|vectors|brush"
     "brush-lift|$A/brush.rs|s/mix(0.5, 0.05, speed)/mix(0.5, 0.06, speed)/|koukan-art|vectors|brush marks"
