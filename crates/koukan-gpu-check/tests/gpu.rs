@@ -673,3 +673,57 @@ fn sumi_far_outside_the_range_is_finite() {
     );
     assert!(worst <= SUMI_FAR, "{worst:e}");
 }
+
+// Measured as above, against `f64`, and rounded up
+const SCREEN_OKLAB: f64 = 1e-6;
+const SCREEN_LUMA: f64 = 5e-7;
+
+/// The colours of the screen (every fifth value of each channel): `OKLab` and luma of the WGSL against the `f64` of
+/// `koukan-color`, an implementation of its own. Back from `OKLab` it is the same colour of the screen.
+#[test]
+fn colors_of_the_screen_agree_with_koukan_color() {
+    use koukan_color::{Srgb8, f32 as single, f64 as double};
+    let g = gpu();
+    let steps = || (0..=255u8).step_by(5);
+    let colors: Vec<Srgb8> = steps()
+        .flat_map(|r| steps().flat_map(move |g| steps().map(move |b| Srgb8 { r, g, b })))
+        .collect();
+    let input: Vec<f32> = colors
+        .iter()
+        .map(|&c| single::LinearRgb::from(c))
+        .flat_map(|c| [c.r, c.g, c.b])
+        .collect();
+    let out = g.run(
+        &koukan_art::wgsl::compose(&[koukan_art::wgsl::Shader::Color]),
+        "let c = vec3(f(3u*i), f(3u*i+1u), f(3u*i+2u)); let l = oklab(c); let d = from_oklab(l);
+    put(7u*i, l.x); put(7u*i+1u, l.y); put(7u*i+2u, l.z); put(7u*i+3u, luma(c));
+    put(7u*i+4u, d.x); put(7u*i+5u, d.y); put(7u*i+6u, d.z);",
+        &bits(&input),
+        colors.len(),
+        colors.len() * 7,
+    );
+    let (mut oklab, mut luma, mut others) = (0.0f64, 0.0f64, 0);
+    for (&color, got) in colors.iter().zip(out.chunks_exact(7)) {
+        let got: Vec<f32> = got.iter().map(|&w| f32::from_bits(w)).collect();
+        assert!(got.iter().all(|v| v.is_finite()), "not finite: {color:?}, {got:?}");
+        let want = double::Oklab::from(color);
+        for (&got, want) in got.iter().zip([want.l, want.a, want.b]) {
+            oklab = oklab.max((f64::from(got) - want).abs());
+        }
+        luma = luma.max((f64::from(got[3]) - double::LinearRgb::from(color).luminance().0).abs());
+        let back = single::LinearRgb {
+            r: got[4],
+            g: got[5],
+            b: got[6],
+        };
+        others += usize::from(back.to_srgb8() != color);
+    }
+    println!(
+        "colors of the screen: {}, largest difference of oklab {oklab:e}, of luma {luma:e}; {others} come back as another",
+        colors.len()
+    );
+    assert!(
+        oklab <= SCREEN_OKLAB && luma <= SCREEN_LUMA && others == 0,
+        "beyond the tolerance: oklab {oklab:e}, luma {luma:e}, others {others}"
+    );
+}

@@ -17,6 +17,8 @@ koukan-util = { path = "../koukan-util", features = ["units"] }
 [dev-dependencies]
 # The digest of a grid of colours in the vectors
 koukan-util = { path = "../koukan-util", features = ["digest"] }
+# Has some of the same formulas (tests/art.rs)
+koukan-art = { path = "../koukan-art" }
 
 [lints]
 workspace = true
