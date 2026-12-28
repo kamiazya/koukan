@@ -22,6 +22,8 @@ use koukan_util::units::Degrees64;
 use std::{num::NonZeroU16, ops::RangeInclusive};
 
 /// The colours whose hue counts: grey, nearly black and nearly white ones have no clear hue. The limits count too.
+///
+/// A closed set of settings: no field will be added, so it can be written out in full.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChromaticRange {
     pub min_chroma: f64,
@@ -30,6 +32,8 @@ pub struct ChromaticRange {
 
 /// How [`HueHistogram::main_hues`] keeps hues apart and what it takes together. One bin is 360 degrees divided by the
 /// number of bins.
+///
+/// A closed set of settings: no field will be added, so it can be written out in full.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MainHueOptions {
     /// A main hue is at least this many bins away from every stronger one. With 0 or 1, every bin with a colour is a main

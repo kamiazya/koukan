@@ -19,9 +19,12 @@ fn mul(m: [[f64; 3]; 3], v: [f64; 3]) -> [f64; 3] {
     m.map(|r| r[0] * v[0] + r[1] * v[1] + r[2] * v[2])
 }
 
-// Linear sRGB to XYZ, XYZ to LMS, LMS to OKLab. From the sample code of CSS Color Module Level 4,
-// css-color-4/conversions.js in https://github.com/w3c/csswg-drafts (read on 2026-12-28), which is under the W3C Software
-// and Document License. They go through XYZ and have other digits than the matrices of the crate.
+// Linear sRGB to XYZ, XYZ to LMS, LMS to OKLab. They go through XYZ and have other digits than the matrices of the crate.
+//
+// This software includes material copied from or derived from the sample code of CSS Color Module Level 4,
+// https://github.com/w3c/csswg-drafts/blob/main/css-color-4/conversions.js (read on 2026-12-28). Copyright (c) W3C®
+// (MIT, ERCIM, Keio, Beihang). W3C Software and Document License (LICENSES/W3C-20150513.txt at the root of the
+// repository). Changed: three matrices copied and rewritten as Rust constants.
 const RGB_TO_XYZ: [[f64; 3]; 3] = [
     [506752.0 / 1228815.0, 87881.0 / 245763.0, 12673.0 / 70218.0],
     [87098.0 / 409605.0, 175762.0 / 245763.0, 12673.0 / 175545.0],
@@ -187,6 +190,13 @@ fn the_gamut() {
     assert_eq!((to.l, to.h), (from.l, from.h));
     assert!(LinearRgb::from(to).is_in_gamut());
     assert!(!LinearRgb::from(Oklch { c: to.c + 1e-6, ..to }).is_in_gamut());
+    // Where the gamut is left and entered again, the chroma found need not be the largest one
+    let twice = Oklch {
+        l: 0.345,
+        c: 0.4,
+        h: Degrees64(264.0),
+    };
+    assert!(twice.to_gamut().c < 0.21 && LinearRgb::from(Oklch { c: 0.2394, ..twice }).is_in_gamut());
     // Within the gamut nothing changes
     let shown = Oklch { c: 0.05, ..from };
     assert_eq!(shown.to_gamut(), shown);
@@ -256,6 +266,8 @@ fn hues_counted_by_hand() {
         ),
         [33, 0]
     );
+    // Just below 0, the remainder of the division by 360 rounds up to 360: still the first bin
+    assert_eq!(bins(&histogram(&[(0.5, 0.1, -1e-20)]), 1), [0]);
     assert!(bins(&histogram(&[]), 3).is_empty());
 }
 
@@ -293,6 +305,48 @@ fn colors_that_are_not_finite() {
     assert_eq!(rgb.to_srgb8(), Srgb8 { r: 0, g: 255, b: 0 });
     for bad in NOT_FINITE {
         assert!(!LinearRgb { r: 0.5, g: bad, b: 0.5 }.is_in_gamut());
+    }
+}
+
+// The ends of the lightness, as the documentation gives them
+#[test]
+fn lightness_outside_0_to_1() {
+    let grey = |l| {
+        Oklch {
+            l,
+            c: 0.0,
+            h: Degrees64(0.0),
+        }
+        .to_srgb8()
+        .to_argb()
+    };
+    assert_eq!(
+        [-1e103, -0.05, 1.05, 1e102, 1e103].map(grey),
+        [0xff00_0000, 0xff00_0000, !0, !0, 0xff00_0000]
+    );
+    let grey = |l| {
+        single::Oklch {
+            l,
+            c: 0.0,
+            h: koukan_util::units::Degrees(0.0),
+        }
+        .to_srgb8()
+        .to_argb()
+    };
+    assert_eq!([1e12, 1e13].map(grey), [!0, 0xff00_0000]);
+    // A little below 0 some chroma is still within the slack of the gamut
+    for h in 0..360 {
+        let to = |l| {
+            Oklch {
+                l,
+                c: 0.4,
+                h: Degrees64(h.into()),
+            }
+            .to_gamut()
+        };
+        assert!(to(-0.04).c > 0.0 && to(-0.047).c == 0.0 && to(1.001).c == 0.0, "{h}");
+        let Srgb8 { r, g, b } = to(-0.04).to_srgb8();
+        assert!(r.max(g).max(b) <= 3, "{h}");
     }
 }
 

@@ -19,8 +19,11 @@ What every implementation of koukan-color computes. The Rust is the reference; `
    a half rounded up.
 3. **To OKLab**: matrix, cube root, matrix. The cube root keeps the sign.
 4. **Into the gamut**: a linear colour is shown if each component is within -1e-4 to 1 + 1e-4. If an OKLCH colour is not
-   shown, its chroma is replaced by the low end of 24 halvings of 0 to `c`; lightness and hue stay. A colour that is not
-   shown even as grey (lightness below 0 or above 1) becomes black or white by the clamp of the encoding.
+   shown, its chroma is replaced by the low end of 24 halvings of 0 to `c`; lightness and hue stay. This is a chroma that
+   can be shown, but not always the largest one: some hues leave the gamut and enter it again (`l` 0.345, `h` 264 and `c`
+   0.4 give 0.203, though 0.2394 can be shown too). If no chroma tried is shown it becomes 0, and the encoding clamps the
+   colour to white (lightness above 1) or black (below 0). Down to a lightness of about -0.046 the slack leaves some
+   chroma, and the colour is black or a few steps from it.
 5. **Relative luminance and contrast**: those of WCAG 2.2, from linear values: `0.2126 r + 0.7152 g + 0.0722 b`, and
    `(lighter + 0.05) / (darker + 0.05)`.
 6. **Distance in OKLab**: the root of the sum of the squares of the three differences.
@@ -32,13 +35,14 @@ What every implementation of koukan-color computes. The Rust is the reference; `
 
 What an application does with the colours (limits for grey, roles, themes, which hue to use) is not part of this.
 
-## Numbers that are not finite
+## Numbers that are not finite, or overflow
 
 No input is an error.
 
 | Input | Result |
 |---|---|
 | OKLCH to a packed colour, lightness NaN or infinite | Black |
+| OKLCH to a packed colour, lightness so large that its cube overflows in the matrices (from about 1e103 in 64 bits, 1e13 in 32 bits) | Black |
 | OKLCH to a packed colour, chroma or hue NaN or infinite | The grey of the lightness |
 | Linear to a packed colour | Component by component: NaN is 0, an infinity is clamped |
 | In gamut? | No, if a component is NaN or infinite |

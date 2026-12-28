@@ -9,13 +9,13 @@ koukan is AGPL-3.0-only. The parts below come from, or closely follow, work by o
 | `crates/koukan-art/src/grading.rs` | Google Filament 1.77, `ColorGrading.cpp`, `ColorSpaceUtils.h`, `PostProcessManager.cpp` and `inline_vignette.fs`. Copyright (C) The Android Open Source Project | Apache License 2.0 ([text](LICENSES/Apache-2.0.txt)) |
 | `crates/koukan-art`: `hash21` | David Hoskins, "Hash without Sine" (the same form and constants) | MIT ([text](LICENSES/MIT-Hoskins.txt)) |
 | `crates/koukan-color/src/lib.rs`: the matrices of OKLab | Björn Ottosson, `ok_color.h` (the same constants). Copyright (c) 2021 Björn Ottosson | MIT ([text](LICENSES/MIT-Ottosson.txt)) |
+| `crates/koukan-color/tests/independent.rs`: the matrices `RGB_TO_XYZ`, `XYZ_TO_LMS` and `LMS_TO_LAB` | The sample code of CSS Color Module Level 4, [`css-color-4/conversions.js`](https://github.com/w3c/csswg-drafts/blob/main/css-color-4/conversions.js), read on 2026-12-28. Changed: three matrices copied and rewritten as Rust constants. Copyright (c) W3C® (MIT, ERCIM, Keio, Beihang) | W3C Software and Document License, version of 2015-05-13 ([text](LICENSES/W3C-20150513.txt)) |
 | `kotlin/gradlew`, `kotlin/gradlew.bat`, `kotlin/gradle/wrapper/gradle-wrapper.jar` | The Gradle wrapper 8.14.3, unchanged | Apache License 2.0 ([text](LICENSES/Apache-2.0.txt)) |
 
 ## Algorithms and data
 
 - Random numbers and hashes in `koukan-util`: the authors are named in `src/rng.rs` and `src/digest.rs`.
 - OKLab: Björn Ottosson (2020).
-- The colour matrices in the tests of `koukan-color` (`tests/independent.rs`): the sample code of CSS Color Module Level 4 (`css-color-4/conversions.js` in <https://github.com/w3c/csswg-drafts>), which is under the W3C Software and Document License.
 - The transfer curve of sRGB: IEC 61966-2-1. Relative luminance and contrast ratio: WCAG 2.2 (W3C).
 - `dome_hash` in `koukan-nature` uses the mixing steps and constants of `pcg2d` (Mark Jarzynski and Marc Olano, "Hash Functions for GPU Rendering", Journal of Computer Graphics Techniques 9(3), 2020). We found no license terms for the code in the paper.
 - `star_hash` in `koukan-nature` is a one-line hash (`fract(sin(dot(...)))`) in wide use; its first author is not known to us.

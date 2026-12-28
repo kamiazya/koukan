@@ -247,9 +247,11 @@ macro_rules! precision {
             }
 
             impl Oklch {
-                /// The colour with the same lightness and hue and the largest chroma, up to this one, that the screen can
-                /// show ([`LinearRgb::is_in_gamut`]), found by 24 halvings. A lightness below 0 or above 1 stays, with a
-                /// chroma of 0. Without a finite chroma and hue it is the grey of the lightness.
+                /// The colour itself if the screen can show it ([`LinearRgb::is_in_gamut`]). Else the same lightness and hue
+                /// with a lower chroma that the screen can show, found by 24 halvings: where the gamut ends, or one of the
+                /// ends if a hue leaves the gamut and enters it again, so not always the largest chroma. If no chroma
+                /// tried can be shown, as for a lightness well below 0 or above 1, the lightness stays and the chroma is 0.
+                /// Without a finite chroma and hue it is the grey of the lightness.
                 #[must_use]
                 pub fn to_gamut(self) -> Self {
                     if !self.h.is_finite() {
@@ -267,9 +269,10 @@ macro_rules! precision {
                     Self { c: low, ..self }
                 }
 
-                /// The colour of the screen, after [`Self::to_gamut`]. Black for a lightness below 0, white above 1.
-                /// Without a finite lightness (NaN or an infinity) it is black; without a finite chroma or hue, the grey
-                /// of the lightness.
+                /// The colour of the screen, after [`Self::to_gamut`]. A lightness above 1 gives white, and one below 0
+                /// black (just below 0, black or a few steps from it). Without a finite lightness (NaN or an infinity), or
+                /// with one so large that the arithmetic overflows (from about 1e103 in `f64` and 1e13 in `f32`), it is
+                /// black; without a finite chroma or hue, the grey of the lightness.
                 #[must_use]
                 pub fn to_srgb8(self) -> Srgb8 {
                     LinearRgb::from(self.to_gamut()).to_srgb8()
