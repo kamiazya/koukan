@@ -14,8 +14,8 @@ for flavor in without koukan; do
     stat -c '%s bytes: %n' "$(apk $flavor)"
 done
 unzip -v "$(apk koukan)"
-for abi in arm64-v8a x86_64; do
-    unzip -l "$(apk koukan)" "lib/$abi/libkoukan_kt.so"
+for file in lib/{arm64-v8a,x86_64}/libkoukan_kt.so META-INF/koukan/{LICENSE,COPYRIGHT-library.html}; do
+    unzip -l "$(apk koukan)" "$file" > /dev/null || { echo "The app has no $file" >&2; exit 1; }
 done
 "$tools/zipalign" -c -P 16 4 "$(apk koukan)"
 cp "$(apk koukan)" build/right.apk
@@ -28,6 +28,8 @@ fi
 grep -F "2 files found with path 'lib/x86_64/libkoukan_kt.so'" build/second.log || { cat build/second.log; exit 1; }
 
 echo "== in an emulator"
+export ANDROID_AVD_HOME=$PWD/build/avd
+mkdir -p "$ANDROID_AVD_HOME"
 image="system-images;android-34;aosp_atd;x86_64"
 "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$image" emulator platform-tools > /dev/null
 echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name koukan --package "$image"
