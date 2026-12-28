@@ -39,6 +39,22 @@ class NativeTest {
         assertEquals(4 * DAYS, almanac(midnights, ends).size)
     }
 
+    // The class as it is in another version. The library that it finds is still the one of this version
+    @Test
+    fun libraryOfAnotherVersion() {
+        val name = Native::class.java.name
+        val bytes = Native::class.java.getResource("Native.class")!!.readBytes().toString(Charsets.ISO_8859_1)
+        val other = bytes.replace("0.1.0", "9.9.9").toByteArray(Charsets.ISO_8859_1)
+        val loader =
+            object : ClassLoader(Native::class.java.classLoader) {
+                override fun loadClass(asked: String, resolve: Boolean): Class<*> =
+                    if (asked == name) findLoadedClass(name) ?: defineClass(name, other, 0, other.size)
+                    else super.loadClass(asked, resolve)
+            }
+        val error = assertFailsWith<UnsatisfiedLinkError> { Class.forName(name, true, loader) }
+        assertEquals("koukan-kt 9.9.9 found the library of version 0.1.0. Use one version of both", error.message)
+    }
+
     // The bytes on the heap of the JVM do not depend on the speed of the computer. The library adds the array of its
     // answer and no other; the Kotlin API adds its two arrays and the times and the object of each day
     @Test

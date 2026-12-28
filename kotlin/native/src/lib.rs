@@ -1,11 +1,19 @@
 //! The functions that `koukan.Native` of Kotlin declares. Each reads its arguments, calls koukan and writes the
 //! answer; no formula is here.
 
-use jni::objects::{JClass, JFloatArray, JLongArray};
+use jni::objects::{JClass, JFloatArray, JLongArray, JString};
 use jni::sys::jdouble;
 use jni::{EnvUnowned, errors::ThrowRuntimeExAndDefault};
 use koukan_nature::sky::{Place, almanac};
 use koukan_util::units::EpochMillis;
+
+/// The version of this library, for Kotlin to compare with its own.
+// SAFETY: the name is that of the Kotlin function, and no other function has it
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_koukan_Native_version<'a>(mut env: EnvUnowned<'a>, _: JClass<'a>) -> JString<'a> {
+    env.with_env(|env| env.new_string(env!("CARGO_PKG_VERSION")))
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
 
 /// Sunrise and sunset (minutes from local midnight, or NaN), the lit part of the moon, and 1 if the
 /// sun is up at the start or else 0, for the day from each of `midnights` to the next local midnight in `ends` (epoch
