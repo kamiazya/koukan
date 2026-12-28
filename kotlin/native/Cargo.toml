@@ -11,8 +11,10 @@ license = "AGPL-3.0-only"
 publish = false
 description = "Calls of koukan from Kotlin, over JNI"
 
+# The builds of `build.gradle.kts` ask for a cdylib. An app with a Rust library of its own can depend on this
+# crate instead, so that koukan is in the app once
 [lib]
-crate-type = ["cdylib"]
+crate-type = ["rlib"]
 
 [dependencies]
 koukan-nature = { path = "../../crates/koukan-nature", features = ["sky"] }
