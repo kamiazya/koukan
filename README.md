@@ -7,7 +7,7 @@ GPU. No proof assistant and no code generator: the Rust and the WGSL are the sou
 |---|---|---|---|
 | `koukan-util` | `rng`, `units`, `digest`, `density` | Seeded random numbers (xoshiro128++, SplitMix64), unit types, digests of state (FNV-1a), input-distribution checks for property-based tests | `koukan_util::rng::WGSL` |
 | `koukan-nature` | `sky`, `water`, `wind`, `season`, `plant`, `motion`, `watch`, `wesl`, `gpu` | Sky, water, wind, seasons, plant shapes and animal motion ([README](crates/koukan-nature/README.md)) | `koukan_nature::sky::RAYLEIGH_WGSL`, `koukan_nature::water::grid::TICK_WGSL`, and WESL packages with the feature `wesl` |
-| `koukan-art` | `grading` | OKLab and value noise, brush strokes and stroke marks, tone steps, pond reflection, Kubelka–Munk pigment mixing, sumi ink; with `grading`, white balance and vignette (CPU only) | `koukan_art::wgsl::{Shader, compose}` |
+| `koukan-art` | `grading`, `framing`, `painting`, `wesl` | OKLab and value noise, brush strokes and stroke marks, tone steps, pond reflection, Kubelka–Munk pigment mixing, sumi ink; with `grading`, white balance and vignette (CPU only); with `framing`, composition and crops; with `painting`, the plan, pace and detail of a painting made stroke by stroke | `koukan_art::wgsl::{Shader, compose}`, and a WESL package with the feature `wesl` |
 | `koukan-gpu-check` | | Not a library: runs the WGSL on a GPU and compares it with the Rust | |
 
 Depend on a crate by its git commit and choose features; no feature is on by default:
@@ -16,6 +16,32 @@ Depend on a crate by its git commit and choose features; no feature is on by def
 [dependencies]
 koukan-util = { git = "https://github.com/kamiazya/koukan", rev = "<commit>", features = ["rng"] }
 ```
+
+## Using it from Kotlin
+
+`kotlin/` has Kotlin bindings, so far for one part: sunrise, sunset and the moon of each day.
+
+```kotlin
+import koukan.sky.AlmanacDay
+import koukan.sky.Place
+import koukan.sky.almanac // for a java.time.LocalDate
+
+val here = Place(latitude = 40.71, longitude = -74.01)
+val today: AlmanacDay = here.almanac(midnight, nextMidnight) // two kotlin.time.Instant
+val sunrise: Instant? = today.sunrise // null if the sun does not rise that day
+
+// With java.time, the day can be a date in a time zone
+val zone = ZoneId.of("America/New_York")
+val same: AlmanacDay = here.almanac(LocalDate.now(zone), zone)
+val clock: LocalTime? = same.sunrise?.toJavaInstant()?.atZone(zone)?.toLocalTime()
+```
+
+`./gradlew jar nativesJar` in `kotlin/` (with Rust and a JDK) builds the Kotlin API and the library for
+the computer that builds it. Nothing is published yet: there is no artifact to download, and no build
+for Android. The names may change.
+
+The crates know nothing of the bindings: `kotlin/native` depends on them, and is not a member of the
+workspace.
 
 ## Using the WGSL
 
@@ -49,7 +75,7 @@ under any name.
 
 ## Tests
 
-`bash check.sh` (or one step: `cpu`, `neg-cpu`, `gpu`, `neg-gpu`). What the tests compare with
+`bash check.sh` (or one step: `cpu`, `neg-cpu`, `gpu`, `neg-gpu`, `kotlin`). What the tests compare with
 differs by part:
 
 - Random numbers, the Rayleigh bands, one step of the water grid, and the formulas of
@@ -61,15 +87,22 @@ differs by part:
 - The WGSL that has a Rust counterpart: the GPU against the CPU.
 - The other WGSL and WESL of `koukan-nature`: only that every module links and passes naga's
   validation.
-
-**The rest of `koukan-nature` has almost no tests here**: a wrong value in the sky, water, wind,
-season, plant or motion formulas can pass.
+- The WESL of `koukan-art`: that every module links and passes naga's validation. The brush, marks, colour
+  and pigment mixing of `koukan_art::wgsl` are the same files, compared with the Rust as above.
+- `framing` and `painting` of `koukan-art`: properties (the crop holds the subject, a short picture keeps time
+  for its strokes). Many limits are named constants
+  that the tests read too, so a change of such a value goes unnoticed.
+- The other formulas of `koukan-nature` (sky, water, wind, season, plants, motion): values of a few
+  inputs per formula recorded from the code itself (`tests/values.txt`). They show that a value
+  changed, not that it is right, and formulas and inputs outside that file can change unnoticed.
+- The Kotlin bindings: that the numbers come through in their places, what a call allocates, and that
+  the public API is the recorded one (`kotlin/api`), on a desktop JVM. Android is not tested.
 
 The recorded values are fixed data: a change of a formula that changes them must say so and
 record new ones.
 
 The two `neg-` steps check the tests themselves: `negative-controls.sh` lists small wrong changes
-to the formulas (38 on the CPU, 19 on the GPU), makes each in a copy, runs one named test file (CPU) or
+to the formulas (50 on the CPU, 19 on the GPU), makes each in a copy, runs one named test file (CPU) or
 one named test (GPU), and requires the expected failure. When you add a formula, add such a line.
 
 ## Contributing

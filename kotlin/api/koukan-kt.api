@@ -1,0 +1,30 @@
+public final class koukan/sky/AlmanacDay {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMoonIllumination ()D
+	public final fun getSunrise ()Lkotlin/time/Instant;
+	public final fun getSunset ()Lkotlin/time/Instant;
+	public fun hashCode ()I
+	public final fun isSunUpAtStart ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class koukan/sky/JavaTimeKt {
+	public static final fun almanac (Lkoukan/sky/Place;Ljava/time/LocalDate;Ljava/time/ZoneId;)Lkoukan/sky/AlmanacDay;
+	public static final fun almanac (Lkoukan/sky/Place;Ljava/util/List;Ljava/time/ZoneId;)Ljava/util/List;
+}
+
+public final class koukan/sky/Place {
+	public fun <init> (DD)V
+	public final fun almanac (Ljava/util/List;)Ljava/util/List;
+	public final fun almanac (Lkotlin/time/Instant;Lkotlin/time/Instant;)Lkoukan/sky/AlmanacDay;
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun copy (DD)Lkoukan/sky/Place;
+	public static synthetic fun copy$default (Lkoukan/sky/Place;DDILjava/lang/Object;)Lkoukan/sky/Place;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLatitude ()D
+	public final fun getLongitude ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+

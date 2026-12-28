@@ -12,7 +12,7 @@ cd "$(dirname "$0")"
 U=crates/koukan-util/src N=crates/koukan-nature/src A=crates/koukan-art/src
 K=crates/koukan-nature/shaders/sky
 
-# name | file | sed expression | crate | test file | the tests that must fail
+# name | file | sed expression | crate | test file, or lib for the unit tests | the tests that must fail
 cpu_controls=(
     "rng-state-shift|$U/rng.rs|s/s1 << 9;/s1 << 10;/|koukan-util|rng|the_numbers_match_the_reference the_recorded_vectors_hold"
     "rng-output-rotation|$U/rng.rs|s/rotate_left(7)/rotate_left(6)/|koukan-util|rng|the_numbers_match_the_reference the_recorded_vectors_hold"
@@ -24,9 +24,21 @@ cpu_controls=(
     "sky-nm-thousand|$N/sky/atmosphere.rs|/^pub fn rayleigh_nm/,/^}/s/1000.0/999.0/|koukan-nature|sky|atmosphere_rounds_the_fourth_power_once every_visible_wavelength_is_within_the_measured_error the_recorded_bands_hold"
     "water-half|$N/water/grid.rs|/^pub fn elias_step/,/^}/s/0.5/0.51/|koukan-nature|water|the_recorded_steps_hold"
     "water-north|$N/water/grid.rs|/^pub fn elias_step/,/^}/s/now\[k - n\]/now[k - n + 1]/|koukan-nature|water|the_recorded_steps_hold"
+    "values-season|$N/season/foliage.rs|s/COLD_SUM: f32 = 60.0/COLD_SUM: f32 = 60.1/|koukan-nature|values|the_recorded_values_hold"
+    "values-sky|$N/sky/shimmer.rs|s/HAURWITZ: f32 = 1098.0/HAURWITZ: f32 = 1099.0/|koukan-nature|values|the_recorded_values_hold"
+    "values-wind|$N/wind/profile.rs|s/ROUGHNESS: Meters = Meters(0.05)/ROUGHNESS: Meters = Meters(0.051)/|koukan-nature|values|the_recorded_values_hold"
+    "values-water|$N/water/vortex.rs|s/\[swirl \* dz, -swirl/[swirl * dz, swirl/|koukan-nature|values|the_recorded_values_hold"
+    "values-motion|$N/motion/diel.rs|s/CREPUSCULAR_BASE: f32 = 0.45/CREPUSCULAR_BASE: f32 = 0.451/|koukan-nature|values|the_recorded_values_hold"
+    "values-plant|$N/plant.rs|s/EXTINCTION: f32 = 0.5/EXTINCTION: f32 = 0.6/|koukan-nature|values|the_recorded_values_hold"
     "shader-syntax|$K/cloud_light.wgsl|s/return (1.0 - r)/return (1.0 - r))/|koukan-nature|shaders|every_sky_module_links_and_validates"
     "shader-type|$K/cloud_light.wgsl|s/return (1.0 - r)/return vec2(1.0) * (1.0 - r)/|koukan-nature|shaders|every_sky_module_links_and_validates"
     "shader-missing-function|$K/cirrus.wgsl|s/dome_fbm(/dome_fbm_gone(/|koukan-nature|shaders|every_sky_module_links_and_validates"
+    "art-crop-need|$A/framing/crop.rs|s/sw.max(sh \* aspect)/sw.min(sh * aspect)/|koukan-art|framing_crop|a_subject_that_fits_is_whole crop_density"
+    "art-crop-fallback|$A/framing/crop.rs|s/height \* FALLBACK_Y/height * 0.5/|koukan-art|framing_crop|without_a_subject_the_frame_sits_low_and_largest"
+    "art-detail-inch|$A/detail.rs|s/INCH: f32 = 0.0254/INCH: f32 = 0.0354/|koukan-art|lib|detail::tests::a_padding_device_keeps_the_largest_size_inside_the_smallest_power_of_two detail::tests::the_eye_floor_follows_the_screen_density"
+    "art-reveal-polish|$A/reveal.rs|s/Draft::Polish => POLISH_SECONDS/Draft::Polish => ROUGH_SECONDS/|koukan-art|lib|reveal::tests::a_new_screen_shape_polishes_the_carried_picture_instead_of_starting_over reveal::tests::rough_and_polish_pictures_are_cut_short"
+    "art-plan-ground|$A/plan.rs|s/share(ground, MAX_GROUND_SHARE)/share(ground, 1.0)/|koukan-art|lib|plan::tests::short_pictures_keep_time_for_the_strokes"
+    "art-wesl-import|crates/koukan-art/shaders/wesl/pigment.wgsl|s/Pigment, pg_body, pg_km/Pigment, pg_km/|koukan-art|shaders|every_module_links_and_validates"
     "sumi-k|$A/sumi.rs|s/\[0.035, /[0.035_000_1, /|koukan-art|vectors|sumi"
     "sumi-sign|$A/sumi.rs|s/let a = -v/let a = v/|koukan-art|vectors|sumi"
     "sumi-clamp-top|$A/sumi.rs|s/min(a, 87.0)/a/|koukan-art|vectors|sumi"
@@ -68,16 +80,16 @@ gpu_controls=(
     "gpu-water-half|$NG/water_tick.wgsl|s/(0.5)/(0.51)/|water_step_is_the_same_bits|the water step differs"
     "gpu-sumi-k|$AG/sumi.wgsl|s/vec3(0.035, /vec3(0.0350001, /|$ART|beyond the tolerance: [\"sumi\"]"
     "gpu-sumi-far|$AG/sumi.wgsl|s/vec3(87.0)/vec3(200.0)/|sumi_far_outside_the_range_is_finite|not finite: item"
-    "gpu-color-hash|$AG/color.wgsl|s/33.33/33.34/|$ART|beyond the tolerance: [\"hash21, value_noise\", \"marks\", \"pond\", \"pond floor\"]"
-    "gpu-color-oklab|$AG/color.wgsl|s/0.7936177850/0.7936277850/|$ART|beyond the tolerance: [\"oklab\", \"pond\", \"pond floor\"]"
-    "gpu-color-cbrt-sign|$AG/color.wgsl|s/let r = pow/let r = -pow/|$ART|beyond the tolerance: [\"oklab\", \"pond\", \"pond floor\"]"
-    "gpu-brush-entry|$AG/brush.wgsl|s/1.0 + 0.08/1.0 + 0.09/|$ART|beyond the tolerance: [\"brush\"]"
-    "gpu-marks-outline|$AG/marks.wgsl|s/h \* 41.0/h * 42.0/|$ART|beyond the tolerance: [\"marks\"]"
+    "gpu-color-hash|$AG/wesl/color.wgsl|s/33.33/33.34/|$ART|beyond the tolerance: [\"hash21, value_noise\", \"marks\", \"pond\", \"pond floor\"]"
+    "gpu-color-oklab|$AG/wesl/color.wgsl|s/0.7936177850/0.7936277850/|$ART|beyond the tolerance: [\"oklab\", \"pond\", \"pond floor\"]"
+    "gpu-color-cbrt-sign|$AG/wesl/color.wgsl|s/let r = pow/let r = -pow/|$ART|beyond the tolerance: [\"oklab\", \"pond\", \"pond floor\"]"
+    "gpu-brush-entry|$AG/wesl/brush.wgsl|s/1.0 + 0.08/1.0 + 0.09/|$ART|beyond the tolerance: [\"brush\"]"
+    "gpu-marks-outline|$AG/wesl/marks.wgsl|s/h \* 41.0/h * 42.0/|$ART|beyond the tolerance: [\"marks\"]"
     "gpu-print-lower-edge|$AG/print.wgsl|s/smoothstep(0.5 - soft/smoothstep(0.51 - soft/|$ART|beyond the tolerance: [\"print\"]"
     "gpu-pond-night|$AG/pond.wgsl|s/0.6 \* night/0.61 * night/|$ART|beyond the tolerance: [\"pond\"]"
     "gpu-pond-floor|$AG/pond.wgsl|s/select(0.001, pond.y/select(pond.y, pond.y/|$ART|beyond the tolerance: [\"pond floor\"]"
-    "gpu-pigment-km-ks|$AG/pigment.wgsl|s/(2.0 \* c)/(2.01 * c)/|$ART|beyond the tolerance: [\"pigment\"]"
-    "gpu-pigment-body-floor|$AG/pigment.wgsl|/^fn pg_body(/,/^}/s/1e-4/2e-4/|$ART|beyond the tolerance: [\"pigment body floor\"]"
+    "gpu-pigment-km-ks|$AG/wesl/pigment_mix.wgsl|s/(2.0 \* c)/(2.01 * c)/|$ART|beyond the tolerance: [\"pigment\"]"
+    "gpu-pigment-body-floor|$AG/wesl/pigment_mix.wgsl|/^public fn pg_body(/,/^}/s/1e-4/2e-4/|$ART|beyond the tolerance: [\"pigment body floor\"]"
 )
 
 copy=target/negative/copy
@@ -108,10 +120,11 @@ cpu() {
     for line in "${cpu_controls[@]}"; do
         IFS='|' read -r name file expr crate test want <<< "$line"
         change "$name" "$file" "$expr" || continue
+        if [ "$test" = lib ]; then test=(--lib); else test=(--test "$test"); fi
         cargo test --locked --release --manifest-path "$copy/Cargo.toml" -p "$crate" --all-features \
-            --test "$test" > "$logs/$name.txt" 2>&1 || true
+            "${test[@]}" > "$logs/$name.txt" 2>&1 || true
         restore "$file"
-        got=$(sed -nE 's/^test ([a-z0-9_]+) .*FAILED$/\1/p' "$logs/$name.txt" | sort | tr '\n' ' ')
+        got=$(sed -nE 's/^test ([a-z0-9_:]+) .*FAILED$/\1/p' "$logs/$name.txt" | sort | tr '\n' ' ')
         if ! grep -q '^test result: ' "$logs/$name.txt"; then
             miss "$name" "the tests did not run"
         elif [ "${got% }" != "$want" ]; then

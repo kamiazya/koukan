@@ -8,6 +8,7 @@ koukan is AGPL-3.0-only. The parts below come from, or closely follow, work by o
 | `crates/koukan-nature/src/sky.rs`: `white_balance` | Google Filament, `ColorGrading.cpp`. Copyright (C) The Android Open Source Project | Apache License 2.0 ([text](LICENSES/Apache-2.0.txt)) |
 | `crates/koukan-art/src/grading.rs` | Google Filament 1.77, `ColorGrading.cpp`, `ColorSpaceUtils.h`, `PostProcessManager.cpp` and `inline_vignette.fs`. Copyright (C) The Android Open Source Project | Apache License 2.0 ([text](LICENSES/Apache-2.0.txt)) |
 | `crates/koukan-art`: `hash21` | David Hoskins, "Hash without Sine" (the same form and constants) | MIT ([text](LICENSES/MIT-Hoskins.txt)) |
+| `kotlin/gradlew`, `kotlin/gradlew.bat`, `kotlin/gradle/wrapper/gradle-wrapper.jar` | The Gradle wrapper 8.14.3, unchanged | Apache License 2.0 ([text](LICENSES/Apache-2.0.txt)) |
 
 ## Algorithms and data
 
