@@ -49,7 +49,7 @@ val licenses by tasks.registering(Sync::class) {
         for ((crate, license) in others) check("Apache-2.0" in license.split(" OR ", "/")) { "$crate is $license" }
         folder.get().file("RUST_CRATES.md").asFile.writeText(
             "The compiled library also contains parts of the standard library of Rust, the notices of which are in " +
-                "COPYRIGHT-library.html next to the library, and, depending on the system, of these crates of " +
+                "COPYRIGHT-library.html, which comes with the library, and, depending on the system, of these crates of " +
                 "crates.io, all under the Apache License 2.0 (LICENSES/Apache-2.0.txt):\n\n" +
                 others.map { "- ${it[0].substringBefore(" (")}\n" }.sorted().joinToString(""),
         )
@@ -112,13 +112,19 @@ val androidBuilds = listOf("arm64-v8a" to "aarch64-linux-android", "x86_64" to "
     Triple(abi, target, build)
 }
 
+/** Of an AAR, only the files in `classes.jar` get into an app. */
+val androidNotices by tasks.registering(Zip::class) {
+    archiveFileName = "classes.jar"
+    destinationDirectory = layout.buildDirectory.dir("android")
+    from(rustNotices) { into("META-INF/koukan") }
+}
+
 /** The library for Android 8 (API level 26, the first with `java.time`) and later. */
 val aar by tasks.registering(Jar::class) {
     archiveBaseName = "koukan-kt-android"
     archiveExtension = "aar"
     destinationDirectory = layout.buildDirectory.dir("libs")
-    from("android/AndroidManifest.xml")
-    from(rustNotices) { into("META-INF/koukan") }
+    from("android/AndroidManifest.xml", androidNotices)
     for ((abi, target, build) in androidBuilds) {
         dependsOn(build)
         from("native/target/$target/release/libkoukan_kt.so") { into("jni/$abi") }
