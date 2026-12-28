@@ -43,8 +43,8 @@ final class Checks {
         });
         List<LocalDate> year = new ArrayList<>();
         for (int i = 0; i < 365; i++) year.add(LocalDate.of(2026, 1, 1).plusDays(i));
+        List<AlmanacDay> days = new ArrayList<>(); // from before the error below
         checks.check("a year in one call is the same as day by day", () -> {
-            List<AlmanacDay> days = new ArrayList<>();
             for (LocalDate date : year) days.add(tokyo(date));
             require(JavaTimeKt.almanac(TOKYO, year, JAPAN).equals(days), "the days differ");
             return year.size() + " days";
@@ -56,19 +56,18 @@ final class Checks {
             try {
                 almanac.invoke(null, 0.0, 0.0, null, null);
             } catch (InvocationTargetException e) {
-                require(e.getCause() instanceof RuntimeException, String.valueOf(e.getCause()));
+                require(String.valueOf(e.getCause()).contains("Rust error"), String.valueOf(e.getCause()));
                 return String.valueOf(e.getCause());
             }
             throw new IllegalStateException("there was no exception");
         });
-        checks.check("the same answer again and again, also after an error", () -> {
-            List<AlmanacDay> first = JavaTimeKt.almanac(TOKYO, year, JAPAN);
+        checks.check("after the error, the same answer as before, again and again", () -> {
             long[] times = new long[ROUNDS];
             for (int i = 0; i < ROUNDS; i++) {
                 long start = System.nanoTime();
                 List<AlmanacDay> again = JavaTimeKt.almanac(TOKYO, year, JAPAN);
                 times[i] = System.nanoTime() - start;
-                require(again.equals(first), "round " + i + " differs");
+                require(again.equals(days), "round " + i + " differs");
             }
             Arrays.sort(times);
             return ROUNDS + " times a year: median " + times[ROUNDS / 2] / 1000 + " us, 99% below " + times[ROUNDS * 99 / 100] / 1000

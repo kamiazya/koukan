@@ -50,9 +50,12 @@ public final class MainActivity extends Activity {
     private String report() {
         // Where Android looks for the libraries: its name is that of the processor they are for
         String library = new File(getApplicationInfo().nativeLibraryDir).getName();
+        String processor = Os.uname().machine;
+        // On a processor of another kind, Android translates the library
+        boolean same = library.equals(processor) || library.equals("arm64") && processor.equals("aarch64");
         return Checks.run()
             + "koukan: " + BuildConfig.VERSION_NAME + ", commit " + BuildConfig.COMMIT + "\n"
-            + "library: " + library + ", processor: " + Os.uname().machine + "\n"
+            + "library: " + library + ", processor: " + processor + (same ? "" : " (translated)") + "\n"
             + "Android: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\n"
             + "device: " + Build.MANUFACTURER + " " + Build.MODEL + "\n";
     }
