@@ -71,6 +71,8 @@ cpu_controls=(
     "screen-oklab-coef|$C/lib.rs|s/0.7936177850/0.7936277850/|koukan-color|independent|distances_by_hand oklab_and_luminance_agree_with_css_color_4 oklab_outside_the_gamut"
     "screen-oklab-back-coef|$C/lib.rs|s/2.6097574011/2.6097674011/|koukan-color|independent|oklab_and_luminance_agree_with_css_color_4"
     "screen-cbrt-sign|$C/lib.rs|s/map(\$module::cbrt)/map(\$module::abs).map(\$module::cbrt)/|koukan-color|independent|oklab_outside_the_gamut"
+    "color-digits|$K/adapt.wgsl|s/0.7152/0.7153/|koukan-color|constants|every_copy_of_a_formula_has_the_same_digits"
+    "color-new-copy|$N/water.rs|$ a const WEIGHT: f32 = 0.715_2;|koukan-color|constants|every_copy_of_a_formula_has_the_same_digits"
     "screen-luminance-weight|$C/lib.rs|s/0.7152 \* self.g + 0.0722/0.7142 * self.g + 0.0732/|koukan-color|independent|oklab_and_luminance_agree_with_css_color_4"
     "screen-contrast-flare|$C/lib.rs|s/max(other.0) + 0.05/max(other.0) + 0.04/|koukan-color|independent|contrasts_of_wcag numbers_that_are_nan"
     "screen-distance|$C/lib.rs|s/(l \* l + a \* a + b \* b)/(l * l + a * a - b * b)/|koukan-color|independent|distances_by_hand"
