@@ -17,8 +17,8 @@ android {
     }
     buildTypes {
         release {
+            // Without the rules of the plugin, which keep native methods too: those of koukan must be enough
             isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             // Only for the emulator
             signingConfig = signingConfigs.getByName("debug")
         }

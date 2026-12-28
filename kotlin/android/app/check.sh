@@ -2,6 +2,7 @@
 # Builds an Android app from the files of a release (`./gradlew release` with ANDROID_NDK_HOME), shrunk with R8, and
 # runs it in an emulator. Needs ANDROID_HOME and /dev/kvm, and neither Rust nor the NDK.
 set -euo pipefail
+shopt -s inherit_errexit
 cd "$(dirname "$0")"
 
 app() { ../../gradlew --console=plain -p . "$@"; }
@@ -14,6 +15,7 @@ for flavor in without koukan; do
     stat -c '%s bytes: %n' "$(apk $flavor)"
 done
 unzip -v "$(apk koukan)"
+grep '^koukan\.sky\..* ->' build/outputs/mapping/koukanRelease/mapping.txt # R8 renamed the API
 for file in lib/{arm64-v8a,x86_64}/libkoukan_kt.so META-INF/koukan/{LICENSE,COPYRIGHT-library.html}; do
     unzip -l "$(apk koukan)" "$file" > /dev/null || { echo "The app has no $file" >&2; exit 1; }
 done

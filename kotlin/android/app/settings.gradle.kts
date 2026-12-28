@@ -10,14 +10,18 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         // The files of `./gradlew release`, as a program would get them from the page of a release
-        ivy {
-            url = uri("../../build/release/")
-            patternLayout {
-                artifact("v[revision]/[module]-[revision](-[classifier]).[ext]")
-                ivy("v[revision]/[module]-[revision].ivy.xml")
+        exclusiveContent {
+            forRepository {
+                ivy {
+                    url = uri("../../build/release/")
+                    patternLayout {
+                        artifact("v[revision]/[module]-[revision](-[classifier]).[ext]")
+                        ivy("v[revision]/[module]-[revision].ivy.xml")
+                    }
+                    metadataSources { ivyDescriptor() }
+                }
             }
-            metadataSources { ivyDescriptor() }
-            content { includeGroup("koukan") }
+            filter { includeGroup("koukan") }
         }
     }
 }
