@@ -56,8 +56,8 @@ rm -r ../../build/release/v9.9.9
 echo "== in an emulator"
 export ANDROID_AVD_HOME=$PWD/build/avd
 mkdir -p "$ANDROID_AVD_HOME"
-# The images with the APIs of Google can also run libraries for ARM, which they translate
-image="system-images;android-34;google_atd;x86_64"
+# This image can also run libraries for ARM, which it translates. The smaller ones for tests (aosp_atd, google_atd) cannot
+image="system-images;android-34;google_apis;x86_64"
 "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$image" emulator platform-tools > /dev/null
 echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name koukan --package "$image"
 adb="$ANDROID_HOME/platform-tools/adb"
