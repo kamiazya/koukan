@@ -16,6 +16,12 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # Only the runs of a pull request share a group, so a new push to it cancels the run of the old commit. Every other run
+  # has a group of its own: a shared group would also replace a run still waiting, and leave a commit of main unchecked.
+  group: codspeed-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   # Same as ci.yml.
   RUST_TOOLCHAIN: 1.97.1
