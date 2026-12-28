@@ -15,7 +15,7 @@ for flavor in without koukan; do
     stat -c '%s bytes: %n' "$(apk $flavor)"
 done
 unzip -v "$(apk koukan)"
-grep '^koukan\.sky\..* ->' build/outputs/mapping/koukanRelease/mapping.txt # R8 renamed the API
+grep '^koukan\.sky\.AlmanacDay -> [^k]' build/outputs/mapping/koukanRelease/mapping.txt # R8 renamed the API
 for file in lib/{arm64-v8a,x86_64}/libkoukan_kt.so META-INF/koukan/{LICENSE,COPYRIGHT-library.html}; do
     unzip -l "$(apk koukan)" "$file" > /dev/null || { echo "The app has no $file" >&2; exit 1; }
 done
