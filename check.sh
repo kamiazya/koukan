@@ -50,12 +50,14 @@ kotlin() {
         rustup target add aarch64-linux-android x86_64-linux-android
     fi
     (cd kotlin && ./gradlew --console=plain check release -PsourceCommit="$(git rev-parse HEAD)")
-    # What is wrong with an Android library shows only on a device, so look at the file: the function of
-    # Kotlin is there, and it can be loaded with memory pages of 16 KB
+    # What is wrong with an Android library shows only on a device, so look at the file: the functions of
+    # Kotlin are there, and it can be loaded with memory pages of 16 KB
     if [ -n "${ANDROID_NDK_HOME:-}" ]; then
         local readelf="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" so
         for so in kotlin/native/target/{aarch64,x86_64}-linux-android/release/libkoukan_kt.so; do
-            "$readelf" --dyn-syms "$so" | grep -E 'FUNC +GLOBAL .* Java_koukan_Native_almanac$'
+            for f in almanac version; do
+                "$readelf" --dyn-syms "$so" | grep -E "FUNC +GLOBAL .* Java_koukan_Native_$f\$"
+            done
             "$readelf" -lW "$so" | awk '$1 == "LOAD" { n++; if ($NF != "0x4000") bad = 1 } END { exit bad || !n }'
         done
     fi

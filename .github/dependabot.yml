@@ -16,3 +16,7 @@ updates:
     directory: /kotlin
     schedule:
       interval: weekly
+  - package-ecosystem: gradle
+    directory: /kotlin/android/app
+    schedule:
+      interval: weekly

@@ -10,13 +10,20 @@ import java.nio.file.StandardCopyOption
 internal object Native {
     init {
         if (!isLoaded()) load()
+        val library = version()
+        if (library != VERSION) {
+            throw UnsatisfiedLinkError("koukan-kt $VERSION found the library of version $library. Use one version of both")
+        }
     }
+
+    /** The version of the library. It has no arguments, so it is safe to ask a library of any version. */
+    @JvmStatic private external fun version(): String
 
     @JvmStatic external fun almanac(latitude: Double, longitude: Double, midnights: LongArray, ends: LongArray): FloatArray
 
     private fun isLoaded(): Boolean =
         try {
-            almanac(0.0, 0.0, longArrayOf(), longArrayOf())
+            version()
             true
         } catch (_: UnsatisfiedLinkError) {
             false
@@ -45,4 +52,7 @@ internal object Native {
     }
 
     private const val NAME = "koukan_kt"
+
+    // Also in native/Cargo.toml and build.gradle.kts. If they differ, the tests fail
+    private const val VERSION = "0.1.0"
 }
