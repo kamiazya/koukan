@@ -123,10 +123,27 @@ jobs:
       - run: sudo chmod 666 /dev/kvm
       - run: bash kotlin/android/app/check.sh
 
+  arm64:
+    name: arm64 (the tests of the crates and the bindings, on an ARM processor)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update
+          rustup default "$RUST_VERSION"
+      - run: cargo test --locked --release --workspace --all-features --exclude koukan-gpu-check
+      # On the JVM of Linux: there is no emulator of Android for this runner
+      - run: ./gradlew --console=plain check
+        working-directory: kotlin
+
   ci:
     name: ci
     if: always()
-    needs: [cpu, neg-cpu, gpu, neg-gpu, kotlin]
+    needs: [cpu, neg-cpu, gpu, neg-gpu, kotlin, arm64]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
