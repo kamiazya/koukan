@@ -136,6 +136,7 @@ fn every_copy_of_a_formula_has_the_same_digits() {
 
     let all = [&to_lab[..], &from_lab, &luminance, &xyz_to_srgb, &curve()].concat();
     // A formula with colour belongs in kasane (AGENTS.md). A new copy needs a reason, and a line here
+    // The shaders of koukan-nature: the package `koukan_sky` imports no other, so that a program can link it alone
     let copies = [
         ("koukan-art/src/color.rs", to_lab),
         ("koukan-nature/shaders/sky/adapt.wgsl", luminance.clone()),
