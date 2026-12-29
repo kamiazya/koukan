@@ -36,12 +36,13 @@ the same one in each line. koukan needs Rust 1.97.1 or later.
 
 For the colours of a screen (OKLCH, contrast, the main hues of a picture), koukan uses
 [kasane](https://github.com/kamiazya/kasane). If you use both, take the commit of kasane that is in the `Cargo.toml` of
-koukan: with another one, your program has kasane twice, and a colour of one is not a colour of the other.
+koukan at your commit: with another one, kasane is built into your program twice.
 
 ## Kotlin
 
-For a PC and for Android there are Kotlin bindings, so far for one part: sunrise, sunset and the moon of each day. A program
-that uses them needs neither Rust nor the NDK.
+There are Kotlin bindings, so far for one part: sunrise, sunset and the moon of each day. The files of a release are for
+Android 8 and later (arm64-v8a and x86_64) and for Linux on x86-64; a program that uses them needs neither Rust nor the NDK.
+For another system, you build them yourself, with Rust.
 
 ```kotlin
 import java.time.LocalDate
@@ -58,7 +59,8 @@ fun main() {
 ```
 
 [Use koukan from Kotlin](docs/how-to-guides/use-from-kotlin.md) has the steps. Gradle takes the files from the
-[releases](https://github.com/kamiazya/koukan/releases).
+[releases](https://github.com/kamiazya/koukan/releases). To check that a file comes from the sources that you see,
+[build it again and compare](docs/how-to-guides/rebuild-the-kotlin-files.md).
 
 An app that already has a Rust library of its own can have koukan inside it, instead of in a second library: its crate depends
 on `kotlin/native`, which needs Rust 1.99.1 or later, and has the line `pub use koukan_kt as _koukan_kt;` so that the functions
@@ -93,8 +95,8 @@ under any name.
 - The formulas have tests on x86-64 and ARM Linux. Many values of `koukan-nature` are recorded from the code itself: they show
   that a value changed, not that it is right.
 - The shaders that have a Rust counterpart are compared with it on Mesa lavapipe, a GPU in software. **No other GPU is tested**,
-  and WGSL lets each GPU round differently.
-- The Kotlin bindings are tested on a PC, in Android emulators, and once by hand on an arm64 phone with Android 16.
+  and WGSL lets each GPU round differently. For the other shaders, the tests only show that they are valid.
+- The Kotlin bindings are tested on a PC, in an Android emulator, and once by hand on an arm64 phone with Android 16.
 
 [How koukan is tested](docs/contributing/testing.md) has the details for each part, and what is not covered.
 
