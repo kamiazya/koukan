@@ -35,10 +35,47 @@ pub mod water;
 #[cfg(feature = "wind")]
 pub mod wind;
 
+/// A WESL package: one module for each named file of a folder under `shaders`.
+#[cfg(all(feature = "wesl", any(feature = "sky", feature = "water")))]
+macro_rules! wesl_package {
+    ($package:ident, $folder:literal, $($module:ident)+) => {
+        pub mod $package {
+            use wesl_core::{StaticPackage, StaticPackageModule};
+
+            pub static PACKAGE: StaticPackage = StaticPackage {
+                crate_name: env!("CARGO_PKG_NAME"),
+                root: &MODULE,
+                dependencies: &[],
+            };
+
+            pub static MODULE: StaticPackageModule = StaticPackageModule {
+                name: stringify!($package),
+                source: "",
+                submodules: &[$(&$module::MODULE),+],
+            };
+
+            $(pub mod $module {
+                use wesl_core::StaticPackageModule;
+
+                pub static MODULE: StaticPackageModule = StaticPackageModule {
+                    name: stringify!($module),
+                    source: include_str!(concat!("../shaders/", $folder, "/", stringify!($module), ".wgsl")),
+                    submodules: &[],
+                };
+            })+
+        }
+    };
+}
+
 // WESL packages with the shader parts of each field (with the feature `wesl` and the field's own
-// feature; built by build.rs). A user's build.rs adds `koukan_nature::koukan_sky::PACKAGE` to its
-// resolver, and its shaders read it with `import koukan_sky::clear::dome_clear;`.
+// feature). A user's build.rs adds `koukan_nature::koukan_sky::PACKAGE` to its resolver, and its
+// shaders read it with `import koukan_sky::clear::dome_clear;`.
 #[cfg(all(feature = "wesl", feature = "sky"))]
-wesl_core::wesl_pkg!(pub koukan_sky);
+wesl_package!(
+    koukan_sky,
+    "sky",
+    adapt altocumulus cirrus clear cloud_light corona cumulus low_cloud moon_disc moon_sky noise ozone rain rainbow
+    reflection shell stars twilight veil
+);
 #[cfg(all(feature = "wesl", feature = "water"))]
-wesl_core::wesl_pkg!(pub koukan_water);
+wesl_package!(koukan_water, "water", caustic_waves);

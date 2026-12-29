@@ -19,7 +19,7 @@ framing = ["dep:bon"]
 # The plan, pace and size of a painting made stroke by stroke (koukan_art::{plan, hand, reveal, pace, detail}). Rust only
 painting = ["dep:glam", "dep:koukan-util", "dep:log"]
 # Provides the shader modules under shaders/wesl as a WESL package (koukan_art::koukan_art::PACKAGE)
-wesl = ["dep:wesl-core", "dep:wesl"]
+wesl = ["dep:wesl-core"]
 
 [dependencies]
 # Luminance, and OKLab to linear sRGB
@@ -31,14 +31,12 @@ glam = { version = "0.33", optional = true }
 bon = { version = "3.10.3", optional = true }
 # The record of the measured speeds (koukan_art::pace)
 log = { version = "0.4", optional = true }
-# Used only with `wesl`: the package type and the macro that publishes it (a small library without dependencies)
+# Used only with `wesl`: the package type (a small library without dependencies)
 wesl-core = { version = "0.1.0", optional = true }
 
 [build-dependencies]
 # The WGSL of the colour functions, which build.rs puts into shaders/wesl/color.wgsl
 kasane.workspace = true
-# Used only with `wesl`: build.rs packages the files under shaders/wesl
-wesl = { version = "0.6.0", default-features = false, features = ["package"], optional = true }
 
 [dev-dependencies]
 # Its WESL package too (tests/shaders.rs)

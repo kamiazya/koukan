@@ -1698,8 +1698,6 @@ dependencies = [
  "half",
  "itertools 0.15.0",
  "num-traits",
- "proc-macro2",
- "quote",
  "serde",
  "thiserror",
  "toml",
