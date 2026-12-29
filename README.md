@@ -42,8 +42,8 @@ val clock: LocalTime? = same.sunrise?.toJavaInstant()?.atZone(zone)?.toLocalTime
 builds it (a JAR with the classifier `natives-linux-amd64` or similar, for tests on a PC), and, if
 `ANDROID_NDK_HOME` is set, the one for Android 8 and later (`koukan-kt-android`, an AAR for arm64-v8a and
 x86_64). With them come the licenses, a description of each module for the `ivy` repositories of Gradle,
-and `SHA256SUMS`. A program that uses these files needs neither Rust nor the NDK. Nothing is published
-yet: there is no artifact to download. The names may change.
+and `SHA256SUMS`. A program that uses these files needs neither Rust nor the NDK. The files of version 0.1.0 are in the
+[releases](https://github.com/kamiazya/koukan/releases), with the library for Linux on x86-64 as the one for a PC.
 [Use koukan from Kotlin](docs/how-to-guides/use-from-kotlin.md) has the steps for a PC and for Android, and
 [Rebuild the files](docs/how-to-guides/rebuild-the-kotlin-files.md) says how to get the same bytes again.
 
@@ -115,9 +115,9 @@ differs by part:
   (`kotlin/android/app`, not a part of a release) uses the files of a release: shrunk with R8, it checks a
   few answers and an error in an emulator (x86_64), and names both versions if the Kotlin API is of another one. The
   emulator also runs the library for arm64, translated for x86_64. The app shows the report on the screen, to check a
-  device by hand ([how to get it](docs/how-to-guides/check-an-android-phone.md)). No
-  device is tested yet. CI runs the tests of the crates (without the GPU) and of the bindings also on Linux on an ARM
-  processor.
+  device by hand ([how to get it](docs/how-to-guides/check-an-android-phone.md)). It passed on one arm64 phone with
+  Android 16; no other device is tested yet. CI runs the tests of the crates (without the GPU) and of the bindings
+  also on Linux on an ARM processor.
 
 The recorded values are fixed data: a change of a formula that changes them must say so and
 record new ones.

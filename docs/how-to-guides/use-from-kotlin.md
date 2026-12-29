@@ -2,10 +2,9 @@
 
 This adds the Kotlin bindings to a program for a PC or to an Android app. The program needs neither Rust nor the NDK.
 
-There is no release yet, so nothing can be downloaded: write the files yourself first, with
-`./gradlew release -PsourceCommit=<commit>` in `kotlin/`. The library for Android also needs
-`rustup target add aarch64-linux-android x86_64-linux-android`, and `ANDROID_NDK_HOME`. The names of the files may
-change before the first release.
+Gradle downloads the files of a [release](https://github.com/kamiazya/koukan/releases). They have the library for Android
+(arm64-v8a and x86_64) and for Linux on x86-64; for another system,
+[write the files yourself](#use-files-that-you-wrote-yourself).
 
 Your program needs Kotlin 2.3 or later (tried: 2.3.21 and 2.4.21), and Java 17 on a PC.
 
@@ -20,7 +19,7 @@ dependencyResolutionManagement {
         exclusiveContent {
             forRepository {
                 ivy {
-                    url = uri("/path/to/koukan/kotlin/build/release/")
+                    url = uri("https://github.com/kamiazya/koukan/releases/download/")
                     patternLayout {
                         artifact("kotlin-v[revision]/[module]-[revision](-[classifier]).[ext]")
                         ivy("kotlin-v[revision]/[module]-[revision].ivy.xml")
@@ -34,15 +33,12 @@ dependencyResolutionManagement {
 }
 ```
 
-For the files of a release, `url` is `https://github.com/kamiazya/koukan/releases/download/`, and the rest is the same:
-the tag of version 0.1.0 is `kotlin-v0.1.0`. This has not been tried yet.
-
 An Android app also needs `google()`. Do not add `artifact()` to `metadataSources`: if the description of a module is
 missing, Gradle would then go on without the dependencies of the module.
 
 ## 2. Add the dependency
 
-For a PC, the Kotlin API and the compiled library. The library is for the system that the files were built on:
+For a PC, the Kotlin API and the compiled library, which is for Linux on x86-64:
 
 ```kotlin
 dependencies {
@@ -79,6 +75,13 @@ fun main() {
 ```
 
 The first call loads the library, and an error of loading comes from there.
+
+## Use files that you wrote yourself
+
+`./gradlew release -PsourceCommit=<commit>` in `kotlin/` writes them, with Rust and a JDK. The library for a PC is then for
+the system of that PC. The one for Android also needs
+`rustup target add aarch64-linux-android x86_64-linux-android`, and `ANDROID_NDK_HOME`. In `settings.gradle.kts`, only
+`url` changes: `uri("/path/to/koukan/kotlin/build/release/")`.
 
 ## Notice a changed file
 

@@ -8,6 +8,6 @@ Please include what is affected, how to reproduce it, and what impact you expect
 
 ## Scope
 
-koukan has no releases or supported versions yet; reports are handled against the latest commit on `main`.
+Reports are handled against the latest commit on `main`. The crates have no releases. The Kotlin bindings have: the files of a release are never replaced, so a fix for them is a new version.
 
 In scope: the Rust and WGSL code in `crates/`, the CI configuration and the repository settings. For example: a panic, an unbounded allocation or loop, or a NaN or infinity reachable from inputs that the documentation says are accepted; WGSL that fails validation or reads out of bounds; or a workflow that exposes a token or runs untrusted code with write access.
