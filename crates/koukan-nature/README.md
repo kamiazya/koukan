@@ -20,7 +20,12 @@ Random numbers come from `rng` in `koukan-util`.
 ```toml
 [dependencies]
 koukan-nature = { git = "https://github.com/kamiazya/koukan", rev = "<commit>", features = ["sky"] }
+koukan-util = { git = "https://github.com/kamiazya/koukan", rev = "<commit>", features = ["units"] }
 ```
+
+Replace `<commit>` with the full hash of a commit of `main`, the same one in both lines. The types for units (`Degrees`,
+`Meters`, ...) are in `koukan-util`. It needs Rust 1.97.1 or later. The examples below for water and seasons need the features
+`water` and `season`.
 
 ## Examples
 
