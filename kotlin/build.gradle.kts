@@ -140,12 +140,12 @@ val aar by tasks.registering(Jar::class) {
 }
 
 /**
- * The files for a release, in `build/release/v<version>`: the artifacts, an Ivy description of each module, from which
- * Gradle knows its dependencies, and the SHA-256 of each file. Needs `-PsourceCommit=`. The Android library needs
- * `ANDROID_NDK_HOME`; without it, it is left out. Nothing is published.
+ * The files for a release, in `build/release/kotlin-v<version>`, named like the tag: the artifacts, an Ivy description
+ * of each module, from which Gradle knows its dependencies, and the SHA-256 of each file. Needs `-PsourceCommit=`. The
+ * Android library needs `ANDROID_NDK_HOME`; without it, it is left out. Nothing is published.
  */
 val release by tasks.registering(Sync::class) {
-    val folder = layout.buildDirectory.dir("release/v$version")
+    val folder = layout.buildDirectory.dir("release/kotlin-v$version")
     into(folder)
     val commit = sourceCommit.orNull
     doFirst { check(!commit.isNullOrEmpty()) { "Name the commit: -PsourceCommit=" } }

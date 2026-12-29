@@ -15,8 +15,8 @@ dependencyResolutionManagement {
                 ivy {
                     url = uri("../../build/release/")
                     patternLayout {
-                        artifact("v[revision]/[module]-[revision](-[classifier]).[ext]")
-                        ivy("v[revision]/[module]-[revision].ivy.xml")
+                        artifact("kotlin-v[revision]/[module]-[revision](-[classifier]).[ext]")
+                        ivy("kotlin-v[revision]/[module]-[revision].ivy.xml")
                     }
                     metadataSources { ivyDescriptor() }
                 }

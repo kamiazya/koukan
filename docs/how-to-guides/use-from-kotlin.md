@@ -22,8 +22,8 @@ dependencyResolutionManagement {
                 ivy {
                     url = uri("/path/to/koukan/kotlin/build/release/")
                     patternLayout {
-                        artifact("v[revision]/[module]-[revision](-[classifier]).[ext]")
-                        ivy("v[revision]/[module]-[revision].ivy.xml")
+                        artifact("kotlin-v[revision]/[module]-[revision](-[classifier]).[ext]")
+                        ivy("kotlin-v[revision]/[module]-[revision].ivy.xml")
                     }
                     metadataSources { ivyDescriptor() }
                 }
@@ -33,6 +33,9 @@ dependencyResolutionManagement {
     }
 }
 ```
+
+For the files of a release, `url` is `https://github.com/kamiazya/koukan/releases/download/`, and the rest is the same:
+the tag of version 0.1.0 is `kotlin-v0.1.0`. This has not been tried yet.
 
 An Android app also needs `google()`. Do not add `artifact()` to `metadataSources`: if the description of a module is
 missing, Gradle would then go on without the dependencies of the module.
