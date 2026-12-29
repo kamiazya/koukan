@@ -13,8 +13,10 @@ Cargo.toml with a [workspace] table) and the list public-crates.txt, and finds:
   publish-false    a package that could be published to crates.io no longer can (`publish = false`,
                    or a list of registries without crates-io).
   lib-removed      a package no longer has a library target, it has another name (the name in
-  lib-renamed      `use`), or it lost a crate type (`lib` and `rlib` count as one: the type that
-  lib-kind-removed other crates link to).
+  lib-renamed      `use`), or it lost what Rust crates use of it: the ordinary items (it had a
+  lib-kind-removed lib, rlib or dylib type and has none), or the macros (it was a proc-macro and
+                   is not). So `lib` to `proc-macro`, or back, is a removal; so is a library left
+                   with only cdylib or staticlib.
   public-removed   a crate left the public set: the `public` lines of public-crates.txt,
                    and every package whose `publish` is not false.
   public-unknown   public-crates.txt names a crate that is not a package of a workspace.
@@ -25,7 +27,7 @@ A deliberate removal is declared in public-crates.txt of the head with a line th
 for good, so that the reason can still be found later:
 
   removed <crate> <why, and where it went>
-  removed <crate>/lib <why>                 (the library target: removed, renamed or a type lost)
+  removed <crate>/[lib] <why>               (the library target: removed, renamed or not for Rust)
   removed <crate>/<feature> <why>
   removed <crate>/default/<feature> <why>
 
@@ -44,6 +46,11 @@ import subprocess
 import sys
 
 LIB_KINDS = {"lib", "rlib", "dylib", "cdylib", "staticlib", "proc-macro"}
+# The crate types through which another Rust crate uses a library, in two groups that cannot
+# stand in for each other: ordinary items, and procedural macros.
+RUST_KINDS = ({"lib", "rlib", "dylib"}, {"proc-macro"})
+# A feature name cannot contain `[`, so this key cannot be read as the feature `lib`.
+LIB_WAIVER = "{}/[lib]"
 
 
 def read_list(root):
@@ -92,7 +99,7 @@ def snapshot(root):
                 # `publish` is null (any registry), or the list of registries allowed.
                 "publish": p["publish"] is None or "crates-io" in p["publish"],
                 "lib": sorted(t["name"] for t in libs),
-                "lib_kinds": sorted({"rlib" if k == "lib" else k for t in libs for k in t["kind"]}),
+                "lib_kinds": sorted({k for t in libs for k in t["kind"]}),
                 "features": sorted(features),
                 "default": sorted(f for f in features.get("default", []) if not f.startswith("dep:")),
             }
@@ -115,13 +122,13 @@ def compare_crates(base, head):
         b, h = bp[n], hp[n]
         if b["publish"] and not h["publish"] and n not in declared:
             out.append(f"publish-false: {n}")
-        if f"{n}/lib" not in declared:
+        if LIB_WAIVER.format(n) not in declared:
             if b["lib"] and not h["lib"]:
                 out.append(f"lib-removed: {n}")
             elif b["lib"] != h["lib"]:
                 out.append(f"lib-renamed: {n}: {b['lib']} -> {h['lib']}")
-            elif lost := sorted(set(b["lib_kinds"]) - set(h["lib_kinds"])):
-                out.append(f"lib-kind-removed: {n}: {', '.join(lost)}")
+            elif any(g & set(b["lib_kinds"]) and not g & set(h["lib_kinds"]) for g in RUST_KINDS):
+                out.append(f"lib-kind-removed: {n}: {', '.join(b['lib_kinds'])} -> {', '.join(h['lib_kinds'])}")
         if n not in base["public"]:
             continue
         for f in sorted(set(b["features"]) - set(h["features"])):
