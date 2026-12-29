@@ -3,8 +3,12 @@ name: check-release
 # Builds an Android app from the published files of the Kotlin bindings, as a user of them would, and runs it in an
 # emulator. ci.yml does the same with the files that it builds itself. Start it after a release:
 # docs/how-to-guides/release-the-kotlin-files.md
+#
+# A pull request that changes this file runs it too: otherwise nobody could try the change before it is on main.
 on:
   workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/check-release.yml]
 
 permissions:
   contents: read
@@ -35,7 +39,8 @@ jobs:
           done
       # The emulator needs the virtual machine of the runner
       - run: sudo chmod 666 /dev/kvm
-      - run: bash kotlin/android/app/check.sh
+      # Also with memory pages of 16 KB. ci.yml does not: it looks at the alignment of the libraries in every build
+      - run: PAGES="4 16" bash kotlin/android/app/check.sh
       - name: Compare the build times with and without koukan
         working-directory: kotlin/android/app
         run: |

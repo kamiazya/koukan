@@ -6,6 +6,7 @@
 #   bash check.sh build    # only the app, in build/right.apk, with the checks of what it contains
 #
 # With RELEASES=https://github.com/kamiazya/koukan/releases/download, it builds the app from the published files instead.
+# With PAGES="4 16", it also runs the app in a second emulator, whose memory pages are of 16 KB instead of 4 KB.
 set -euo pipefail
 shopt -s inherit_errexit
 cd "$(dirname "$0")"
@@ -76,26 +77,29 @@ app assembleKoukanRelease -PkotlinApi=9.9.9
 cp "$(apk koukan)" build/mixed.apk
 rm -r ../../build/release/kotlin-v9.9.9
 
-echo "== in an emulator"
 export ANDROID_AVD_HOME=$PWD/build/avd
 mkdir -p "$ANDROID_AVD_HOME"
-# This image can also run libraries for ARM, which it translates. The smaller ones for tests (aosp_atd, google_atd) cannot
-image="system-images;android-34;google_apis;x86_64"
-"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$image" emulator platform-tools > /dev/null
-echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name koukan --package "$image"
 adb="$ANDROID_HOME/platform-tools/adb"
-"$ANDROID_HOME/emulator/emulator" -avd koukan -no-window -no-audio -no-boot-anim -no-snapshot \
-    -gpu swiftshader_indirect > build/emulator.log 2>&1 &
-emulator=$!
+
+# Starts the emulator of the system image $1
+start() {
+    "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$1" emulator platform-tools > /dev/null
+    echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name koukan --package "$1"
+    "$ANDROID_HOME/emulator/emulator" -avd koukan -no-window -no-audio -no-boot-anim -no-snapshot \
+        -gpu swiftshader_indirect > build/emulator.log 2>&1 &
+    emulator=$!
+    trap stop EXIT
+    # shellcheck disable=SC2016 # for the shell of the emulator
+    timeout 300 "$adb" wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done' ||
+        { tail -50 build/emulator.log; exit 1; }
+}
+
 # `emu kill` returns before the emulator, whose files are in build/, has ended
 stop() {
+    trap - EXIT
     "$adb" emu kill || true
     timeout 60 tail --pid="$emulator" -f /dev/null || kill "$emulator" || true
 }
-trap stop EXIT
-# shellcheck disable=SC2016 # for the shell of the emulator
-timeout 300 "$adb" wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done' ||
-    { tail -50 build/emulator.log; exit 1; }
 
 # What the app in $1, installed for the processor $2, writes to the log
 run() {
@@ -110,18 +114,32 @@ run() {
     done
     echo "$lines"
 }
-for abi in x86_64 arm64-v8a; do
-    right=$(run build/right.apk $abi)
-    echo "$right"
-    [[ $right == "result: passed (5 of 5)"* ]]
-    [[ $right == *"koukan: 0.1.0, commit $commit"* ]]
-    [[ $right == *"built with: $rust"* ]]
-    case $abi in
-        x86_64) [[ $right == *"library: x86_64, processor: x86_64"* ]] ;;
-        *) [[ $right == *"library: arm64, processor: x86_64 (translated)"* ]] ;;
+
+for pages in ${PAGES:-4}; do
+    echo "== in an emulator with memory pages of $pages KB"
+    case $pages in
+        # This image can also run libraries for ARM, which it translates. The smaller ones for tests (aosp_atd,
+        # google_atd) cannot
+        4) image="system-images;android-34;google_apis;x86_64" abis=(x86_64 arm64-v8a) ;;
+        16) image="system-images;android-35;google_apis_ps16k;x86_64" abis=(x86_64) ;;
+        *) echo "unknown PAGES $pages (4, 16)" >&2; exit 2 ;;
     esac
+    start "$image"
+    [[ $("$adb" shell getconf PAGE_SIZE | tr -d '\r') == $((pages * 1024)) ]]
+    for abi in "${abis[@]}"; do
+        right=$(run build/right.apk $abi)
+        echo "$right"
+        [[ $right == "result: passed (5 of 5)"* ]]
+        [[ $right == *"koukan: 0.1.0, commit $commit"* ]]
+        [[ $right == *"built with: $rust"* ]]
+        case $abi in
+            x86_64) [[ $right == *"library: x86_64, processor: x86_64"* ]] ;;
+            *) [[ $right == *"library: arm64, processor: x86_64 (translated)"* ]] ;;
+        esac
+    done
+    mixed=$(run build/mixed.apk x86_64)
+    echo "$mixed"
+    [[ $mixed == "result: FAILED (0 of 5)"* ]]
+    [[ $mixed == *"koukan-kt 9.9.9 found the library of version 0.1.0. Use one version of both"* ]]
+    stop
 done
-mixed=$(run build/mixed.apk x86_64)
-echo "$mixed"
-[[ $mixed == "result: FAILED (0 of 5)"* ]]
-[[ $mixed == *"koukan-kt 9.9.9 found the library of version 0.1.0. Use one version of both"* ]]
