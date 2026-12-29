@@ -40,7 +40,7 @@ jobs:
       # The emulator needs the virtual machine of the runner
       - run: sudo chmod 666 /dev/kvm
       # Also with memory pages of 16 KB. ci.yml does not: it looks at the alignment of the libraries in every build
-      - run: PAGES="4 16" bash kotlin/android/app/check.sh
+      - run: PAGES="4 16 16 16 16 16" bash kotlin/android/app/check.sh
       - name: Compare the build times with and without koukan
         working-directory: kotlin/android/app
         run: |

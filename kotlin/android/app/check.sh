@@ -131,8 +131,7 @@ for pages in ${PAGES:-4}; do
         # This image can also run libraries for ARM, which it translates. The smaller ones for tests (aosp_atd,
         # google_atd) cannot
         4) image="system-images;android-34;google_apis;x86_64" abis=(x86_64 arm64-v8a) ;;
-        # Five times: once the app wrote no result here, for a reason that is not known
-        16) image="system-images;android-35;google_apis_ps16k;x86_64" abis=(x86_64 x86_64 x86_64 x86_64 x86_64) ;;
+        16) image="system-images;android-35;google_apis_ps16k;x86_64" abis=(x86_64) ;;
         *) echo "unknown PAGES $pages (4, 16)" >&2; exit 2 ;;
     esac
     start "$image"
