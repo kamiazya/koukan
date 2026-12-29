@@ -91,9 +91,12 @@ cpu_controls=(
     "hues-order|$C/hue.rs|s/self.chroma\[b\].total_cmp(&self.chroma\[a\])/self.count[b].cmp(\&self.count[a])/|koukan-color|independent|hues_counted_by_hand hues_of_colors_that_are_not_finite"
     "hues-twice|$C/hue.rs|s/(2 \* each_side + 1).min(bins)/(2 * each_side + 1)/|koukan-color|independent|hues_counted_by_hand"
     "hues-share|$C/hue.rs|s/all.colors += 1;/all.colors += u64::from(color.c >= chromatic.min_chroma);/|koukan-color|independent|hues_counted_by_hand"
+    "screen-wgsl-oklab|crates/koukan-color/shaders/from_oklab.wgsl|s/0.2158037573/0.2158037574/|koukan-color|wgsl|the_shaders_have_the_digits_of_the_rust"
+    "screen-wgsl-curve|crates/koukan-color/shaders/linear_to_srgb.wgsl|s/0.0031308/0.003131/|koukan-color|wgsl|the_shaders_have_the_digits_of_the_rust"
 )
 
 UG=crates/koukan-util/shaders NG=crates/koukan-nature/shaders/plain AG=crates/koukan-art/shaders
+CG=crates/koukan-color/shaders
 ART=art_agrees_within_the_measured_tolerances
 
 # name | file | sed expression | the test that must fail | the text its failure must contain
@@ -108,10 +111,12 @@ gpu_controls=(
     "gpu-sumi-k|$AG/sumi.wgsl|s/vec3(0.035, /vec3(0.0350001, /|$ART|beyond the tolerance: [\"sumi\"]"
     "gpu-sumi-far|$AG/sumi.wgsl|s/vec3(87.0)/vec3(200.0)/|sumi_far_outside_the_range_is_finite|not finite: item"
     "gpu-color-hash|$AG/wesl/color.wgsl|s/33.33/33.34/|$ART|beyond the tolerance: [\"hash21, value_noise\", \"marks\", \"pond\", \"pond floor\"]"
-    "gpu-color-oklab|$AG/wesl/color.wgsl|s/0.7936177850/0.7936277850/|$ART|beyond the tolerance: [\"oklab\", \"pond\", \"pond floor\"]"
-    "gpu-color-back|$AG/wesl/color.wgsl|s/1.7076147010/1.7176147010/|colors_of_the_screen_agree_with_koukan_color|beyond the tolerance: oklab"
-    "gpu-color-luma|$AG/wesl/color.wgsl|s/0.7152/0.7153/|colors_of_the_screen_agree_with_koukan_color|beyond the tolerance: oklab"
-    "gpu-color-cbrt-sign|$AG/wesl/color.wgsl|s/let r = pow/let r = -pow/|$ART|beyond the tolerance: [\"oklab\", \"pond\", \"pond floor\"]"
+    "gpu-color-oklab|$CG/oklab.wgsl|s/0.7936177850/0.7936277850/|$ART|beyond the tolerance: [\"oklab\", \"pond\", \"pond floor\"]"
+    "gpu-color-back|$CG/from_oklab.wgsl|s/1.7076147010/1.7176147010/|colors_of_the_screen_agree_with_koukan_color|beyond the tolerance: oklab"
+    "gpu-color-luma|$CG/luma.wgsl|s/0.7152/0.7153/|colors_of_the_screen_agree_with_koukan_color|beyond the tolerance: oklab"
+    "gpu-color-cbrt-sign|$CG/oklab.wgsl|s/let r = pow/let r = -pow/|$ART|beyond the tolerance: [\"oklab\", \"pond\", \"pond floor\"]"
+    "gpu-curve-decode|$CG/srgb_to_linear.wgsl|s/vec3(2.4)/vec3(2.41)/|the_curve_of_srgb_agrees_with_koukan_color|beyond the tolerance: decoding"
+    "gpu-curve-encode|$CG/linear_to_srgb.wgsl|s/12.92 \* c/12.93 * c/|the_curve_of_srgb_agrees_with_koukan_color|beyond the tolerance: decoding"
     "gpu-brush-entry|$AG/wesl/brush.wgsl|s/1.0 + 0.08/1.0 + 0.09/|$ART|beyond the tolerance: [\"brush\"]"
     "gpu-marks-outline|$AG/wesl/marks.wgsl|s/h \* 41.0/h * 42.0/|$ART|beyond the tolerance: [\"marks\"]"
     "gpu-print-lower-edge|$AG/print.wgsl|s/smoothstep(0.5 - soft/smoothstep(0.51 - soft/|$ART|beyond the tolerance: [\"print\"]"

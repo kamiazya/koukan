@@ -13,6 +13,13 @@ categories = ["graphics"]
 [dependencies]
 # The angle types
 koukan-util = { path = "../koukan-util", features = ["units"] }
+# Used only with `wesl`: the package type (a small library without dependencies)
+wesl-core = { version = "0.1.0", optional = true }
+
+[features]
+default = []
+# The functions for shaders as a WESL package (koukan_color::koukan_color::PACKAGE)
+wesl = ["dep:wesl-core"]
 
 [lints]
 workspace = true

@@ -1,6 +1,6 @@
 # koukan-color
 
-Colours of the screen, on the CPU: sRGB, OKLab and OKLCH, gamut mapping, luminance and contrast, and the main hues of a
+Colours of the screen, on the CPU and in shaders: sRGB, OKLab and OKLCH, gamut mapping, luminance and contrast, and the main hues of a
 picture. No `unsafe`, and no dependencies but the angle types of `koukan-util`.
 
 ```toml
@@ -67,13 +67,32 @@ screen can show are up to 49 steps apart (the most that was found), because the 
 the `Srgb8`. The colours that come from an `Srgb8` are not affected: all 16,777,216 came back unchanged from OKLCH, in
 both precisions.
 
+## In a shader
+
+`koukan_color::wgsl` has `oklab`, `from_oklab`, `luma`, `srgb_to_linear` and `linear_to_srgb` as plain WGSL, one text each:
+
+```rust
+use koukan_color::wgsl::{LINEAR_TO_SRGB, OKLAB};
+
+let source = [OKLAB, LINEAR_TO_SRGB, "// my shader"].join("\n");
+```
+
+With the feature `wesl` they are the module `koukan_color::color` of the WESL package
+`koukan_color::koukan_color::PACKAGE`. Without it, the crate needs nothing from outside this repository.
+
+A shader that already has `koukan_art::wgsl::Shader::Color` has the first three. Plain WGSL allows a name once, so do not
+add them again.
+
+[SPEC.md](SPEC.md) has, in one table, what each takes, what it does outside that, and how near it is to the `f64` of this
+crate.
+
 ## This crate or `koukan-art`
 
-`koukan_art::color` also has OKLab and luma. It is the Rust of a shader (`koukan_art::wgsl::Shader::Color`): `f32` only,
-with the cube root that the shader takes, and negative light becomes 0. Take it to follow that shader, and this crate to
-choose colours. Its `luma` and `from_oklab` call `koukan_color::f32`. Its `oklab` has its own formula, and a test keeps
-it within 3e-7 of this crate for the colours of the screen that are tried. On a GPU (Mesa lavapipe, a software one), the
-shader was within 1e-6 of `koukan_color::f64`, and each colour came back from OKLab as the same colour.
+`koukan_art::color` also has OKLab and luma. It follows a shader on the CPU (`koukan_art::wgsl::Shader::Color`, which has
+`oklab`, `from_oklab` and `luma` of this crate, put there when `koukan-art` is built): `f32` only, with the cube root that
+the shader takes, and negative light becomes 0. Take it to follow that shader, and this crate to choose colours. Its `luma`
+and `from_oklab` call `koukan_color::f32`. Its `oklab` has its own formula, and a test keeps it within 3e-7 of this crate
+for the colours of the screen that are tried.
 
 ## Numbers that are not finite
 
@@ -83,8 +102,7 @@ of its lightness. `SPEC.md` has the other cases.
 ## Other implementations
 
 [SPEC.md](SPEC.md) says what is calculated, and [vectors/color.txt](vectors/color.txt) has values to compare with. The
-WGSL of `koukan-art` has the same matrices, but takes values below 0 as 0 and a power for the cube root, so the last bits
-differ.
+WGSL has the same matrices, but takes values below 0 as 0 and a power for the cube root, so the last bits differ.
 
 ## License
 

@@ -50,6 +50,28 @@ No input is an error.
 | Hues of a picture | A colour with a NaN, an infinite lightness or an infinite hue counts only in the number of all colours. An infinite chroma counts, and the mean chroma is infinite |
 | Decoding, encoding, conversions, distance | A NaN goes through |
 
+## In a shader
+
+The WGSL is in `shaders/`, one function a file, for linear colours as `vec3<f32>`. The numbers are those of the steps above;
+`tests/wgsl.rs` compares the digits with the Rust. `koukan-gpu-check/tests/gpu.rs` compares the results with
+the `f64` of this crate on a GPU, so with the source of the vectors.
+
+| Function | Step | Meant for | Outside that | Largest difference allowed |
+|---|---|---|---|---|
+| `oklab` | 3, with `x ^ (1 / 3)` for the cube root | Colours within the gamut | A negative cone response is 0 (step 3 keeps the sign) | 1e-6 |
+| `from_oklab` | 3, backwards | OKLab of colours within the gamut | A component below 0 is 0, one above 1 stays | The same packed colour after `oklab` |
+| `luma` | 5, the luminance | Colours within the gamut | Not clamped | 5e-7 |
+| `srgb_to_linear` | 1 | 0 to 1 | Not clamped: below 0 the straight part goes on, above 1 the curve | 5e-7, relative where the result is beyond -1 to 1 |
+| `linear_to_srgb` | 2, without the bytes | 0 to 1 | Clamped to 0 to 1 | 5e-7 |
+
+- `oklab`, `from_oklab` and `luma` are compared for every fifth value of each channel; the curve for all 256 values of a
+  channel and at both ends of its straight part.
+- The same file compares `oklab` (3e-6) and `from_oklab` (5e-7) outside the gamut with `koukan_art::color`, which has the
+  same clamps in `f32`.
+- The differences were measured on Mesa lavapipe, a GPU in software, and rounded up. WGSL bounds the error of `pow` but does
+  not fix its bits, so another GPU can differ more; none was measured.
+- A NaN or an infinity gives no defined result: WGSL lets a GPU assume that there is none.
+
 ## Vectors
 
 One record a line, separated by spaces. `#` starts a comment. Write them again with

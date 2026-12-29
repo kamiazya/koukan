@@ -34,11 +34,15 @@ log = { version = "0.4", optional = true }
 # Used only with `wesl`: the package type and the macro that publishes it (a small library without dependencies)
 wesl-core = { version = "0.1.0", optional = true }
 
-# Used only with `wesl`: build.rs packages the files under shaders/wesl
 [build-dependencies]
+# The WGSL of the colour functions, which build.rs puts into shaders/wesl/color.wgsl
+koukan-color = { path = "../koukan-color" }
+# Used only with `wesl`: build.rs packages the files under shaders/wesl
 wesl = { version = "0.6.0", default-features = false, features = ["package"], optional = true }
 
 [dev-dependencies]
+# Its WESL package too (tests/shaders.rs)
+koukan-color = { path = "../koukan-color", features = ["wesl"] }
 # Benchmarks: CodSpeed's build of divan; under plain `cargo bench` it measures wall time like divan.
 divan = { package = "codspeed-divan-compat", version = "6.2.0" }
 koukan-util = { path = "../koukan-util", features = ["density"] }
