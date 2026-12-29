@@ -1,6 +1,6 @@
 name: codspeed
 
-# Benchmarks of koukan-nature, koukan-art and koukan-color (in koukan-art/benches) on CodSpeed:
+# Benchmarks of koukan-nature, koukan-art and kasane (in koukan-art/benches) on CodSpeed:
 # instruction counts (simulation mode) on every push to main, which builds the history, and on
 # every pull request, which gets a report. Not a required check: the variance on this repository is
 # not known yet.

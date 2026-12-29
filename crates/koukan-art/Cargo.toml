@@ -23,7 +23,7 @@ wesl = ["dep:wesl-core", "dep:wesl"]
 
 [dependencies]
 # Luminance, and OKLab to linear sRGB
-koukan-color = { path = "../koukan-color" }
+kasane.workspace = true
 koukan-util = { path = "../koukan-util", features = ["units"], optional = true }
 # The matrices of the white balance, and the projection of koukan_art::pace
 glam = { version = "0.33", optional = true }
@@ -36,13 +36,13 @@ wesl-core = { version = "0.1.0", optional = true }
 
 [build-dependencies]
 # The WGSL of the colour functions, which build.rs puts into shaders/wesl/color.wgsl
-koukan-color = { path = "../koukan-color" }
+kasane.workspace = true
 # Used only with `wesl`: build.rs packages the files under shaders/wesl
 wesl = { version = "0.6.0", default-features = false, features = ["package"], optional = true }
 
 [dev-dependencies]
 # Its WESL package too (tests/shaders.rs)
-koukan-color = { path = "../koukan-color", features = ["wesl"] }
+kasane = { workspace = true, features = ["wesl"] }
 # Benchmarks: CodSpeed's build of divan; under plain `cargo bench` it measures wall time like divan.
 divan = { package = "codspeed-divan-compat", version = "6.2.0" }
 koukan-util = { path = "../koukan-util", features = ["density"] }
@@ -69,7 +69,7 @@ required-features = ["wesl"]
 name = "art"
 harness = false
 
-# koukan-color, which has no dependencies outside this repository, not even for tests
+# kasane, at the commit that this workspace takes
 [[bench]]
 name = "color"
 harness = false

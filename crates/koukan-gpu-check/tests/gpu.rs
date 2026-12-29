@@ -675,57 +675,14 @@ fn sumi_far_outside_the_range_is_finite() {
 }
 
 // Measured as above, against `f64`, and rounded up
-const SCREEN_CURVE: f64 = 5e-7;
-
-/// The curve of sRGB both ways, against the `f64` of `koukan-color`: every value of a channel and back, both sides of the two
-/// ends of the straight part, and values outside 0 to 1.
-#[test]
-fn the_curve_of_srgb_agrees_with_koukan_color() {
-    use koukan_color::{f64 as double, wgsl};
-    let g = gpu();
-    let mut x: Vec<f32> = (0..=255u8).map(|v| f32::from(v) / 255.0).collect();
-    for end in [0.04045_f32, 0.003_130_8, 0.0, 1.0] {
-        x.extend([end.next_down(), end, end.next_up()]);
-    }
-    x.extend([-1e30, -1.0, -0.055, -0.01, 1.5]);
-    let out = g.run(
-        &format!("{}\n{}", wgsl::SRGB_TO_LINEAR, wgsl::LINEAR_TO_SRGB),
-        "let v = vec3(f(i)); let l = srgb_to_linear(v); put(3u*i, l.x); put(3u*i+1u, linear_to_srgb(v).y);
-    put(3u*i+2u, linear_to_srgb(l).z);",
-        &bits(&x),
-        x.len(),
-        x.len() * 3,
-    );
-    let (mut decode, mut encode) = (0.0f64, 0.0f64);
-    for (k, (&v, got)) in x.iter().zip(out.chunks_exact(3)).enumerate() {
-        let [linear, coded, back] = [got[0], got[1], got[2]].map(f32::from_bits);
-        assert!(linear.is_finite() && coded.is_finite(), "not finite: {v:e}");
-        let want = double::srgb_to_linear(v.into());
-        decode = decode.max((f64::from(linear) - want).abs() / want.abs().max(1.0));
-        encode = encode.max((f64::from(coded) - double::linear_to_srgb(v.into())).abs());
-        if k < 256 {
-            assert!(((back - v) * 255.0).abs() < 0.5, "{v} comes back as {back}");
-        }
-    }
-    println!(
-        "the curve of sRGB: {} values, largest difference decoding {decode:e}, encoding {encode:e}",
-        x.len()
-    );
-    assert!(
-        decode <= SCREEN_CURVE && encode <= SCREEN_CURVE,
-        "beyond the tolerance: decoding {decode:e}, encoding {encode:e}"
-    );
-}
-
-// Measured as above, against `f64`, and rounded up
 const SCREEN_OKLAB: f64 = 1e-6;
 const SCREEN_LUMA: f64 = 5e-7;
 
 /// The colours of the screen (every fifth value of each channel): `OKLab` and luma of the WGSL against the `f64` of
-/// `koukan-color`, an implementation of its own. Back from `OKLab` it is the same colour of the screen.
+/// `kasane`, an implementation of its own. Back from `OKLab` it is the same colour of the screen.
 #[test]
-fn colors_of_the_screen_agree_with_koukan_color() {
-    use koukan_color::{Srgb8, f32 as single, f64 as double};
+fn colors_of_the_screen_agree_with_kasane() {
+    use kasane::{Srgb8, f32 as single, f64 as double};
     let g = gpu();
     let steps = || (0..=255u8).step_by(5);
     let colors: Vec<Srgb8> = steps()

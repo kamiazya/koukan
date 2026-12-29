@@ -5,9 +5,9 @@
 //! in the WGSL (`f32::powf` with the exponent `0.33333334`), so it is not the exact cube root:
 //! within 3.9e-7 of the exact-cube-root reading per component on the sRGB grid `k / 255`.
 //!
-//! These functions follow the shader on the CPU, and test it. To choose colours on the CPU, take `koukan-color`: it has
+//! These functions follow the shader on the CPU, and test it. To choose colours on the CPU, take `kasane`: it has
 //! `f64`, the encoding of sRGB, hues, gamut mapping and contrast. [`luma`] and [`from_oklab`] call it. Only [`oklab`] has
-//! its own formula, because `koukan-color` takes the exact cube root and the last bits would differ from before.
+//! its own formula, because `kasane` takes the exact cube root and the last bits would differ from before.
 
 #![expect(
     clippy::excessive_precision,
@@ -16,7 +16,7 @@
 )]
 
 use crate::builtin::{dot, fract, max, mix};
-use koukan_color::f32::{LinearRgb, Oklab};
+use kasane::f32::{LinearRgb, Oklab};
 
 /// Linear sRGB to `OKLab` (`L`, `a`, `b`). Negative LMS values are taken as 0.
 #[must_use]

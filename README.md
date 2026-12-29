@@ -8,8 +8,11 @@ GPU. No proof assistant and no code generator: the Rust and the WGSL are the sou
 | `koukan-util` | `rng`, `units`, `digest`, `density` | Seeded random numbers (xoshiro128++, SplitMix64), unit types, digests of state (FNV-1a), input-distribution checks for property-based tests | `koukan_util::rng::WGSL` |
 | `koukan-nature` | `sky`, `water`, `wind`, `season`, `plant`, `motion`, `watch`, `wesl`, `gpu` | Sky, water, wind, seasons, plant shapes and animal motion ([README](crates/koukan-nature/README.md)) | `koukan_nature::sky::RAYLEIGH_WGSL`, `koukan_nature::water::grid::TICK_WGSL`, and WESL packages with the feature `wesl` |
 | `koukan-art` | `grading`, `framing`, `painting`, `wesl` | OKLab and value noise, brush strokes and stroke marks, tone steps, pond reflection, Kubelka–Munk pigment mixing, sumi ink; with `grading`, white balance and vignette (CPU only); with `framing`, composition and crops; with `painting`, the plan, pace and detail of a painting made stroke by stroke | `koukan_art::wgsl::{Shader, compose}`, and a WESL package with the feature `wesl` |
-| `koukan-color` | `wesl` | Colours of the screen: on the CPU, in `f32` and `f64`, sRGB, OKLab and OKLCH, gamut mapping, luminance and contrast, the main hues of a picture; in shaders, OKLab, luminance and the curve of sRGB ([README](crates/koukan-color/README.md)) | `koukan_color::wgsl`, and a WESL package with the feature `wesl` |
 | `koukan-gpu-check` | | Not a library: runs the WGSL on a GPU and compares it with the Rust | |
+
+Colours of the screen (sRGB, OKLab and OKLCH, gamut mapping, contrast, the main hues of a picture) are in a repository of
+their own, [kasane](https://github.com/kamiazya/kasane), which koukan uses. It was the crate `koukan-color` here:
+[how to move](https://github.com/kamiazya/kasane/blob/main/docs/how-to-guides/move-from-koukan-color.md).
 
 Depend on a crate by its git commit and choose features; no feature is on by default:
 
@@ -101,9 +104,8 @@ differs by part:
   validation.
 - The WESL of `koukan-art`: that every module links and passes naga's validation. The brush, marks, colour
   and pigment mixing of `koukan_art::wgsl` are the same files, compared with the Rust as above.
-- `koukan-color`: the matrices of CSS Color 4, the contrasts that WCAG names and pictures counted by hand; and values
-  recorded from the code itself (`vectors/color.txt`), for other implementations to compare with. The colour of
-  `koukan-art` is compared with it on the CPU, and the WGSL of both on the GPU.
+- Colour: kasane has its own tests. Here, OKLab and luminance of kasane are compared with the matrices of CSS Color 4,
+  and the colour of `koukan-art` with kasane, on the CPU and on the GPU.
 - `framing` and `painting` of `koukan-art`: properties (the crop holds the subject, a short picture keeps time
   for its strokes). Many limits are named constants
   that the tests read too, so a change of such a value goes unnoticed.
@@ -123,7 +125,7 @@ The recorded values are fixed data: a change of a formula that changes them must
 record new ones.
 
 The two `neg-` steps check the tests themselves: `negative-controls.sh` lists small wrong changes
-to the formulas (73 on the CPU, 21 on the GPU), makes each in a copy, runs one named test file (CPU) or
+to the formulas (61 on the CPU, 21 on the GPU), makes each in a copy, runs one named test file (CPU) or
 one named test (GPU), and requires the expected failure. When you add a formula, add such a line.
 
 ## Contributing

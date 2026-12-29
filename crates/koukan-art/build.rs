@@ -2,19 +2,22 @@
 //! to build-dependencies, adds `koukan_art::koukan_art::PACKAGE` to the WESL resolver in its build.rs, and reads the modules
 //! with `import koukan_art::color::oklab;`.
 
-use koukan_color::wgsl::{FROM_OKLAB, LUMA, OKLAB};
+use kasane::wgsl::{FROM_OKLAB, LUMA, OKLAB};
 
 /// The WESL modules that `koukan_art::wgsl` also gives as plain WGSL: the same text without `import` lines and `public`.
 const PLAIN: [&str; 4] = ["brush", "color", "marks", "pigment_mix"];
 
-/// The line of `color.wgsl` that stands for the functions of `koukan-color`. Their text takes its place here, so a caller
+/// The line of `color.wgsl` that stands for the functions of `kasane`. Their text takes its place here, so a caller
 /// needs no second package, and the names in a linked shader stay those of `koukan_art`.
-const COLOR: &str = "public import koukan_color::color::{oklab, from_oklab, luma};\n";
+const COLOR: &str = "public import kasane::color::{oklab, from_oklab, luma};\n";
 
 fn with_color(wesl: &str) -> String {
     let functions = [OKLAB, FROM_OKLAB, LUMA].map(|function| format!("public {function}"));
     let wesl = wesl.replace(COLOR, &functions.join("\n"));
-    assert!(!wesl.contains("import koukan_color::"), "an import of koukan_color differs from COLOR");
+    assert!(
+        !wesl.contains("import kasane::"),
+        "an import of kasane differs from COLOR"
+    );
     wesl
 }
 

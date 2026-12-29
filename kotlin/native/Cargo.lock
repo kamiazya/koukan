@@ -129,8 +129,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "koukan-color"
+name = "kasane"
 version = "0.1.0"
+source = "git+https://github.com/kamiazya/kasane?rev=0b88fca9226bdccaf373876ca608512f3beb1198#0b88fca9226bdccaf373876ca608512f3beb1198"
 
 [[package]]
 name = "koukan-kt"
@@ -146,7 +147,7 @@ name = "koukan-nature"
 version = "0.1.0"
 dependencies = [
  "bon",
- "koukan-color",
+ "kasane",
  "koukan-util",
 ]
 

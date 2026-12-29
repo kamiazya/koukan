@@ -1,9 +1,9 @@
 //! The numbers of colour that this workspace still writes twice have the same digits. A shader cannot call Rust, and some
 //! formulas must keep their recorded bits, so they keep the matrices and the weights as numbers. The digits expected here come
-//! from the functions of koukan-color or from the standards, never from a source file. This compares only the digits: not
+//! from the functions of kasane or from the standards, never from a source file. This compares only the digits: not
 //! signs, nor how a formula uses them.
 
-use koukan_color::f64::{LinearRgb, Oklab, linear_to_srgb, srgb_to_linear};
+use kasane::f64::{LinearRgb, Oklab, linear_to_srgb, srgb_to_linear};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -63,7 +63,7 @@ fn rgb_to_xyz(white: [f64; 3]) -> Matrix {
 }
 
 /// The digits of `OKLab`, there and back, as published by Björn Ottosson (2020). They cannot be read off the functions of
-/// koukan-color, which are not linear, so this checks that those functions compute with exactly these: one more or less in the
+/// kasane, which are not linear, so this checks that those functions compute with exactly these: one more or less in the
 /// last digit of any of them moves a value by more than 1e-11, and the rounding is below 1e-14.
 fn oklab() -> [Vec<String>; 2] {
     let near = |got: [f64; 3], want: [f64; 3]| {
@@ -135,7 +135,7 @@ fn every_copy_of_a_formula_has_the_same_digits() {
     let xyz_to_srgb = digits(&inverse(&srgb_to_xyz).concat(), 4);
 
     let all = [&to_lab[..], &from_lab, &luminance, &xyz_to_srgb, &curve()].concat();
-    // A formula with colour belongs in koukan-color (AGENTS.md). A new copy needs a reason, and a line here
+    // A formula with colour belongs in kasane (AGENTS.md). A new copy needs a reason, and a line here
     let copies = [
         ("koukan-art/src/color.rs", to_lab),
         ("koukan-nature/shaders/sky/adapt.wgsl", luminance.clone()),
