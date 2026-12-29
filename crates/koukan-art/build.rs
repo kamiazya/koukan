@@ -1,6 +1,5 @@
-//! Builds the shader modules under `shaders/wesl` into a WESL package, when the feature `wesl` is on. A user adds this crate
-//! to build-dependencies, adds `koukan_art::koukan_art::PACKAGE` to the WESL resolver in its build.rs, and reads the modules
-//! with `import koukan_art::color::oklab;`.
+//! Writes the shader modules that need a change before `koukan_art` can hold them: `color`, with the functions of `kasane`
+//! in it (`$OUT_DIR/wesl/color.wgsl`), and the plain WGSL of `koukan_art::wgsl` (`$OUT_DIR/<module>.wgsl`).
 
 use kasane::wgsl::{FROM_OKLAB, LUMA, OKLAB};
 
@@ -24,23 +23,18 @@ fn with_color(wesl: &str) -> String {
 fn main() {
     println!("cargo::rerun-if-changed=shaders/wesl");
     let out = std::env::var("OUT_DIR").expect("cargo gives OUT_DIR to build.rs");
+    std::fs::create_dir_all(format!("{out}/wesl")).expect("OUT_DIR can be written");
     for name in PLAIN {
-        let wesl = std::fs::read_to_string(format!("shaders/wesl/{name}.wgsl")).expect("the module can be read");
+        let mut wesl = std::fs::read_to_string(format!("shaders/wesl/{name}.wgsl")).expect("the module can be read");
+        if name == "color" {
+            wesl = with_color(&wesl);
+            std::fs::write(format!("{out}/wesl/color.wgsl"), &wesl).expect("OUT_DIR can be written");
+        }
         let mut plain = String::new();
-        for line in with_color(&wesl).lines().filter(|line| !line.starts_with("import ")) {
+        for line in wesl.lines().filter(|line| !line.starts_with("import ")) {
             plain += line.strip_prefix("public ").unwrap_or(line);
             plain += "\n";
         }
         std::fs::write(format!("{out}/{name}.wgsl"), plain).expect("OUT_DIR can be written");
-    }
-    #[cfg(feature = "wesl")]
-    {
-        let mut package = wesl::package::PackageBuilder::new("koukan_art")
-            .scan_root("shaders/wesl")
-            .expect("the WESL files under shaders/wesl can be read");
-        for module in &mut package.root.submodules {
-            module.source = with_color(&module.source);
-        }
-        package.build_artifact().expect("OUT_DIR can be written");
     }
 }

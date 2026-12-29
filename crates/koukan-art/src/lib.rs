@@ -60,10 +60,52 @@ pub mod reveal;
 pub mod sumi;
 pub mod wgsl;
 
-// The WESL package of `shaders/wesl`, made by build.rs. The build.rs of the caller adds `koukan_art::koukan_art::PACKAGE` to its
-// resolver (WESL names it by the crate, then the package).
+/// The WESL package: one module for each file under `shaders/wesl`.
 #[cfg(feature = "wesl")]
-wesl_core::wesl_pkg!(pub koukan_art);
+macro_rules! wesl_package {
+    ($($module:ident: $file:expr,)+) => {
+        pub mod koukan_art {
+            use wesl_core::{StaticPackage, StaticPackageModule};
+
+            pub static PACKAGE: StaticPackage = StaticPackage {
+                crate_name: env!("CARGO_PKG_NAME"),
+                root: &MODULE,
+                dependencies: &[],
+            };
+
+            pub static MODULE: StaticPackageModule = StaticPackageModule {
+                name: "koukan_art",
+                source: "",
+                submodules: &[$(&$module::MODULE),+],
+            };
+
+            $(pub mod $module {
+                use wesl_core::StaticPackageModule;
+
+                pub static MODULE: StaticPackageModule = StaticPackageModule {
+                    name: stringify!($module),
+                    source: include_str!($file),
+                    submodules: &[],
+                };
+            })+
+        }
+    };
+}
+
+// The build.rs of the caller adds `koukan_art::koukan_art::PACKAGE` to its resolver (WESL names it by the crate, then the
+// package). `color` comes from build.rs, which puts the functions of `kasane` into it.
+#[cfg(feature = "wesl")]
+wesl_package! {
+    brush: "../shaders/wesl/brush.wgsl",
+    color: concat!(env!("OUT_DIR"), "/wesl/color.wgsl"),
+    dabs: "../shaders/wesl/dabs.wgsl",
+    light: "../shaders/wesl/light.wgsl",
+    marks: "../shaders/wesl/marks.wgsl",
+    pigment: "../shaders/wesl/pigment.wgsl",
+    pigment_mix: "../shaders/wesl/pigment_mix.wgsl",
+    pigment_table: "../shaders/wesl/pigment_table.wgsl",
+    wet: "../shaders/wesl/wet.wgsl",
+}
 
 /// The WGSL built-ins by their definitions in the WGSL specification.
 mod builtin {
