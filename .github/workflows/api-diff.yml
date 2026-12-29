@@ -24,6 +24,7 @@ on:
       - "crates/**"
       - "Cargo.toml"
       - "Cargo.lock"
+      - "public-crates.txt"
       - ".github/workflows/api-diff.yml"
 
 permissions:
@@ -40,8 +41,6 @@ env:
   CARGO_SEMVER_CHECKS_VERSION: 0.52.0
   CARGO_PUBLIC_API_VERSION: 0.53.0
   CARGO_TERM_COLOR: never
-  # koukan-gpu-check is the GPU test harness, not a library.
-  CRATES: koukan-util koukan-nature koukan-art
 
 jobs:
   api-diff:
@@ -73,6 +72,9 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
+
+      - name: The public crates (public-crates.txt)
+        run: echo "CRATES=$(awk '$1 == "public" { print $2 }' public-crates.txt | xargs)" | tee -a "$GITHUB_ENV"
 
       # Each report is written to the log as well as to the summary, so it can be read
       # without the web page.

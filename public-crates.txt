@@ -1,0 +1,15 @@
+# The crates whose public API other code may use. The api-diff workflow reports on these, and
+# .github/scripts/compat.py fails a pull request that removes one of them, one of their features or
+# one of their default features, unless a `removed` line here says why. A `removed` line stays for
+# good, so that the reason can still be found later.
+#
+#   public  <crate>
+#   removed <crate> <why, and where it went>
+#   removed <crate>/<feature> <why>
+#   removed <crate>/default/<feature> <why>
+#
+# koukan-gpu-check is the GPU test harness, not a library.
+public koukan-util
+public koukan-nature
+public koukan-art
+removed koukan-color moved to kamiazya/kasane as the crate `kasane` (CHANGELOG.md)
