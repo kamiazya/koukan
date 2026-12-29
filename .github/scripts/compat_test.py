@@ -59,6 +59,15 @@ class Rules(unittest.TestCase):
         self.check(head(lib_kinds=["cdylib", "staticlib"]), "lib-kind-removed")
         for kinds in (["cdylib", "rlib"], ["dylib"], ["lib"], ["cdylib", "dylib"]):
             self.check(head(lib_kinds=kinds))
+
+    def test_proc_macro_is_not_a_library_of_items(self):
+        self.check(head(lib_kinds=["proc-macro"]), "lib-kind-removed")
+        self.check(head(lib_kinds=["proc-macro"], removed={"a/[lib]": "why"}))
+        macro = copy.deepcopy(BASE)
+        macro["packages"]["a"]["lib_kinds"] = ["proc-macro"]
+        for kinds, expected in ((["lib"], ["lib-kind-removed"]), (["rlib"], ["lib-kind-removed"]), (["proc-macro"], [])):
+            h = head(lib_kinds=kinds)
+            self.assertEqual([f.split(":")[0] for f in compat.compare_crates(macro, h)], expected, kinds)
         for lib, kinds in (([], []), (["b"], ["rlib"]), (["a"], ["cdylib"])):
             self.check(head(lib=lib, lib_kinds=kinds, removed={"a/[lib]": "why"}))
 
@@ -119,7 +128,8 @@ class Snapshot(unittest.TestCase):
         base = self.snapshot({"a": ""})
         self.assertEqual(base["packages"]["a"]["lib_kinds"], ["lib"])
         for kinds, expected in (('["rlib"]', []), ('["dylib"]', []), ('["lib", "cdylib"]', []),
-                                ('["cdylib"]', ["lib-kind-removed"]), ('["staticlib"]', ["lib-kind-removed"])):
+                                ('["cdylib"]', ["lib-kind-removed"]), ('["staticlib"]', ["lib-kind-removed"]),
+                                ('["proc-macro"]', ["lib-kind-removed"])):
             h = self.snapshot({"a": f"[lib]\ncrate-type = {kinds}\n"})
             self.assertEqual([f.split(":")[0] for f in compat.compare_crates(base, h)], expected, kinds)
 

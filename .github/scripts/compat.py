@@ -13,8 +13,10 @@ Cargo.toml with a [workspace] table) and the list public-crates.txt, and finds:
   publish-false    a package that could be published to crates.io no longer can (`publish = false`,
                    or a list of registries without crates-io).
   lib-removed      a package no longer has a library target, it has another name (the name in
-  lib-renamed      `use`), or Rust can no longer link it: its crate types were one of lib, rlib,
-  lib-kind-removed dylib or proc-macro and are now only cdylib or staticlib.
+  lib-renamed      `use`), or it lost what Rust crates use of it: the ordinary items (it had a
+  lib-kind-removed lib, rlib or dylib type and has none), or the macros (it was a proc-macro and
+                   is not). So `lib` to `proc-macro`, or back, is a removal; so is a library left
+                   with only cdylib or staticlib.
   public-removed   a crate left the public set: the `public` lines of public-crates.txt,
                    and every package whose `publish` is not false.
   public-unknown   public-crates.txt names a crate that is not a package of a workspace.
@@ -44,8 +46,9 @@ import subprocess
 import sys
 
 LIB_KINDS = {"lib", "rlib", "dylib", "cdylib", "staticlib", "proc-macro"}
-# The crate types that another Rust crate can depend on.
-RUST_KINDS = {"lib", "rlib", "dylib", "proc-macro"}
+# The crate types through which another Rust crate uses a library, in two groups that cannot
+# stand in for each other: ordinary items, and procedural macros.
+RUST_KINDS = ({"lib", "rlib", "dylib"}, {"proc-macro"})
 # A feature name cannot contain `[`, so this key cannot be read as the feature `lib`.
 LIB_WAIVER = "{}/[lib]"
 
@@ -124,7 +127,7 @@ def compare_crates(base, head):
                 out.append(f"lib-removed: {n}")
             elif b["lib"] != h["lib"]:
                 out.append(f"lib-renamed: {n}: {b['lib']} -> {h['lib']}")
-            elif RUST_KINDS & set(b["lib_kinds"]) and not RUST_KINDS & set(h["lib_kinds"]):
+            elif any(g & set(b["lib_kinds"]) and not g & set(h["lib_kinds"]) for g in RUST_KINDS):
                 out.append(f"lib-kind-removed: {n}: {', '.join(b['lib_kinds'])} -> {', '.join(h['lib_kinds'])}")
         if n not in base["public"]:
             continue
