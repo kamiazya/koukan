@@ -85,7 +85,8 @@ adb="$ANDROID_HOME/platform-tools/adb"
 start() {
     "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$1" emulator platform-tools > /dev/null
     echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name koukan --package "$1"
-    "$ANDROID_HOME/emulator/emulator" -avd koukan -no-window -no-audio -no-boot-anim -no-snapshot \
+    # With the memory of the image itself (2.5 GB with pages of 16 KB), Android sometimes ended the app to free some
+    "$ANDROID_HOME/emulator/emulator" -avd koukan -no-window -no-audio -no-boot-anim -no-snapshot -memory 4096 \
         -gpu swiftshader_indirect > build/emulator.log 2>&1 &
     emulator=$!
     trap stop EXIT
