@@ -1,5 +1,5 @@
 //! Benchmarks of the CPU parts an application runs per frame or at start-up: the water height
-//! field, the sky's light over a day, and the star map.
+//! field, the sky's light over a day, the color of the clear sky, and the star map.
 //!
 //! Run locally with `cargo bench -p koukan-nature --features sky,water --bench nature` (wall
 //! time, divan), or with `cargo codspeed build -p koukan-nature --features sky,water --bench
@@ -10,9 +10,10 @@
 //! and its inputs pass through `black_box`, so it cannot be folded at compile time.
 
 use divan::{Bencher, black_box};
+use koukan_nature::sky::atmosphere::Atmosphere;
 use koukan_nature::sky::{Place, aerial, stars, sun};
 use koukan_nature::water::grid::{GridWater, elias_step};
-use koukan_util::units::{Degrees, EpochMillis, Seconds};
+use koukan_util::units::{Degrees, EpochMillis, Km, Seconds};
 
 #[cfg(not(codspeed))]
 #[global_allocator]
@@ -70,6 +71,13 @@ fn sky_light_over_a_day(bencher: Bencher) {
         }
         sum
     });
+}
+
+/// The table of the clear sky for one position of the sun, without the moon. An application rebuilds it as the sun moves.
+#[divan::bench]
+fn sky_view(bencher: Bencher) {
+    let air = Atmosphere::new(Km(30.0));
+    bencher.bench_local(|| air.sky_view(black_box(Degrees(20.0)), None));
 }
 
 /// The star map texture an application builds once at start-up.

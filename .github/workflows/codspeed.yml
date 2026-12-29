@@ -1,8 +1,9 @@
 name: codspeed
 
-# Benchmarks of koukan-nature and koukan-art on CodSpeed: instruction counts (simulation mode)
-# on every push to main, which builds the history, and on every pull request, which gets a
-# report. Not a required check: the variance on this repository is not known yet.
+# Benchmarks of koukan-nature, koukan-art and koukan-color (in koukan-art/benches) on CodSpeed:
+# instruction counts (simulation mode) on every push to main, which builds the history, and on
+# every pull request, which gets a report. Not a required check: the variance on this repository is
+# not known yet.
 # The memory profile runs weekly.
 # CodSpeed authenticates the upload with OIDC, so no token is stored in the repository.
 on:

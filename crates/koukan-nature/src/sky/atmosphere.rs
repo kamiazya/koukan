@@ -166,12 +166,14 @@ fn scale(a: C3, s: f32) -> C3 {
 }
 
 /// Converts a table index or count to f32. Values above 65535 saturate.
-fn real(i: usize) -> f32 {
-    f32::from(u16::try_from(i).unwrap_or(u16::MAX))
+const fn real(i: usize) -> f32 {
+    #[expect(clippy::cast_precision_loss, reason = "at most 65535")]
+    let x = if i < 65535 { i } else { 65535 } as f32;
+    x
 }
 
 /// Largest index in `0..n` that is not above `x` (0 if `x` < 0).
-fn index_below(x: f32, n: usize) -> usize {
+const fn index_below(x: f32, n: usize) -> usize {
     let (mut lo, mut hi) = (0, n.saturating_sub(1));
     while lo < hi {
         let mid = (lo + hi).div_ceil(2);
@@ -189,23 +191,23 @@ fn fraction(i: usize, n: usize) -> f32 {
     real(i) / real(n.saturating_sub(1).max(1))
 }
 
-fn band(k: usize) -> f32 {
+const fn band(k: usize) -> f32 {
     BAND_FIRST + BAND_WIDTH * real(k)
 }
 
 /// Reads a table sampled every 10 nm from 360 to 830 nm at wavelength `nm`, with linear interpolation. Wavelengths
 /// outside the table read the end values.
-pub(crate) fn table_at(table: &[f32], nm: f32) -> f32 {
+const fn table_at(table: &[f32], nm: f32) -> f32 {
     let x = ((nm - 360.0) / 10.0).clamp(0.0, real(table.len() - 1));
     let i = index_below(x, table.len());
-    let j = (i + 1).min(table.len() - 1);
+    let j = if i + 1 < table.len() { i + 1 } else { i };
     let f = x - real(i);
-    table.get(i).copied().unwrap_or(0.0) * (1.0 - f) + table.get(j).copied().unwrap_or(0.0) * f
+    table[i] * (1.0 - f) + table[j] * f
 }
 
 /// Solar spectral irradiance outside the atmosphere (W/m²/nm, 360 to 830 nm every 10 nm; from the demo of Bruneton
 /// 2017, after ASTM G-173).
-pub(crate) const SOLAR: [f32; 48] = [
+const SOLAR: [f32; 48] = [
     1.11776, 1.14259, 1.01249, 1.14716, 1.72765, 1.73054, 1.6887, 1.61253, 1.91198, 2.03474, 2.02042, 2.02212, 1.93377,
     1.95809, 1.91686, 1.8298, 1.8685, 1.8931, 1.85149, 1.8504, 1.8341, 1.8345, 1.8147, 1.78158, 1.7533, 1.6965,
     1.68194, 1.64654, 1.6048, 1.52143, 1.55622, 1.5113, 1.474, 1.4482, 1.41018, 1.36775, 1.34188, 1.31429, 1.28303,
@@ -224,49 +226,82 @@ const OZONE_CROSS: [f32; 48] = [
 
 /// CIE 1931 2° color matching functions x̄, ȳ and z̄ (360 to 830 nm every 10 nm). Values at 360 and 370 nm and from
 /// 790 nm up are set to 0.
-pub(crate) const CIE_X: [f32; 48] = [
+const CIE_X: [f32; 48] = [
     0.0, 0.0, 0.001_368, 0.004_243, 0.01431, 0.04351, 0.13438, 0.2839, 0.34828, 0.3362, 0.2908, 0.19536, 0.09564,
     0.03201, 0.0049, 0.0093, 0.06327, 0.1655, 0.2904, 0.43345, 0.5945, 0.7621, 0.9163, 1.0263, 1.0622, 1.0026, 0.85445,
     0.6424, 0.4479, 0.2835, 0.1649, 0.0874, 0.04677, 0.0227, 0.011_359, 0.00579, 0.002_899, 0.00144, 0.00069,
     0.000_332, 0.000_166, 0.000_083, 0.000_042, 0.0, 0.0, 0.0, 0.0, 0.0,
 ];
-pub(crate) const CIE_Y: [f32; 48] = [
+const CIE_Y: [f32; 48] = [
     0.0, 0.0, 0.000_039, 0.00012, 0.000_396, 0.00121, 0.004, 0.0116, 0.023, 0.038, 0.06, 0.09098, 0.13902, 0.20802,
     0.323, 0.503, 0.71, 0.862, 0.954, 0.99495, 0.995, 0.952, 0.87, 0.757, 0.631, 0.503, 0.381, 0.265, 0.175, 0.107,
     0.061, 0.032, 0.017, 0.00821, 0.004_102, 0.002_091, 0.001_047, 0.00052, 0.000_249, 0.00012, 0.00006, 0.00003,
     0.000_015, 0.0, 0.0, 0.0, 0.0, 0.0,
 ];
-pub(crate) const CIE_Z: [f32; 48] = [
+const CIE_Z: [f32; 48] = [
     0.0, 0.0, 0.00645, 0.02005, 0.06785, 0.2074, 0.6456, 1.3856, 1.74706, 1.77211, 1.6692, 1.28764, 0.81295, 0.46518,
     0.272, 0.1582, 0.07825, 0.04216, 0.0203, 0.00875, 0.0039, 0.0021, 0.00165, 0.0011, 0.0008, 0.00034, 0.00019,
     0.00005, 0.00002, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
 ];
 
-/// Converts per-band values (relative to a sunlight intensity of 1) to linear sRGB. The values are weighted by the
-/// solar spectrum and the color matching functions to get XYZ, converted to sRGB, and divided by the color of the
-/// sun outside the atmosphere, so that the sun is white. Negative components are clipped to 0.
-fn to_rgb(spec: &C3) -> [f32; 3] {
-    let xyz = |of: &dyn Fn(usize) -> f32| {
-        (0..BANDS).fold([0.0f32; 3], |acc, k| {
-            let nm = band(k);
-            let weight = table_at(&SOLAR, nm) * of(k);
-            [
-                acc[0] + weight * table_at(&CIE_X, nm),
-                acc[1] + weight * table_at(&CIE_Y, nm),
-                acc[2] + weight * table_at(&CIE_Z, nm),
-            ]
-        })
-    };
-    let srgb = |xyz: [f32; 3]| {
+/// Converts light at `N` wavelengths to color. What depends only on the wavelengths is computed at compile time.
+pub(super) struct SpectrumColor<const N: usize> {
+    /// Solar irradiance, x̄, ȳ and z̄ at each wavelength. They are not multiplied beforehand, because that
+    /// would round differently.
+    weights: [[f32; 4]; N],
+    /// Color of the sun outside the atmosphere, before the division by itself.
+    white: [f32; 3],
+}
+
+impl<const N: usize> SpectrumColor<N> {
+    /// For the wavelengths `first + step × k` (nm).
+    pub(super) const fn new(first: f32, step: f32) -> Self {
+        let mut weights = [[0.0; 4]; N];
+        let mut k = 0;
+        while k < N {
+            let nm = first + step * real(k);
+            weights[k] = [
+                table_at(&SOLAR, nm),
+                table_at(&CIE_X, nm),
+                table_at(&CIE_Y, nm),
+                table_at(&CIE_Z, nm),
+            ];
+            k += 1;
+        }
+        let white = Self::sum(&weights, &[1.0; N]);
+        Self { weights, white }
+    }
+
+    /// Linear sRGB of `light` (one value per wavelength, relative to a sunlight intensity of 1). The values are
+    /// weighted by the solar spectrum and the color matching functions to get XYZ, converted to sRGB, and divided by
+    /// the color of the sun outside the atmosphere, so that the sun is white. Negative components are clipped to 0.
+    pub(super) fn linear_rgb(&self, light: &[f32; N]) -> [f32; 3] {
+        let color = Self::sum(&self.weights, light);
+        [0, 1, 2].map(|c| (color[c] / self.white[c]).max(0.0))
+    }
+
+    /// Linear sRGB before the division by white.
+    const fn sum(weights: &[[f32; 4]; N], light: &[f32; N]) -> [f32; 3] {
+        let mut xyz = [0.0; 3];
+        let mut k = 0;
+        while k < N {
+            let [solar, x, y, z] = weights[k];
+            let weight = solar * light[k];
+            xyz = [xyz[0] + weight * x, xyz[1] + weight * y, xyz[2] + weight * z];
+            k += 1;
+        }
         [
             3.2406 * xyz[0] - 1.5372 * xyz[1] - 0.4986 * xyz[2],
             -0.9689 * xyz[0] + 1.8758 * xyz[1] + 0.0415 * xyz[2],
             0.0557 * xyz[0] - 0.2040 * xyz[1] + 1.0570 * xyz[2],
         ]
-    };
-    let white = srgb(xyz(&|_| 1.0));
-    let color = srgb(xyz(&|k| spec.get(k).copied().unwrap_or(0.0)));
-    [0, 1, 2].map(|c| (color[c] / white[c]).max(0.0))
+    }
+}
+
+/// Converts per-band values (relative to a sunlight intensity of 1) to linear sRGB.
+fn to_rgb(spec: &C3) -> [f32; 3] {
+    static COLOR: SpectrumColor<BANDS> = SpectrumColor::new(BAND_FIRST, BAND_WIDTH);
+    COLOR.linear_rgb(spec)
 }
 
 /// Rayleigh scattering coefficient (1/km, per band): [`rayleigh_nm`] with λ⁴ rounded once (computed in `f64`), so it
