@@ -114,10 +114,11 @@ run() {
     done
     if [[ $lines != *"device: "* ]]; then
         {
-            echo "The app wrote no result. Is it still running, what is the emulator busy with, and what does its log say?"
+            echo "The app wrote no result. Is it still running or why did it end, and what is the emulator busy with?"
             "$adb" shell 'pidof koukan.check; uptime; top -b -n 1 -m 10' || true
+            "$adb" shell dumpsys activity exit-info koukan.check || true
             "$adb" logcat -d -b crash || true
-            "$adb" logcat -d -b main,system -t 300 || true
+            "$adb" logcat -d -b main,system,events | grep -F koukan.check || true
         } >&2
         return 1
     fi
