@@ -10,9 +10,11 @@ Each finding is one line; the exit code is 1 if there is any.
 Cargo.toml with a [workspace] table) and the list public-crates.txt, and finds:
 
   member-removed   a package of a workspace is gone. A rename is a removal for the users.
-  publish-false    a package that had `publish` has `publish = false`.
-  lib-removed      a package no longer has a library target, or it has another name
-  lib-renamed      (the name in `use`).
+  publish-false    a package that could be published to crates.io no longer can (`publish = false`,
+                   or a list of registries without crates-io).
+  lib-removed      a package no longer has a library target, it has another name (the name in
+  lib-renamed      `use`), or it lost a crate type (`lib` and `rlib` count as one: the type that
+  lib-kind-removed other crates link to).
   public-removed   a crate left the public set: the `public` lines of public-crates.txt,
                    and every package whose `publish` is not false.
   public-unknown   public-crates.txt names a crate that is not a package of a workspace.
@@ -23,8 +25,12 @@ A deliberate removal is declared in public-crates.txt of the head with a line th
 for good, so that the reason can still be found later:
 
   removed <crate> <why, and where it went>
+  removed <crate>/lib <why>                 (the library target: removed, renamed or a type lost)
   removed <crate>/<feature> <why>
   removed <crate>/default/<feature> <why>
+
+A package name must be unique across the workspaces of a checkout, so that a package that moves
+from one workspace to another is not read as removed.
 
 `api` compares two lists of public items, as `cargo public-api -sss` prints them, of the base and
 of the head built with the same features. Run with --no-default-features on both sides, an item
@@ -36,6 +42,8 @@ import pathlib
 import re
 import subprocess
 import sys
+
+LIB_KINDS = {"lib", "rlib", "dylib", "cdylib", "staticlib", "proc-macro"}
 
 
 def read_list(root):
@@ -74,12 +82,17 @@ def snapshot(root):
         if r.returncode:
             sys.exit(f"cargo metadata failed for {rel}:\n{r.stderr}")
         for p in json.loads(r.stdout)["packages"]:
-            kinds = {"lib", "rlib", "dylib", "cdylib", "staticlib", "proc-macro"}
+            if p["name"] in packages:
+                sys.exit(f"{rel}: the package {p['name']} is also in {packages[p['name']]['workspace']}")
             features = p["features"]
+            libs = [t for t in p["targets"] if set(t["kind"]) & LIB_KINDS]
             packages[p["name"]] = {
+                "workspace": rel,
                 "dir": str(pathlib.Path(p["manifest_path"]).parent.relative_to(root)),
-                "publish": p["publish"] != [],
-                "lib": sorted(t["name"] for t in p["targets"] if set(t["kind"]) & kinds),
+                # `publish` is null (any registry), or the list of registries allowed.
+                "publish": p["publish"] is None or "crates-io" in p["publish"],
+                "lib": sorted(t["name"] for t in libs),
+                "lib_kinds": sorted({"rlib" if k == "lib" else k for t in libs for k in t["kind"]}),
                 "features": sorted(features),
                 "default": sorted(f for f in features.get("default", []) if not f.startswith("dep:")),
             }
@@ -102,10 +115,13 @@ def compare_crates(base, head):
         b, h = bp[n], hp[n]
         if b["publish"] and not h["publish"] and n not in declared:
             out.append(f"publish-false: {n}")
-        if b["lib"] and not h["lib"]:
-            out.append(f"lib-removed: {n}")
-        elif b["lib"] != h["lib"]:
-            out.append(f"lib-renamed: {n}: {b['lib']} -> {h['lib']}")
+        if f"{n}/lib" not in declared:
+            if b["lib"] and not h["lib"]:
+                out.append(f"lib-removed: {n}")
+            elif b["lib"] != h["lib"]:
+                out.append(f"lib-renamed: {n}: {b['lib']} -> {h['lib']}")
+            elif lost := sorted(set(b["lib_kinds"]) - set(h["lib_kinds"])):
+                out.append(f"lib-kind-removed: {n}: {', '.join(lost)}")
         if n not in base["public"]:
             continue
         for f in sorted(set(b["features"]) - set(h["features"])):
