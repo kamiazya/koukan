@@ -59,6 +59,25 @@ fn package(folder: &str, count: usize) {
     }
 }
 
+/// The package that users get holds every file of its folder, and nothing else.
+#[cfg(all(feature = "wesl", feature = "sky", feature = "water"))]
+#[test]
+fn the_packages_hold_every_file() {
+    for (package, folder) in [
+        (&koukan_nature::koukan_sky::PACKAGE, "shaders/sky"),
+        (&koukan_nature::koukan_water::PACKAGE, "shaders/water"),
+    ] {
+        let mut held: Vec<(String, String)> = package
+            .root
+            .submodules
+            .iter()
+            .map(|module| (module.name.to_string(), module.source.to_string()))
+            .collect();
+        held.sort();
+        assert!(held == files(folder), "{folder}");
+    }
+}
+
 #[test]
 fn every_sky_module_links_and_validates() {
     package("shaders/sky", 19);
