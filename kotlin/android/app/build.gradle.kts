@@ -1,7 +1,7 @@
 // A small app that uses the files of a release, for `check.sh` and to check a device by hand: it shows what it found. It
 // is not part of a release, and the Android Gradle plugin is a dependency of this build alone.
 plugins {
-    id("com.android.application") version "8.13.2"
+    id("com.android.application") version "9.5.3"
 }
 
 android {
