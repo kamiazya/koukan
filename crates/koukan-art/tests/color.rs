@@ -1,5 +1,5 @@
-//! `koukan_art::color` follows a shader. It calls this crate, but for the way to `OKLab`, which has its own formula. The
-//! two must not drift apart.
+//! `koukan_art::color` follows a shader. It calls `koukan-color`, but for the way to `OKLab`, which has its own formula.
+//! The two must not drift apart.
 
 use koukan_art::color;
 use koukan_color::{Srgb8, f32::LinearRgb, f32::Oklab};

@@ -31,7 +31,7 @@ fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
 #[test]
 fn every_copy_of_a_formula_has_the_same_digits() {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-    let own = include_str!("../src/lib.rs");
+    let own = include_str!("../../koukan-color/src/lib.rs");
     let between = |from: &str, to: &str| {
         let start = own.find(from).unwrap();
         // 1.0 is in the matrices of Rust only

@@ -6,8 +6,11 @@ use koukan_color::{
     f64::{LinearRgb, Oklch},
     hue::{ChromaticRange, HueHistogram, MainHueOptions},
 };
-use koukan_util::{digest::Digest, units::Degrees64};
+use koukan_util::units::Degrees64;
 use std::num::NonZeroU16;
+
+#[path = "../tests/fnv/mod.rs"]
+mod fnv;
 
 fn rgb(argb: u32) -> u32 {
     argb & 0x00ff_ffff
@@ -129,15 +132,13 @@ fn main() {
         println!("hues {} / {}", pixels.join(","), main.join(","));
     }
 
-    let mut digest = Digest::new();
+    let mut hash = fnv::START;
     for l in 0..=100 {
         for c in 0..=40 {
             for h in 0..360 {
-                let argb = pack(f64::from(l) / 100.0, f64::from(c) / 100.0, f64::from(h));
-                // High byte first
-                digest = digest.u32(argb.swap_bytes());
+                hash = fnv::mix(hash, pack(f64::from(l) / 100.0, f64::from(c) / 100.0, f64::from(h)));
             }
         }
     }
-    println!("grid {:016x}", digest.finish());
+    println!("grid {hash:016x}");
 }
