@@ -1,0 +1,13 @@
+# The real-number facts behind the stable Kubelka–Munk reflectance (docs/research/km-stability.md).
+# Research only, kept apart from the main package (Lean core and evidentc only) and from
+# lean/energy: this package needs mathlib. The same toolchain and mathlib revision as lean/energy.
+name = "koukan-km-real"
+defaultTargets = ["KmReal"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
+
+[[lean_lib]]
+name = "KmReal"
