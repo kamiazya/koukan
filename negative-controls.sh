@@ -32,6 +32,7 @@ cpu_controls=(
     "values-wind|$N/wind/profile.rs|s/ROUGHNESS: Meters = Meters(0.05)/ROUGHNESS: Meters = Meters(0.051)/|koukan-nature|values|the_recorded_values_hold"
     "values-water|$N/water/vortex.rs|s/\[swirl \* dz, -swirl/[swirl * dz, swirl/|koukan-nature|values|the_recorded_values_hold"
     "values-motion|$N/motion/diel.rs|s/CREPUSCULAR_BASE: f32 = 0.45/CREPUSCULAR_BASE: f32 = 0.451/|koukan-nature|values|the_recorded_values_hold"
+    "school-arc|$N/motion/body.rs|/let limits = TurnLimits/,/};/s/speed: self.speed,/speed: self.speed * 1.005,/|koukan-nature|school|a_resting_school_turns_along_arcs"
     "values-plant|$N/plant.rs|s/EXTINCTION: f32 = 0.5/EXTINCTION: f32 = 0.6/|koukan-nature|values|the_recorded_values_hold"
     "shader-syntax|$K/cloud_light.wgsl|s/return (1.0 - r)/return (1.0 - r))/|koukan-nature|shaders|every_sky_module_links_and_validates"
     "shader-type|$K/cloud_light.wgsl|s/return (1.0 - r)/return vec2(1.0) * (1.0 - r)/|koukan-nature|shaders|every_sky_module_links_and_validates"
