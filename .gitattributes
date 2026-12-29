@@ -1,0 +1,2 @@
+# The build script of koukan-nature and its tests compare the text of shaders, also in a checkout on Windows
+*.wgsl text eol=lf
