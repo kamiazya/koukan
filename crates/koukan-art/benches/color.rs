@@ -11,7 +11,6 @@
 use divan::{Bencher, black_box};
 use koukan_color::hue::{ChromaticRange, HueHistogram, MainHueOptions};
 use koukan_color::{Srgb8, f32, f64};
-use koukan_util::units::Degrees64;
 use std::num::NonZeroU16;
 
 fn main() {
@@ -45,7 +44,7 @@ fn oklch_to_gamut(bencher: Bencher) {
         .map(|k| f64::Oklch {
             l: 0.1 + 0.8 * f64::from(k / 64) / 63.0,
             c: 0.4,
-            h: Degrees64(360.0 * f64::from(k % 64) / 64.0),
+            h: f64::Degrees(360.0 * f64::from(k % 64) / 64.0),
         })
         .collect();
     assert!(colors.iter().all(|&c| c.to_gamut() != c));

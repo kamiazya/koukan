@@ -13,7 +13,9 @@ const COLOR: &str = "public import koukan_color::color::{oklab, from_oklab, luma
 
 fn with_color(wesl: &str) -> String {
     let functions = [OKLAB, FROM_OKLAB, LUMA].map(|function| format!("public {function}"));
-    wesl.replace(COLOR, &functions.join("\n"))
+    let wesl = wesl.replace(COLOR, &functions.join("\n"));
+    assert!(!wesl.contains("import koukan_color::"), "an import of koukan_color differs from COLOR");
+    wesl
 }
 
 fn main() {

@@ -1,12 +1,11 @@
 # koukan-color
 
-Colours of the screen, on the CPU and in shaders: sRGB, OKLab and OKLCH, gamut mapping, luminance and contrast, and the main hues of a
-picture. No `unsafe`, and no dependencies but the angle types of `koukan-util`.
+Colours of the screen, on the CPU and in shaders: sRGB, OKLab and OKLCH, gamut mapping, luminance and contrast, and
+the main hues of a picture. No `unsafe`, and no dependencies, not even for tests (`wesl-core` with the feature `wesl`).
 
 ```toml
 [dependencies]
 koukan-color = { git = "https://github.com/kamiazya/koukan", rev = "<commit>" }
-koukan-util = { git = "https://github.com/kamiazya/koukan", rev = "<commit>", features = ["units"] }
 ```
 
 ## Examples
@@ -30,8 +29,7 @@ assert!(contrast(light, white) < 3.0);
 ### The main hues of a picture
 
 ```rust
-use koukan_color::{Srgb8, f64::Oklch, hue::{ChromaticRange, HueHistogram, MainHueOptions}};
-use koukan_util::units::Degrees64;
+use koukan_color::{Srgb8, f64::{Degrees, Oklch}, hue::{ChromaticRange, HueHistogram, MainHueOptions}};
 use std::num::NonZeroU16;
 
 let pixels = [0xff1f_3a5f, 0xff20_4a80, 0xffe0_7020, 0xff80_8080].map(Srgb8::from_argb);
@@ -42,13 +40,63 @@ let bins = NonZeroU16::new(36).unwrap(); // 10 degrees each
 let histogram = HueHistogram::new(pixels.map(Oklch::from), bins, &chromatic);
 
 let main = histogram.main_hues(MainHueOptions { min_bins_apart: 3, bins_each_side: 1 });
-assert_eq!(main[0].hue, Degrees64(255.0)); // blue
-assert_eq!(main[1].hue, Degrees64(55.0)); // orange
+assert_eq!(main[0].hue, Degrees(255.0)); // blue
+assert_eq!(main[1].hue, Degrees(55.0)); // orange
 
 // A picture without a clear hue is not an error
 let grey = [Oklch::from(Srgb8::from_argb(0xff80_8080))];
 assert!(HueHistogram::new(grey, bins, &chromatic).main_hues(MainHueOptions { min_bins_apart: 3, bins_each_side: 1 }).is_empty());
 ```
+
+## Hues
+
+The hue `h` of an OKLCH colour is a `Degrees`, which names the unit and does nothing else. Calculate with the number:
+
+```rust
+use koukan_color::{Srgb8, f64::{Degrees, Oklch}};
+
+let blue = Oklch::from(Srgb8::from_argb(0xff1f_3a5f));
+let opposite = Oklch { h: Degrees(blue.h.0 + 180.0), ..blue }; // beyond 360 is fine
+let (sin, cos) = blue.h.0.to_radians().sin_cos();
+assert!((blue.h.0 - 256.7).abs() < 0.1);
+assert!((opposite.h.0 - 436.7).abs() < 0.1);
+```
+
+- A computed hue is at least 0 and below 360. A hue you give is kept as it is: -30, 330 and 690 are the same hue, but not
+  equal as numbers. `h.0.rem_euclid(360.0)` brings them together; do that to an angle of many turns before it goes into
+  `f32`, where it loses precision.
+- A grey has no hue. The one computed for it is the direction of a rounding error: look at the chroma `c` first. Of the
+  colours of the screen, the greys are below 1e-6 and all others above 1e-3.
+- A NaN or infinite hue gives the grey of the lightness in `to_gamut` and `to_srgb8`. In OKLab it does so for a chroma of 0,
+  and is NaN else.
+
+### From the angle types of `koukan-util`
+
+Until December 2026, `h` and `MainHue::hue` were `koukan_util::units::Degrees64` (`Degrees` in `f32`). Now they are the
+types of this crate. No value changes, and a line that has to change does not compile until it is.
+
+These lines work before and after, so they can be changed first:
+
+```rust
+use koukan_color::{Srgb8, f64::Oklch};
+
+let color = Oklch::from(Srgb8::from_argb(0xff1f_3a5f));
+let lighter = Oklch { l: 0.8, ..color };
+let mut opposite = color;
+opposite.h.0 += 180.0;
+let sin = color.h.0.to_radians().sin();
+assert!(lighter.h == color.h && opposite.h != color.h && sin < 0.0);
+```
+
+The others change with the version:
+
+| Before | After |
+|---|---|
+| `use koukan_util::units::Degrees64;` | `use koukan_color::f64::Degrees;` |
+| `Oklch { l, c, h: Degrees64(264.0) }` | `Oklch { l, c, h: Degrees(264.0) }` |
+| `color.h + Degrees64(180.0)` | `Degrees(color.h.0 + 180.0)` |
+| `radians.to_degrees()`, with a `Radians64` | `Degrees(radians.0.to_degrees())` |
+| `turn(color.h)`, which takes a `Degrees64` | `turn(Degrees64(color.h.0))` |
 
 ## `f32` or `f64`
 
@@ -78,7 +126,7 @@ let source = [OKLAB, LINEAR_TO_SRGB, "// my shader"].join("\n");
 ```
 
 With the feature `wesl` they are the module `koukan_color::color` of the WESL package
-`koukan_color::koukan_color::PACKAGE`. Without it, the crate needs nothing from outside this repository.
+`koukan_color::koukan_color::PACKAGE`. Only this feature has a dependency, `wesl-core`.
 
 A shader that already has `koukan_art::wgsl::Shader::Color` has the first three. Plain WGSL allows a name once, so do not
 add them again.

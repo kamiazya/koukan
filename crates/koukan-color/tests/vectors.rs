@@ -3,10 +3,9 @@
 
 use koukan_color::{
     Srgb8, f32 as single,
-    f64::{LinearRgb, Oklch},
+    f64::{Degrees, LinearRgb, Oklch},
     hue::{ChromaticRange, HueHistogram, MainHueOptions},
 };
-use koukan_util::units::Degrees64;
 use std::num::NonZeroU16;
 
 mod fnv;
@@ -54,7 +53,7 @@ fn colors_to_oklch_and_luminance() {
 fn oklch_to_colors() {
     for row in records("pack", 520) {
         let [l, c, h] = [row[0], row[1], row[2]].map(number);
-        assert_eq!(Oklch { l, c, h: Degrees64(h) }.to_srgb8(), color(row[3]), "{row:?}");
+        assert_eq!(Oklch { l, c, h: Degrees(h) }.to_srgb8(), color(row[3]), "{row:?}");
     }
 }
 
@@ -100,7 +99,7 @@ fn a_grid_of_oklch() {
                 let got = Oklch {
                     l: l64,
                     c: c64,
-                    h: Degrees64(h.into()),
+                    h: Degrees(h.into()),
                 }
                 .to_srgb8();
                 hash = fnv::mix(hash, got.to_argb());
@@ -108,7 +107,7 @@ fn a_grid_of_oklch() {
                 let near = single::Oklch {
                     l: l32,
                     c: c32,
-                    h: koukan_util::units::Degrees(h.into()),
+                    h: single::Degrees(h.into()),
                 }
                 .to_srgb8();
                 for (a, b) in [(got.r, near.r), (got.g, near.g), (got.b, near.b)] {
