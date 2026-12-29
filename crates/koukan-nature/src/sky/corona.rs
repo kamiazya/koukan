@@ -11,7 +11,7 @@
 //! pattern depends only on d / λ, so one table over `u = θ(rad) × d / λ₀` (λ₀ = 550 nm) is enough.
 //! Different droplet sizes are read by scaling u.
 
-use super::atmosphere::{CIE_X, CIE_Y, CIE_Z, SOLAR, table_at};
+use super::atmosphere::SpectrumColor;
 
 /// Reference wavelength of the table (µm).
 pub const LAMBDA0_UM: f32 = 0.55;
@@ -19,9 +19,11 @@ pub const LAMBDA0_UM: f32 = 0.55;
 /// entries.
 pub const U_MAX: f32 = 6.0;
 pub const TABLE: usize = 48;
-/// Wavelength step (nm, from 400 to 700). A coarse step such as 30 nm shows up as colour bands in the third
-/// ring.
+/// First wavelength and wavelength step (nm), and the number of wavelengths (400 to 700 nm). A coarse step such
+/// as 30 nm shows up as colour bands in the third ring.
+const FIRST_NM: f32 = 400.0;
 const STEP_NM: f32 = 5.0;
+const STEPS: usize = 61;
 /// Sample points (offset, weight) for the spread of droplet sizes: seven points of an approximately normal
 /// distribution with binomial weights. The diameter factor is `1 + spread × offset / 2`, so the standard
 /// deviation of the sampled diameters is about 0.6 × `spread` of the mean.
@@ -75,6 +77,7 @@ pub fn airy(x: f32) -> f32 {
 /// spread `spread` (0 to 0.5) blurs the rings.
 #[must_use]
 pub fn color(u: f32, spread: f32) -> [f32; 3] {
+    static COLOR: SpectrumColor<STEPS> = SpectrumColor::new(FIRST_NM, STEP_NM);
     // Divide by the sum of the per-size weights (d⁴) so that the centre is 1
     let total: f32 = SPREAD_POINTS
         .iter()
@@ -89,33 +92,9 @@ pub fn color(u: f32, spread: f32) -> [f32; 3] {
             acc + w * scale.powi(4) * airy(x)
         }) / total
     };
-    spectrum_rgb(&at)
-}
-
-/// Linear sRGB of a spectrum `of` (nm to a fraction of sunlight). The colour of sunlight maps to white.
-fn spectrum_rgb(of: &dyn Fn(f32) -> f32) -> [f32; 3] {
-    let steps = 61;
-    let xyz = |f: &dyn Fn(f32) -> f32| {
-        (0..steps).fold([0.0f32; 3], |acc, k| {
-            let nm = 400.0 + STEP_NM * f32::from(u16::try_from(k).unwrap_or(0));
-            let w = table_at(&SOLAR, nm) * f(nm);
-            [
-                acc[0] + w * table_at(&CIE_X, nm),
-                acc[1] + w * table_at(&CIE_Y, nm),
-                acc[2] + w * table_at(&CIE_Z, nm),
-            ]
-        })
-    };
-    let srgb = |c: [f32; 3]| {
-        [
-            3.2406 * c[0] - 1.5372 * c[1] - 0.4986 * c[2],
-            -0.9689 * c[0] + 1.8758 * c[1] + 0.0415 * c[2],
-            0.0557 * c[0] - 0.2040 * c[1] + 1.0570 * c[2],
-        ]
-    };
-    let white = srgb(xyz(&|_| 1.0));
-    let c = srgb(xyz(of));
-    [0, 1, 2].map(|i| (c[i] / white[i]).max(0.0))
+    COLOR.linear_rgb(&std::array::from_fn(|k| {
+        at(FIRST_NM + STEP_NM * f32::from(u16::try_from(k).unwrap_or(0)))
+    }))
 }
 
 /// The corona table: u from 0 to [`U_MAX`] in [`TABLE`] entries.
