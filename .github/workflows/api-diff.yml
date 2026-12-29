@@ -77,7 +77,11 @@ jobs:
         run: git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
 
       - name: The public crates (public-crates.txt)
-        run: echo "CRATES=$(awk '$1 == "public" { print $2 }' public-crates.txt | xargs)" | tee -a "$GITHUB_ENV"
+        shell: bash
+        run: |
+          crates=$(awk '$1 == "public" { print $2 }' public-crates.txt | xargs)
+          [ -n "$crates" ]
+          echo "CRATES=$crates" | tee -a "$GITHUB_ENV"
 
       # Each report is written to the log as well as to the summary, so it can be read
       # without the web page.
@@ -114,8 +118,10 @@ jobs:
 
       # Fails when an item of the base is missing from the head, both without features: it was
       # removed, changed, or moved behind a feature. The diff above shows what took its place.
+      # `shell: bash` adds pipefail; without it the exit code is the one of `tee`.
       - name: Public API without features, base and head
         if: always()
+        shell: bash
         run: |
           {
             echo "## Public API without features: items of the base missing from the head"
