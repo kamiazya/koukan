@@ -705,13 +705,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "kasane"
+version = "0.1.0"
+source = "git+https://github.com/kamiazya/kasane?rev=0b88fca9226bdccaf373876ca608512f3beb1198#0b88fca9226bdccaf373876ca608512f3beb1198"
+dependencies = [
+ "wesl-core",
+]
+
+[[package]]
 name = "koukan-art"
 version = "0.1.0"
 dependencies = [
  "bon",
  "codspeed-divan-compat",
  "glam",
- "koukan-color",
+ "kasane",
  "koukan-nature",
  "koukan-util",
  "log",
@@ -722,18 +730,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "koukan-color"
-version = "0.1.0"
-dependencies = [
- "wesl-core",
-]
-
-[[package]]
 name = "koukan-gpu-check"
 version = "0.1.0"
 dependencies = [
+ "kasane",
  "koukan-art",
- "koukan-color",
  "koukan-nature",
  "koukan-util",
  "pollster",
@@ -748,7 +749,7 @@ dependencies = [
  "bytemuck",
  "codspeed-divan-compat",
  "glam",
- "koukan-color",
+ "kasane",
  "koukan-util",
  "naga",
  "wesl",

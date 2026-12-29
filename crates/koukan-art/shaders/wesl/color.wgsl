@@ -1,7 +1,7 @@
 // Colour and noise that the painting styles use. Colours are in OKLab (a colour space that separates the lightness L
 // from the hue components a and b; Björn Ottosson 2020). `hash21` is David Hoskins' "Hash without Sine" (MIT)
 
-public import koukan_color::color::{oklab, from_oklab, luma};
+public import kasane::color::{oklab, from_oklab, luma};
 
 public fn hash21(p: vec2<f32>) -> f32 {
     var q = fract(p * vec2(0.1031, 0.1030));

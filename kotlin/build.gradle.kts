@@ -49,9 +49,9 @@ val licenses by tasks.registering(Sync::class) {
         for ((crate, license) in others) check("Apache-2.0" in license.split(" OR ", "/")) { "$crate is $license" }
         folder.get().file("RUST_CRATES.md").asFile.writeText(
             "The compiled library also contains parts of the standard library of Rust, the notices of which are in " +
-                "COPYRIGHT-library.html, which comes with the library, and, depending on the system, of these crates of " +
-                "crates.io, all under the Apache License 2.0 (LICENSES/Apache-2.0.txt):\n\n" +
-                others.map { "- ${it[0].substringBefore(" (")}\n" }.sorted().joinToString(""),
+                "COPYRIGHT-library.html, which comes with the library, and, depending on the system, of these crates (of " +
+                "crates.io, if no address is given), all under the Apache License 2.0 (LICENSES/Apache-2.0.txt):\n\n" +
+                others.map { "- ${it[0]}\n" }.sorted().joinToString(""),
         )
     }
 }

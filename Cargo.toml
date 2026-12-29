@@ -8,7 +8,6 @@ members = [
     "crates/koukan-util",
     "crates/koukan-nature",
     "crates/koukan-art",
-    "crates/koukan-color",
     "crates/koukan-gpu-check",
 ]
 
@@ -18,6 +17,10 @@ edition = "2024"
 rust-version = "1.97.1"
 license = "AGPL-3.0-only"
 publish = false
+
+[workspace.dependencies]
+# Colour. Always the address and the full hash of a commit: the kasane on crates.io is another crate
+kasane = { git = "https://github.com/kamiazya/kasane", rev = "0b88fca9226bdccaf373876ca608512f3beb1198" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

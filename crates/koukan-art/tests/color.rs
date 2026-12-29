@@ -1,8 +1,8 @@
-//! `koukan_art::color` follows a shader. It calls `koukan-color`, but for the way to `OKLab`, which has its own formula.
+//! `koukan_art::color` follows a shader. It calls `kasane`, but for the way to `OKLab`, which has its own formula.
 //! The two must not drift apart.
 
+use kasane::{Srgb8, f32::LinearRgb, f32::Oklab};
 use koukan_art::color;
-use koukan_color::{Srgb8, f32::LinearRgb, f32::Oklab};
 
 /// Every third value of each channel: the same bits for luma and the way back from `OKLab`. The way there differs a
 /// little, because the shader has no cube root and takes `pow(x, 1.0 / 3.0)`.

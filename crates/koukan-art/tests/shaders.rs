@@ -27,16 +27,11 @@ fn modules() -> Vec<(&'static str, &'static str)> {
     found
 }
 
-/// The functions of `koukan-color`: each alone as plain WGSL, and imported from the package by a shader that also takes one
-/// from `koukan_art`.
+/// A shader can import from the package of `kasane` and also from `koukan_art`, which has some of the same functions.
 #[test]
-fn the_functions_of_koukan_color_validate() {
-    use koukan_color::wgsl::{FROM_OKLAB, LINEAR_TO_SRGB, LUMA, OKLAB, SRGB_TO_LINEAR};
-    for text in [OKLAB, FROM_OKLAB, LUMA, SRGB_TO_LINEAR, LINEAR_TO_SRGB] {
-        validate(text, text);
-    }
+fn a_shader_can_take_kasane_and_koukan_art() {
     let mut local = VirtualResolver::new();
-    let main = "import koukan_color::color::{oklab, from_oklab, srgb_to_linear, linear_to_srgb};
+    let main = "import kasane::color::{oklab, from_oklab, srgb_to_linear, linear_to_srgb};
 import koukan_art::color::luma;
 @fragment fn fs(@location(0) c: vec3<f32>) -> @location(0) vec4<f32> {
     let v = srgb_to_linear(c);
@@ -44,7 +39,7 @@ import koukan_art::color::luma;
 }";
     local.add_module("package::main".parse().unwrap(), main.into());
     let mut packages = PackageResolver::new();
-    packages.add_package(&koukan_color::koukan_color::PACKAGE);
+    packages.add_package(&kasane::kasane::PACKAGE);
     packages.add_package(&koukan_art::koukan_art::PACKAGE);
     let mut resolver = Router::new();
     resolver.mount_fallback_resolver(packages);

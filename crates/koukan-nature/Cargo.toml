@@ -13,7 +13,7 @@ categories = ["graphics", "science", "simulation"]
 [dependencies]
 koukan-util = { path = "../koukan-util", features = ["rng", "units"] }
 # The curve of sRGB and the luminance
-koukan-color = { path = "../koukan-color", optional = true }
+kasane = { workspace = true, optional = true }
 # Builders with named fields for records with many fields (a macro used at build time only; nothing
 # is left at run time)
 bon = "3.10.3"
@@ -36,7 +36,7 @@ wesl = { version = "0.6.0", default-features = false, features = ["package"], op
 default = []
 # Sky: sun and moon, calendar, sky color (scattering), clouds, fog, rainbows, coronas, stars,
 # formulas that take weather (koukan_nature::sky)
-sky = ["koukan-util/units", "dep:koukan-color"]
+sky = ["koukan-util/units", "dep:kasane"]
 # Water: height field, ripples, vortices, wind waves and wavelets, light in water
 # (koukan_nature::water; uses the wind formulas)
 water = ["wind"]
