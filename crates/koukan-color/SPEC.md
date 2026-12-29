@@ -68,7 +68,10 @@ One record a line, separated by spaces. `#` starts a comment. Write them again w
 - **Packed colours and bins are exact.** Other numbers are within the tolerance. The hue of a grey is not compared: it is
   the direction of a rounding error.
 - **In 32-bit arithmetic** OKLab is within 1e-6 for the colours of the screen, and packed colours within one step of a
-  channel.
+  channel, except where a hue leaves the gamut and enters it again (step 4). If the chroma, or one that the halvings try,
+  is at a border of the gamut on such a hue, the last bits decide between two chromas far apart. The largest differences
+  found there were 49 steps for blue (`l` 0.4514, `c` 0.31300265052579207, `h` 264.029) and 5 for nearly black colours
+  (`l` up to 0.062). A change of 1e-6 in the chroma does the same in 64 bits.
 - A change of a formula, a constant or the rounding changes the vectors, and is a breaking change.
 
 The vectors come from the Rust, so they show that implementations agree, not that the formulas are right.

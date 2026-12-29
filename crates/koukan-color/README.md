@@ -55,6 +55,18 @@ assert!(HueHistogram::new(grey, bins, &chromatic).main_hues(MainHueOptions { min
 The modules `koukan_color::f32` and `koukan_color::f64` have the same types with the same formulas. Choose `f64` for a
 palette, and `f32` for many pixels or to follow a shader. Hues are counted in `f64`.
 
+Most colours are the same in 8 bits, or one step apart. A few deep blues (hue about 264) at or beyond the edge of what the
+screen can show are up to 49 steps apart (the most that was found), because the lowering of the chroma can jump there:
+
+| `Oklch { l: 0.448, c: 0.310471, h: 264.03 }.to_srgb8()` | |
+|---|---|
+| `f64` | `#0030e3` |
+| `f32` | `#0000fc` |
+
+`f64` has the same jump, at almost the same chroma. If two places must show the same colour, calculate it once and pass on
+the `Srgb8`. The colours that come from an `Srgb8` are not affected: all 16,777,216 came back unchanged from OKLCH, in
+both precisions.
+
 ## This crate or `koukan-art`
 
 `koukan_art::color` also has OKLab and luma. It is the Rust of a shader (`koukan_art::wgsl::Shader::Color`): `f32` only,
