@@ -40,11 +40,10 @@ jobs:
         working-directory: kotlin/android/app
         run: |
           app() { ../../gradlew -q -p . "-Preleases=$RELEASES" "$@"; }
-          for round in 1 2 3 4 5; do
-            for flavor in Without Koukan; do
-              app clean
-              start=$(date +%s%N)
-              app "assemble${flavor}Release" --no-build-cache
-              echo "round $round, $flavor: $((($(date +%s%N) - start) / 1000000)) ms"
-            done
+          # Each is first in every other pair, because Gradle gets faster as it runs
+          for flavor in Without Koukan Koukan Without Without Koukan Koukan Without Without Koukan Koukan Without; do
+            app clean
+            start=$(date +%s%N)
+            app "assemble${flavor}Release" --no-build-cache
+            echo "$flavor: $((($(date +%s%N) - start) / 1000000)) ms"
           done

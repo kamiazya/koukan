@@ -86,7 +86,13 @@ echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force
 adb="$ANDROID_HOME/platform-tools/adb"
 "$ANDROID_HOME/emulator/emulator" -avd koukan -no-window -no-audio -no-boot-anim -no-snapshot \
     -gpu swiftshader_indirect > build/emulator.log 2>&1 &
-trap '"$adb" emu kill || true' EXIT
+emulator=$!
+# `emu kill` returns before the emulator, whose files are in build/, has ended
+stop() {
+    "$adb" emu kill || true
+    timeout 60 tail --pid="$emulator" -f /dev/null || kill "$emulator" || true
+}
+trap stop EXIT
 # shellcheck disable=SC2016 # for the shell of the emulator
 timeout 300 "$adb" wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done' ||
     { tail -50 build/emulator.log; exit 1; }
