@@ -66,12 +66,12 @@ kotlin() {
         done
     fi
     # The same commit gives the same files, also without anything from the first build
-    cp kotlin/build/release/v*/SHA256SUMS "$first"
+    cp kotlin/build/release/kotlin-v*/SHA256SUMS "$first"
     rm -r kotlin/build kotlin/native/target
     (cd kotlin && ./gradlew --console=plain --no-build-cache release -PsourceCommit="$(git rev-parse HEAD)")
-    diff "$first" kotlin/build/release/v*/SHA256SUMS
-    ls -l kotlin/build/release/v*
-    cat kotlin/build/release/v*/SHA256SUMS
+    diff "$first" kotlin/build/release/kotlin-v*/SHA256SUMS
+    ls -l kotlin/build/release/kotlin-v*
+    cat kotlin/build/release/kotlin-v*/SHA256SUMS
 }
 
 for s in "${steps[@]}"; do

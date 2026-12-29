@@ -12,7 +12,8 @@ same, the files come from the sources that you see. This says what must be the s
 The commit is written in the files, as `Source-Commit` in the manifest, with all 40 digits.
 
 - **Rust**: `Rust-Version` in the manifest of the two files with a library (the `-natives-` one and the AAR). CI takes it
-  from `RUST_VERSION` of the job `kotlin` in `.github/workflows/ci.yml`.
+  from `RUST_VERSION` of the job `kotlin` in `.github/workflows/ci.yml`, and a release from that of
+  `.github/workflows/release-kotlin.yml`.
 - **The folder**: CI builds in `/home/runner/work/koukan/koukan`. cargo gives koukan's own crates a hash from their
   absolute path, and the hash can change the order of the functions in the library. In 8 folders on one computer, there
   were 3 different libraries. The folder where cargo keeps the other crates made no difference.
@@ -29,7 +30,7 @@ with all 40 digits of the commit:
 
 ```sh
 ./gradlew release -PsourceCommit=<commit>
-cat build/release/v*/SHA256SUMS
+cat build/release/kotlin-v*/SHA256SUMS
 ```
 
 For the AAR, run `rustup target add aarch64-linux-android x86_64-linux-android` and set `ANDROID_NDK_HOME` first.

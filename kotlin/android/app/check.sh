@@ -13,8 +13,8 @@ apk() { echo "build/outputs/apk/$1/release/check-$1-release.apk"; }
 tools=$(printf '%s\n' "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
 
 echo "== the app with and without koukan"
-commit=$(unzip -p ../../build/release/v0.1.0/koukan-kt-0.1.0.jar META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Source-Commit: //p')
-rust=$(unzip -p ../../build/release/v0.1.0/koukan-kt-android-0.1.0.aar META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Rust-Version: //p')
+commit=$(unzip -p ../../build/release/kotlin-v0.1.0/koukan-kt-0.1.0.jar META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Source-Commit: //p')
+rust=$(unzip -p ../../build/release/kotlin-v0.1.0/koukan-kt-android-0.1.0.aar META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Rust-Version: //p')
 [[ $rust == "rustc "* ]]
 app assembleRelease -PsourceCommit="$commit" -PrustVersion="$rust"
 for flavor in without koukan; do
@@ -44,7 +44,7 @@ import zipfile
 
 release = pathlib.Path(sys.argv[1])
 old, new = "0.1.0", "9.9.9"
-source, target = release / f"v{old}", release / f"v{new}"
+source, target = release / f"kotlin-v{old}", release / f"kotlin-v{new}"
 target.mkdir(exist_ok=True)
 with zipfile.ZipFile(source / f"koukan-kt-{old}.jar") as right, zipfile.ZipFile(target / f"koukan-kt-{new}.jar", "w") as wrong:
     for entry in right.infolist():
@@ -58,7 +58,7 @@ ivy = (source / f"koukan-kt-{old}.ivy.xml").read_text()
 PY
 app assembleKoukanRelease -PkotlinApi=9.9.9
 cp "$(apk koukan)" build/mixed.apk
-rm -r ../../build/release/v9.9.9
+rm -r ../../build/release/kotlin-v9.9.9
 
 echo "== in an emulator"
 export ANDROID_AVD_HOME=$PWD/build/avd
