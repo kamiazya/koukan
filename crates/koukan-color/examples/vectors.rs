@@ -3,10 +3,9 @@
 
 use koukan_color::{
     Srgb8,
-    f64::{LinearRgb, Oklch},
+    f64::{Degrees, LinearRgb, Oklch},
     hue::{ChromaticRange, HueHistogram, MainHueOptions},
 };
-use koukan_util::units::Degrees64;
 use std::num::NonZeroU16;
 
 #[path = "../tests/fnv/mod.rs"]
@@ -17,7 +16,7 @@ fn rgb(argb: u32) -> u32 {
 }
 
 fn pack(l: f64, c: f64, h: f64) -> u32 {
-    Oklch { l, c, h: Degrees64(h) }.to_srgb8().to_argb()
+    Oklch { l, c, h: Degrees(h) }.to_srgb8().to_argb()
 }
 
 /// A number as Rust, Kotlin and JavaScript read it.

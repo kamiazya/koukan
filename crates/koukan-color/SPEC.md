@@ -10,7 +10,16 @@ What every implementation of koukan-color computes. The Rust is the reference; `
 | Packed colour | `0xAARRGGBB`, sRGB. The alpha is not read; packing writes `0xff` |
 | Linear colour | Red, green and blue with the primaries of Rec. 709 and the white D65, 0 to 1 within the gamut |
 | OKLab | Björn Ottosson's (2020), with the ten-digit matrices of his code, not the longer ones of CSS Color 4 |
-| OKLCH | Lightness `l`, chroma `c` (0 or more) and hue `h` in degrees. A computed hue is in 0 to 360, 360 left out |
+| OKLCH | Lightness `l`, chroma `c` (0 or more) and hue `h` in degrees, 0 towards positive `a` and 90 towards positive `b`. A computed hue is in 0 to 360, 360 left out |
+
+A hue is an angle, not a colour of its own:
+
+- **Any finite hue is taken, and kept as it is given.** -30, 330 and 690 are the same hue. The larger the angle, the coarser
+  its last bit: after 100 turns, OKLab was up to 4e-6 away from that of the angle within one turn in 32 bits (360 hues
+  with `l` 0.7 and `c` 0.1), after 100,000 turns 7.1e-3, which is another colour. In 64 bits it was 7e-12 after 100,000 turns.
+- **A grey is known by its chroma, not by its hue.** The hue computed for a grey has no meaning. Of the 16,777,216 colours of
+  the screen, the 256 greys have a chroma of at most 3.8e-8 (2.7e-7 in 32 bits), and every other colour at least 1.05e-3
+  (`feffff`). So any limit between, such as 1e-4, tells them apart. What still looks grey is up to the application.
 
 ## Steps
 
@@ -48,7 +57,9 @@ No input is an error.
 | In gamut? | No, if a component is NaN or infinite |
 | Contrast, one luminance NaN | 1, the lowest contrast. NaN if both are |
 | Hues of a picture | A colour with a NaN, an infinite lightness or an infinite hue counts only in the number of all colours. An infinite chroma counts, and the mean chroma is infinite |
-| Decoding, encoding, conversions, distance | A NaN goes through |
+| OKLCH to OKLab or linear, hue NaN or infinite | With a chroma of 0, the grey of the lightness. Else `a` and `b`, or the linear colour, are NaN |
+| OKLab to OKLCH, `a` or `b` NaN | The hue is 0. The chroma is NaN (infinite if the other one is infinite) |
+| Decoding, encoding, other conversions, distance | A NaN goes through |
 
 ## Vectors
 

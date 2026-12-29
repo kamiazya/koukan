@@ -20,8 +20,8 @@
 //! | [`mod@f32`], [`mod@f64`] | The same types in both precisions: linear sRGB, `OKLab` and its distance, `OKLCH`, gamut mapping, luminance, contrast |
 //! | [`hue`] | The hues of a picture: a histogram, and the main hues far enough apart |
 //!
-//! Choose [`mod@f64`] for a palette, and [`mod@f32`] for many pixels or to follow a shader. Angles are the types of
-//! `koukan_util::units`.
+//! Choose [`mod@f64`] for a palette, and [`mod@f32`] for many pixels or to follow a shader. A hue is a
+//! number of degrees, in a type that names the unit ([`f64::Degrees`]).
 //!
 //! Linear colours have the primaries of Rec. 709 and the white D65. `OKLab` is by Björn Ottosson (2020), with the
 //! matrices of his code. The contrast is that of WCAG 2.2. `SPEC.md` has the formulas, the rounding and the
@@ -62,11 +62,10 @@ impl Srgb8 {
 
 /// Defines the module `$module` with every type in the precision of the same name, so that the formulas are written once.
 macro_rules! precision {
-    ($(#[$meta:meta])* $module:ident, $degrees:ident, $radians:ident) => {
+    ($(#[$meta:meta])* $module:ident) => {
         $(#[$meta])*
         pub mod $module {
             use crate::Srgb8;
-            use koukan_util::units::{$degrees, $radians};
 
             /// Linear red, green and blue: 0 to 1 within the gamut of the screen, and defined outside it.
             #[derive(Clone, Copy, Debug, PartialEq)]
@@ -84,13 +83,21 @@ macro_rules! precision {
                 pub b: $module,
             }
 
+            /// An angle in degrees. It names the unit and no more: calculate with the number, `.0`. `==` compares the numbers,
+            /// so `Degrees(0.0)` and `Degrees(360.0)` are not equal, though they are the same hue.
+            #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
+            pub struct Degrees(pub $module);
+
             /// `OKLab` in polar form: lightness (0 to 1), chroma (0 is grey) and hue.
             #[derive(Clone, Copy, Debug, PartialEq)]
             pub struct Oklch {
                 pub l: $module,
                 pub c: $module,
-                /// At least 0 and below 360 when computed. Any angle is taken. The hue of a grey is not meaningful.
-                pub h: $degrees,
+                /// The hue: the direction from grey, 0 towards positive `a` and 90 towards positive `b` of [`Oklab`]. When
+                /// computed it is at least 0 and below 360. Any finite angle is taken, and kept as it is: -30, 330 and 690
+                /// are the same hue. Many turns cost precision, most of all in `f32`. A grey has no hue: the angle computed
+                /// for it is the direction of a rounding error, so look at the chroma first (`SPEC.md` has a limit).
+                pub h: Degrees,
             }
 
             /// The relative luminance of WCAG: 0 for black, 1 for white.
@@ -211,19 +218,23 @@ macro_rules! precision {
                 }
             }
 
+            /// With a NaN in `a` or `b` the hue is 0, and the chroma is NaN (infinite if the other one is infinite).
             impl From<Oklab> for Oklch {
                 fn from(v: Oklab) -> Self {
-                    let h = $radians::atan2(v.b, v.a).to_degrees().0;
+                    let h = v.b.atan2(v.a).to_degrees();
                     let h = if h < 0.0 { h + 360.0 } else { h };
                     // A hue just below 0 rounds up to 360
-                    let h = $degrees(if h < 360.0 { h } else { 0.0 });
+                    let h = Degrees(if h < 360.0 { h } else { 0.0 });
                     Self { l: v.l, c: v.a.hypot(v.b), h }
                 }
             }
 
+            /// A chroma of 0 is a grey, whatever the hue. With another chroma, `a` and `b` are NaN if the hue is not finite;
+            /// [`Oklch::to_gamut`] gives the grey for that too.
             impl From<Oklch> for Oklab {
                 fn from(v: Oklch) -> Self {
-                    let (sin, cos) = v.h.to_radians().sin_cos();
+                    let h = if v.c == 0.0 && !v.h.0.is_finite() { 0.0 } else { v.h.0 };
+                    let (sin, cos) = h.to_radians().sin_cos();
                     Self { l: v.l, a: v.c * cos, b: v.c * sin }
                 }
             }
@@ -254,8 +265,8 @@ macro_rules! precision {
                 /// Without a finite chroma and hue it is the grey of the lightness.
                 #[must_use]
                 pub fn to_gamut(self) -> Self {
-                    if !self.h.is_finite() {
-                        return Self { c: 0.0, h: $degrees(0.0), ..self };
+                    if !self.h.0.is_finite() {
+                        return Self { c: 0.0, h: Degrees(0.0), ..self };
                     }
                     let shown = |c| LinearRgb::from(Self { c, ..self }).is_in_gamut();
                     if shown(self.c) {
@@ -285,9 +296,9 @@ macro_rules! precision {
 precision!(
     /// In `f32`, for many pixels or to follow a shader: `OKLab` is within 1e-6 of [`mod@crate::f64`].
     #[expect(clippy::excessive_precision, reason = "the same literals in both precisions")]
-    f32, Degrees, Radians
+    f32
 );
 precision!(
     /// In `f64`, the reference: the shared vectors are its values.
-    f64, Degrees64, Radians64
+    f64
 );

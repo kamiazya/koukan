@@ -10,9 +10,5 @@ readme = "README.md"
 keywords = ["color", "oklab", "oklch", "srgb", "contrast"]
 categories = ["graphics"]
 
-[dependencies]
-# The angle types
-koukan-util = { path = "../koukan-util", features = ["units"] }
-
 [lints]
 workspace = true

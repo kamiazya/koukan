@@ -17,8 +17,7 @@
 //!
 //! Which hues to use, and for what, is up to the caller. So are the limits below which a colour counts as grey.
 
-use crate::f64::Oklch;
-use koukan_util::units::Degrees64;
+use crate::f64::{Degrees, Oklch};
 use std::{num::NonZeroU16, ops::RangeInclusive};
 
 /// The colours whose hue counts: grey, nearly black and nearly white ones have no clear hue. The limits count too.
@@ -60,7 +59,7 @@ pub struct MainHue {
     /// The number of its bin, from 0.
     pub bin: usize,
     /// The middle of the bin.
-    pub hue: Degrees64,
+    pub hue: Degrees,
     /// The mean chroma of the colours in the bin and those beside it.
     pub mean_chroma: f64,
     /// The share of these colours in all colours of the picture, also those without a clear hue: 0 to 1.
@@ -81,7 +80,7 @@ impl HueHistogram {
         };
         for color in colors {
             all.colors += 1;
-            if color.c >= chromatic.min_chroma && chromatic.lightness.contains(&color.l) && color.h.is_finite() {
+            if color.c >= chromatic.min_chroma && chromatic.lightness.contains(&color.l) && color.h.0.is_finite() {
                 #[expect(
                     clippy::cast_possible_truncation,
                     clippy::cast_sign_loss,
@@ -132,7 +131,7 @@ impl HueHistogram {
         }
         MainHue {
             bin,
-            hue: Degrees64((bin as f64 + 0.5) * 360.0 / bins as f64),
+            hue: Degrees((bin as f64 + 0.5) * 360.0 / bins as f64),
             mean_chroma: chroma / count as f64,
             share: count as f64 / self.colors as f64,
         }
