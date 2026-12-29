@@ -25,9 +25,9 @@ fn main() {
     let out = std::env::var("OUT_DIR").expect("cargo gives OUT_DIR to build.rs");
     std::fs::create_dir_all(format!("{out}/wesl")).expect("OUT_DIR can be written");
     for name in PLAIN {
-        let mut wesl = std::fs::read_to_string(format!("shaders/wesl/{name}.wgsl")).expect("the module can be read");
+        let wesl = std::fs::read_to_string(format!("shaders/wesl/{name}.wgsl")).expect("the module can be read");
+        let wesl = with_color(&wesl);
         if name == "color" {
-            wesl = with_color(&wesl);
             std::fs::write(format!("{out}/wesl/color.wgsl"), &wesl).expect("OUT_DIR can be written");
         }
         let mut plain = String::new();

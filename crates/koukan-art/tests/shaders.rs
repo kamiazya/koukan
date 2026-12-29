@@ -27,6 +27,18 @@ fn modules() -> Vec<(&'static str, &'static str)> {
     found
 }
 
+/// Each module has the text of its own file, and none imports from `kasane`: `color` holds those functions itself.
+#[test]
+fn every_module_has_the_text_of_its_file() {
+    for (name, text) in modules() {
+        assert!(!text.contains("import kasane::"), "{name}");
+        if name != "color" {
+            let file = format!("{}/shaders/wesl/{name}.wgsl", env!("CARGO_MANIFEST_DIR"));
+            assert!(text == std::fs::read_to_string(file).unwrap(), "{name}");
+        }
+    }
+}
+
 /// A shader can import from the package of `kasane` and also from `koukan_art`, which has some of the same functions.
 #[test]
 fn a_shader_can_take_kasane_and_koukan_art() {
