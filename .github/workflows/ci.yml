@@ -37,6 +37,17 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
           key: cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}
+      # The crates, their features and their default features of the base are still there, or
+      # public-crates.txt says why not (.github/scripts/compat.py)
+      - name: Compare the crates and their features with the base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
+          python3 -B .github/scripts/compat_test.py
+          python3 .github/scripts/compat.py crates "$RUNNER_TEMP/base" .
       - run: bash check.sh cpu
 
   neg-cpu:

@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Tests of the rules of compat.py on made-up snapshots: python3 .github/scripts/compat_test.py"""
+import copy
+import pathlib
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import compat  # noqa: E402
+
+
+def package(**changes):
+    p = {"workspace": "Cargo.toml", "dir": "crates/a", "publish": True, "lib": ["a"], "lib_kinds": ["rlib"],
+         "features": ["default", "x", "y"], "default": ["x"]}
+    p.update(changes)
+    return p
+
+
+BASE = {"packages": {"a": package(), "t": package(dir="crates/t", publish=False, lib=[], lib_kinds=[])},
+        "public": {"a"}, "removed": {}}
+
+
+def head(removed=None, public=None, **changes):
+    h = copy.deepcopy(BASE)
+    h["packages"]["a"].update(changes)
+    h["removed"] = removed or {}
+    if public is not None:
+        h["public"] = public
+    return h
+
+
+class Rules(unittest.TestCase):
+    def check(self, h, *expected):
+        self.assertEqual([f.split(":")[0] for f in compat.compare_crates(BASE, h)], list(expected))
+
+    def test_no_change(self):
+        self.check(head())
+
+    def test_member_removed_and_renamed(self):
+        h = head()
+        del h["packages"]["t"]
+        self.check(h, "member-removed")
+        h["packages"]["t2"] = BASE["packages"]["t"]
+        self.assertIn("renamed to t2", compat.compare_crates(BASE, h)[0])
+        h["removed"] = {"t": "why"}
+        self.check(h)
+
+    def test_publish(self):
+        self.check(head(publish=False), "publish-false")
+        self.check(head(publish=False, removed={"a": "why"}))
+
+    def test_lib(self):
+        self.check(head(lib=[], lib_kinds=[]), "lib-removed")
+        self.check(head(lib=["b"]), "lib-renamed")
+        self.check(head(lib_kinds=["cdylib"]), "lib-kind-removed")
+        self.check(head(lib_kinds=["cdylib", "rlib"]))
+        for lib, kinds in (([], []), (["b"], ["rlib"]), (["a"], ["cdylib"])):
+            self.check(head(lib=lib, lib_kinds=kinds, removed={"a/lib": "why"}))
+
+    def test_features(self):
+        self.check(head(features=["default", "x"]), "feature-removed")
+        self.check(head(features=["default", "x"], removed={"a/y": "why"}))
+        self.check(head(default=[]), "default-removed")
+        self.check(head(default=[], removed={"a/default/x": "why"}))
+        self.check(head(default=["x", "y"]))
+
+    def test_public_set(self):
+        self.check(head(public=set()), "public-removed")
+        self.check(head(public=set(), removed={"a": "why"}))
+        self.check(head(public={"a", "z"}), "public-unknown")
+
+    def test_api(self):
+        with tempfile.TemporaryDirectory() as d:
+            old, new = pathlib.Path(d, "old"), pathlib.Path(d, "new")
+            old.write_text("pub fn a::f()\npub mod a\n")
+            new.write_text("pub mod a\npub fn a::g()\n")
+            self.assertEqual(compat.compare_api("a", old, new), ["api-removed: a: pub fn a::f()"])
+            self.assertEqual(compat.compare_api("a", new, new), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

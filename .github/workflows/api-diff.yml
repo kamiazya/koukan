@@ -15,7 +15,9 @@ name: api-diff
 #   so each crate is named with `-p`.
 # - Both sides have the same version. With no version change the tool assumes a major
 #   release and skips every check while reporting success, so `--release-type minor` is given.
-# - Modules behind a feature are only seen with `--all-features`.
+# - Modules behind a feature are only seen with `--all-features`. An item moved behind a new
+#   feature is still there with `--all-features`, so the public API is also compared without
+#   features, which is what a user gets who turns none on.
 #
 # The Kotlin bindings in `kotlin/` are not covered here.
 on:
@@ -24,6 +26,8 @@ on:
       - "crates/**"
       - "Cargo.toml"
       - "Cargo.lock"
+      - "public-crates.txt"
+      - ".github/scripts/compat.py"
       - ".github/workflows/api-diff.yml"
 
 permissions:
@@ -40,8 +44,6 @@ env:
   CARGO_SEMVER_CHECKS_VERSION: 0.52.0
   CARGO_PUBLIC_API_VERSION: 0.53.0
   CARGO_TERM_COLOR: never
-  # koukan-gpu-check is the GPU test harness, not a library.
-  CRATES: koukan-util koukan-nature koukan-art
 
 jobs:
   api-diff:
@@ -73,6 +75,13 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
+
+      - name: The public crates (public-crates.txt)
+        shell: bash
+        run: |
+          crates=$(awk '$1 == "public" { print $2 }' public-crates.txt | xargs)
+          [ -n "$crates" ]
+          echo "CRATES=$crates" | tee -a "$GITHUB_ENV"
 
       # Each report is written to the log as well as to the summary, so it can be read
       # without the web page.
@@ -106,3 +115,28 @@ jobs:
               --baseline-root "$RUNNER_TEMP/base" --all-features --release-type minor 2>&1 || true
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Fails when an item of the base is missing from the head, both without features: it was
+      # removed, changed, or moved behind a feature. The diff above shows what took its place.
+      # `shell: bash` adds pipefail; without it the exit code is the one of `tee`.
+      - name: Public API without features, base and head
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Public API without features: items of the base missing from the head"
+            status=0
+            for c in $CRATES; do
+              dir="crates/$c"
+              [ -d "$RUNNER_TEMP/base/$dir" ] || { echo "$c is not in the base."; continue; }
+              (cd "$RUNNER_TEMP/base/$dir" && cargo "+$NIGHTLY" public-api --no-default-features -sss) > "$RUNNER_TEMP/old.txt"
+              (cd "$dir" && cargo "+$NIGHTLY" public-api --no-default-features -sss) > "$RUNNER_TEMP/new.txt"
+              echo '```'
+              python3 .github/scripts/compat.py api "$c" "$RUNNER_TEMP/old.txt" "$RUNNER_TEMP/new.txt" || status=1
+              echo '```'
+            done
+            exit "$status"
+          } | tee -a "$GITHUB_STEP_SUMMARY" || {
+            echo "::warning::An item of the public API without features is missing from the head."
+            exit 1
+          }
