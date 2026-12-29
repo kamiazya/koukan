@@ -6,10 +6,13 @@
 # A line fails if the change does not apply, the copy does not build, no test fails, or another
 # set of tests (cpu) or of shaders (gpu) fails than the line names. After an intended change of a
 # formula or of a test, update the line.
+#
+# kasane is not in the copy, and has controls of its own for its formulas. Where a test here compares with kasane,
+# the change is on this side: in the test (T), or in the text that the build script of koukan-art takes from it (B).
 set -euo pipefail
 cd "$(dirname "$0")"
 
-U=crates/koukan-util/src N=crates/koukan-nature/src A=crates/koukan-art/src C=crates/koukan-color/src
+U=crates/koukan-util/src N=crates/koukan-nature/src A=crates/koukan-art/src T=crates/koukan-art/tests
 K=crates/koukan-nature/shaders/sky
 
 # name | file | sed expression | crate | test file, or lib for the unit tests | the tests that must fail
@@ -47,7 +50,7 @@ cpu_controls=(
     "color-floor|$A/lib.rs|s/x - x.floor()/x - x.trunc()/|koukan-art|vectors|color marks pond print"
     "color-cbrt|$A/color.rs|s,powf(1.0 / 3.0),powf(1.0 / 3.0001),|koukan-art|vectors|color pond"
     "color-dot-order|$A/lib.rs|s/(x\[0\] \* y\[0\] + x\[1\] \* y\[1\]) + x\[2\] \* y\[2\]/x[0] * y[0] + (x[1] * y[1] + x[2] * y[2])/|koukan-art|color|the_formulas_of_koukan_art"
-    "color-luma-order|$C/lib.rs|s/0.2126 \* self.r + 0.7152 \* self.g + 0.0722 \* self.b/0.2126 * self.r + (0.7152 * self.g + 0.0722 * self.b)/|koukan-art|vectors|color"
+    "color-luma-order|$A/color.rs|s/LinearRgb { r, g, b }.luminance().0/0.2126 * r + (0.7152 * g + 0.0722 * b)/|koukan-art|vectors|color"
     "brush-entry|$A/brush.rs|s/1.0 + 0.08/1.0 + 0.09/|koukan-art|vectors|brush"
     "brush-lift|$A/brush.rs|s/mix(0.5, 0.05, speed)/mix(0.5, 0.06, speed)/|koukan-art|vectors|brush marks"
     "grading-wb-coef|$A/grading.rs|s/-0.666_673_8/-0.666_673_9/|koukan-art|grading|the_recorded_vectors_hold"
@@ -65,39 +68,20 @@ cpu_controls=(
     "pigment-body-floor|$A/pigment.rs|/^pub fn pg_body(/,/^}/s/1e-4/2e-4/|koukan-art|vectors|pigment"
     "pigment-body-stable-guard|$A/pigment.rs|/^fn refl_stable/,/^}/s/q < 0.0/q < -3.0/|koukan-art|vectors|pigment"
     "pigment-km-stable-root|$A/pigment.rs|/^fn refl_stable/,/^}/s/(q + 2.0)/(q + 2.01)/|koukan-art|vectors|pigment"
-    "screen-decode-end|$C/lib.rs|s/v <= 0.04045/v <= 0.0406/|koukan-color|independent|the_transfer_of_srgb"
-    "screen-encode-power|$C/lib.rs|s,powf(1.0 / 2.4),powf(1.0 / 2.41),|koukan-color|independent|the_transfer_of_srgb"
-    "screen-encode-round|$C/lib.rs|s/\* 255.0 + 0.5)/* 255.0)/|koukan-color|vectors|a_grid_of_oklch colors_to_oklch_and_luminance oklch_to_colors"
-    "screen-oklab-coef|$C/lib.rs|s/0.7936177850/0.7936277850/|koukan-color|independent|distances_by_hand oklab_and_luminance_agree_with_css_color_4 oklab_outside_the_gamut"
-    "screen-oklab-back-coef|$C/lib.rs|s/2.6097574011/2.6097674011/|koukan-color|independent|oklab_and_luminance_agree_with_css_color_4"
-    "screen-cbrt-sign|$C/lib.rs|s/map(\$module::cbrt)/map(\$module::abs).map(\$module::cbrt)/|koukan-color|independent|oklab_outside_the_gamut"
+    "css-oklab|$T/css_color_4.rs|s/0.7936177747023054/0.7936277747023054/|koukan-art|css_color_4|oklab_and_luminance_agree_with_css_color_4"
+    "css-oklab-back|$T/css_color_4.rs|s/a: want\[1\],/a: want[1] * 1.000_01,/|koukan-art|css_color_4|oklab_and_luminance_agree_with_css_color_4"
+    "css-luminance|$T/css_color_4.rs|s/luminance().0 - xyz\[1\]/luminance().0 - xyz[1] - 0.001 * c[1]/|koukan-art|css_color_4|oklab_and_luminance_agree_with_css_color_4"
     "color-digits|$K/adapt.wgsl|s/0.7152/0.7153/|koukan-art|constants|every_copy_of_a_formula_has_the_same_digits"
     "color-new-copy|$N/water.rs|$ a const WEIGHT: f32 = 0.715_2;|koukan-art|constants|every_copy_of_a_formula_has_the_same_digits"
     "color-digits-xyz|$K/clear.wgsl|s/1.0570/1.0571/|koukan-art|constants|every_copy_of_a_formula_has_the_same_digits"
-    "color-digits-source|$C/lib.rs|s/0.2158037573/0.2158037574/|koukan-art|constants|every_copy_of_a_formula_has_the_same_digits"
+    "color-digits-source|$T/constants.rs|s/0.215_803_757_3/0.215_803_757_4/|koukan-art|constants|every_copy_of_a_formula_has_the_same_digits"
     "color-new-curve|$N/water.rs|$ a const SLOPE: f32 = 12.92;|koukan-art|constants|every_copy_of_a_formula_has_the_same_digits"
     "color-white-balances|$N/sky.rs|s/WARM_STEP: f64 = 0.066;/WARM_STEP: f64 = 0.066_01;/|koukan-art|grading|the_white_balance_of_koukan_nature_stays_close"
-    "screen-luminance-weight|$C/lib.rs|s/0.7152 \* self.g + 0.0722/0.7142 * self.g + 0.0732/|koukan-color|independent|oklab_and_luminance_agree_with_css_color_4"
-    "screen-contrast-flare|$C/lib.rs|s/max(other.0) + 0.05/max(other.0) + 0.04/|koukan-color|independent|contrasts_of_wcag numbers_that_are_nan"
-    "screen-distance|$C/lib.rs|s/(l \* l + a \* a + b \* b)/(l * l + a * a - b * b)/|koukan-color|independent|any_finite_hue_is_an_angle distances_by_hand"
-    "screen-gamut-slack|$C/lib.rs|s/(-1e-4..=1.0 + 1e-4)/(0.0..=1.0)/|koukan-color|independent|lightness_outside_0_to_1 the_gamut"
-    "screen-gamut-high|$C/lib.rs|s/c: low, ..self/c: high, ..self/|koukan-color|independent|colors_that_are_not_finite lightness_outside_0_to_1 the_gamut"
-    "screen-gamut-steps|$C/lib.rs|s/for _ in 0..24/for _ in 0..12/|koukan-color|vectors|a_grid_of_oklch oklch_to_colors"
-    "screen-hue-turn|$C/lib.rs|s/if h < 360.0 { h } else { 0.0 }/h/|koukan-color|independent|hues_are_below_a_full_turn hues_that_are_not_finite"
-    "screen-hue-infinite|$C/lib.rs|s/if !self.h.0.is_finite()/if self.h.0.is_nan()/|koukan-color|independent|hues_that_are_not_finite"
-    "screen-hue-of-grey|$C/lib.rs|s/if v.c == 0.0 \&\& /if false \&\& /|koukan-color|independent|hues_that_are_not_finite"
     "screen-art-oklab|$A/color.rs|s/2.4285922050/2.4285932050/|koukan-art|color|the_formulas_of_koukan_art"
-    "hues-circle|$C/hue.rs|s/d.min(bins - d)/d/|koukan-color|independent|hues_counted_by_hand"
-    "hues-turn|$C/hue.rs|s/ as usize % bins;/ as usize;/|koukan-color|independent|hues_counted_by_hand"
-    "hues-order|$C/hue.rs|s/self.chroma\[b\].total_cmp(&self.chroma\[a\])/self.count[b].cmp(\&self.count[a])/|koukan-color|independent|hues_counted_by_hand hues_of_colors_that_are_not_finite"
-    "hues-twice|$C/hue.rs|s/(2 \* each_side + 1).min(bins)/(2 * each_side + 1)/|koukan-color|independent|hues_counted_by_hand"
-    "hues-share|$C/hue.rs|s/all.colors += 1;/all.colors += u64::from(color.c >= chromatic.min_chroma);/|koukan-color|independent|hues_counted_by_hand"
-    "screen-wgsl-oklab|crates/koukan-color/shaders/from_oklab.wgsl|s/0.2158037573/0.2158037574/|koukan-color|wgsl|the_shaders_have_the_digits_of_the_rust"
-    "screen-wgsl-curve|crates/koukan-color/shaders/linear_to_srgb.wgsl|s/0.0031308/0.003131/|koukan-color|wgsl|the_shaders_have_the_digits_of_the_rust"
 )
 
 UG=crates/koukan-util/shaders NG=crates/koukan-nature/shaders/plain AG=crates/koukan-art/shaders
-CG=crates/koukan-color/shaders
+B=crates/koukan-art/build.rs
 ART=art_agrees_within_the_measured_tolerances
 
 # name | file | sed expression | the test that must fail | the text its failure must contain
@@ -112,12 +96,10 @@ gpu_controls=(
     "gpu-sumi-k|$AG/sumi.wgsl|s/vec3(0.035, /vec3(0.0350001, /|$ART|beyond the tolerance: [\"sumi\"]"
     "gpu-sumi-far|$AG/sumi.wgsl|s/vec3(87.0)/vec3(200.0)/|sumi_far_outside_the_range_is_finite|not finite: item"
     "gpu-color-hash|$AG/wesl/color.wgsl|s/33.33/33.34/|$ART|beyond the tolerance: [\"hash21, value_noise\", \"marks\", \"pond\", \"pond floor\"]"
-    "gpu-color-oklab|$CG/oklab.wgsl|s/0.7936177850/0.7936277850/|$ART|beyond the tolerance: [\"oklab\", \"pond\", \"pond floor\"]"
-    "gpu-color-back|$CG/from_oklab.wgsl|s/1.7076147010/1.7176147010/|colors_of_the_screen_agree_with_koukan_color|beyond the tolerance: oklab"
-    "gpu-color-luma|$CG/luma.wgsl|s/0.7152/0.7153/|colors_of_the_screen_agree_with_koukan_color|beyond the tolerance: oklab"
-    "gpu-color-cbrt-sign|$CG/oklab.wgsl|s/let r = pow/let r = -pow/|$ART|beyond the tolerance: [\"oklab\", \"pond\", \"pond floor\"]"
-    "gpu-curve-decode|$CG/srgb_to_linear.wgsl|s/vec3(2.4)/vec3(2.41)/|the_curve_of_srgb_agrees_with_koukan_color|beyond the tolerance: decoding"
-    "gpu-curve-encode|$CG/linear_to_srgb.wgsl|s/12.92 \* c/12.93 * c/|the_curve_of_srgb_agrees_with_koukan_color|beyond the tolerance: decoding"
+    "gpu-color-oklab|$B|s/{function}\")/&.replace(\"0.7936177850\", \"0.7936277850\")/|$ART|beyond the tolerance: [\"oklab\", \"pond\", \"pond floor\"]"
+    "gpu-color-back|$B|s/{function}\")/&.replace(\"1.7076147010\", \"1.7176147010\")/|colors_of_the_screen_agree_with_kasane|beyond the tolerance: oklab"
+    "gpu-color-luma|$B|s/{function}\")/&.replace(\"0.7152\", \"0.7153\")/|colors_of_the_screen_agree_with_kasane|beyond the tolerance: oklab"
+    "gpu-color-cbrt-sign|$B|s/{function}\")/&.replace(\"let r = pow\", \"let r = -pow\")/|$ART|beyond the tolerance: [\"oklab\", \"pond\", \"pond floor\"]"
     "gpu-brush-entry|$AG/wesl/brush.wgsl|s/1.0 + 0.08/1.0 + 0.09/|$ART|beyond the tolerance: [\"brush\"]"
     "gpu-marks-outline|$AG/wesl/marks.wgsl|s/h \* 41.0/h * 42.0/|$ART|beyond the tolerance: [\"marks\"]"
     "gpu-print-lower-edge|$AG/print.wgsl|s/smoothstep(0.5 - soft/smoothstep(0.51 - soft/|$ART|beyond the tolerance: [\"print\"]"

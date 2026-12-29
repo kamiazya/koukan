@@ -1,6 +1,6 @@
-//! Benchmarks of `koukan-color` on the pixels of a small picture: sRGB to `OKLab` and back, `OKLCH`
-//! colours brought into the gamut, and the main hues. They are here because `koukan-color` has no
-//! dependencies outside this repository, not even for tests, and this crate has the benchmark harness.
+//! Benchmarks of `kasane` on the pixels of a small picture: sRGB to `OKLab` and back, `OKLCH`
+//! colours brought into the gamut, and the main hues. `kasane` has the same ones. Here they show
+//! whether another commit of it is slower.
 //!
 //! Run locally with `cargo bench -p koukan-art --bench color` (wall time, divan), or with
 //! `cargo codspeed build -p koukan-art --bench color && cargo codspeed run`.
@@ -9,8 +9,8 @@
 //! what it computed or a sum over it, so the optimizer cannot drop the work.
 
 use divan::{Bencher, black_box};
-use koukan_color::hue::{ChromaticRange, HueHistogram, MainHueOptions};
-use koukan_color::{Srgb8, f32, f64};
+use kasane::hue::{ChromaticRange, HueHistogram, MainHueOptions};
+use kasane::{Srgb8, f32, f64};
 use std::num::NonZeroU16;
 
 fn main() {

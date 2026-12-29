@@ -66,8 +66,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b9e0384b61958566e926dc50660321d12159025e767c18e043daf26b70104c39"
 
 [[package]]
-name = "koukan-color"
+name = "kasane"
 version = "0.1.0"
+source = "git+https://github.com/kamiazya/kasane?rev=0b88fca9226bdccaf373876ca608512f3beb1198#0b88fca9226bdccaf373876ca608512f3beb1198"
 
 [[package]]
 name = "koukan-memory"
@@ -82,7 +83,7 @@ name = "koukan-nature"
 version = "0.1.0"
 dependencies = [
  "bon",
- "koukan-color",
+ "kasane",
  "koukan-util",
 ]
 
