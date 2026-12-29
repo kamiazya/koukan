@@ -51,7 +51,7 @@ koukan-nature = { path = "../koukan-nature", features = ["sky"] }
 proptest = "1.11"
 # Link every WESL module and validate it (tests/shaders.rs)
 wesl = { version = "0.6.0", default-features = false }
-naga = { version = "30", features = ["wgsl-in"] }
+naga = { version = "31", features = ["wgsl-in"] }
 
 [[test]]
 name = "grading"
