@@ -5,7 +5,7 @@
 #
 #   public  <crate>
 #   removed <crate> <why, and where it went>
-#   removed <crate>/lib <why>              (its library target: removed, renamed, or a crate type lost)
+#   removed <crate>/[lib] <why>            (its library target: removed, renamed, or no longer for Rust)
 #   removed <crate>/<feature> <why>
 #   removed <crate>/default/<feature> <why>
 #
