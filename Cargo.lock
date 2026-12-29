@@ -712,6 +712,7 @@ dependencies = [
  "codspeed-divan-compat",
  "glam",
  "koukan-color",
+ "koukan-nature",
  "koukan-util",
  "log",
  "naga",

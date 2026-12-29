@@ -2,6 +2,7 @@
 
 use glam::Mat3;
 use koukan_art::grading::{Vignette, grading_in, grading_out, vignette_at, vignette_parameters, white_balance};
+use koukan_nature::sky::{self, Rgb};
 
 fn entry(m: Mat3, name: &str) -> f32 {
     let d = &name.as_bytes()[name.len() - 2..];
@@ -58,6 +59,24 @@ fn the_temperature_moves_white_between_blue_and_red() {
         white.x / white.z
     };
     assert!(ratio(0.5) > ratio(0.0) && ratio(0.0) > ratio(-0.5));
+}
+
+/// The white balance of koukan-nature, which takes one colour in `f64` and can be undone, is the same but for the digits of the
+/// matrices. For one temperature both are linear, so the largest difference is at a corner of the cube of colours.
+#[test]
+fn the_white_balance_of_koukan_nature_stays_close() {
+    let mut largest = 0.0f32;
+    for temperature in (-1000..=1000i16).map(|t| f32::from(t) / 1000.0) {
+        let art = white_balance(temperature);
+        for corner in 1..8u8 {
+            let [r, g, b] = [0, 1, 2].map(|bit| f32::from(corner >> bit & 1));
+            let nature = sky::white_balance::apply(Rgb::new(r, g, b), temperature);
+            let difference = art * glam::vec3(r, g, b) - glam::vec3(nature.r, nature.g, nature.b);
+            largest = largest.max(difference.abs().max_element());
+        }
+    }
+    println!("white balance: largest difference {largest:e}");
+    assert!(largest <= 2.2e-5, "{largest:e}");
 }
 
 /// A negative roundness gives the radius of roundness 0, not a NaN.
