@@ -1,0 +1,50 @@
+name: check-release
+
+# Builds an Android app from the published files of the Kotlin bindings, as a user of them would, and runs it in an
+# emulator. ci.yml does the same with the files that it builds itself. Start it after a release:
+# docs/how-to-guides/release-the-kotlin-files.md
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      RELEASES: https://github.com/kamiazya/koukan/releases/download
+    steps:
+      # Only the app and the Gradle wrapper. No cache either: the files must come from the release
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            kotlin/android/app
+            kotlin/gradle
+      - name: Remove Rust and the NDK, and require that the sources of koukan are not there
+        run: |
+          sudo rm -rf ~/.cargo ~/.rustup "$ANDROID_HOME"/ndk "$ANDROID_HOME"/ndk-bundle
+          for tool in cargo rustc; do
+            if command -v "$tool"; then exit 1; fi
+          done
+          for path in "$ANDROID_NDK_HOME" crates kotlin/native kotlin/src; do
+            if [ -e "$path" ]; then echo "::error::$path is still there."; exit 1; fi
+          done
+      # The emulator needs the virtual machine of the runner
+      - run: sudo chmod 666 /dev/kvm
+      - run: bash kotlin/android/app/check.sh
+      - name: Compare the build times with and without koukan
+        working-directory: kotlin/android/app
+        run: |
+          app() { ../../gradlew -q -p . "-Preleases=$RELEASES" "$@"; }
+          for round in 1 2 3 4 5; do
+            for flavor in Without Koukan; do
+              app clean
+              start=$(date +%s%N)
+              app "assemble${flavor}Release" --no-build-cache
+              echo "round $round, $flavor: $((($(date +%s%N) - start) / 1000000)) ms"
+            done
+          done

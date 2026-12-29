@@ -9,11 +9,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        // The files of `./gradlew release`, as a program would get them from the page of a release
+        // The files of `./gradlew release`, or with `-Preleases=<url>` those of a release, as a program gets them
         exclusiveContent {
             forRepository {
                 ivy {
-                    url = uri("../../build/release/")
+                    url = uri(providers.gradleProperty("releases").getOrElse("../../build/release/"))
                     patternLayout {
                         artifact("kotlin-v[revision]/[module]-[revision](-[classifier]).[ext]")
                         ivy("kotlin-v[revision]/[module]-[revision].ivy.xml")
