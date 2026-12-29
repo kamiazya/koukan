@@ -1,0 +1,48 @@
+# How koukan is tested
+
+`bash check.sh` (or one step: `cpu`, `neg-cpu`, `gpu`, `neg-gpu`, `kotlin`). What the tests compare with
+differs by part:
+
+- Random numbers, the Rayleigh bands, one step of the water grid, and the formulas of
+  `koukan-art`: values recorded from an independent model of each (`tests/*vectors*.txt`,
+  recorded at commit `edc6370` from the Lean models this repository had until then).
+- xoshiro128++, SplitMix64 and FNV-1a: published reference values.
+- The Rayleigh coefficient, the paint height of a stroke and the stable pigment reflectance: the
+  same formula over the real numbers.
+- The WGSL that has a Rust counterpart: the GPU against the CPU.
+- The other WGSL and WESL of `koukan-nature`: only that every module links and passes naga's
+  validation.
+- The WESL of `koukan-art`: that every module links and passes naga's validation. The brush, marks, colour
+  and pigment mixing of `koukan_art::wgsl` are the same files, compared with the Rust as above.
+- Colour: kasane has its own tests. Here, OKLab and luminance of kasane are compared with the matrices of CSS Color 4,
+  and the colour of `koukan-art` with kasane, on the CPU and on the GPU.
+- `framing` and `painting` of `koukan-art`: properties (the crop holds the subject, a short picture keeps time
+  for its strokes). Many limits are named constants
+  that the tests read too, so a change of such a value goes unnoticed.
+- The other formulas of `koukan-nature` (sky, water, wind, season, plants, motion): values of a few
+  inputs per formula recorded from the code itself (`tests/values.txt`). They show that a value
+  changed, not that it is right, and formulas and inputs outside that file can change unnoticed.
+- The Kotlin bindings: that the numbers come through in their places, what a call allocates, and that
+  the public API is the recorded one (`kotlin/api`), on a desktop JVM. For Android, a small app
+  (`kotlin/android/app`, not a part of a release) uses the files of a release: shrunk with R8, it checks a
+  few answers and an error in an emulator (x86_64), and names both versions if the Kotlin API is of another one. The
+  emulator also runs the library for arm64, translated for x86_64. The app shows the report on the screen, to check a
+  device by hand ([how to get it](../how-to-guides/check-an-android-phone.md)). It passed on one arm64 phone with
+  Android 16; no other device is tested yet. CI runs the tests of the crates (without the GPU) and of the bindings
+  also on Linux on an ARM processor.
+
+The recorded values are fixed data: a change of a formula that changes them must say so and
+record new ones.
+
+The two `neg-` steps check the tests themselves: `negative-controls.sh` lists small wrong changes
+to the formulas (61 on the CPU, 21 on the GPU), makes each in a copy, runs one named test file (CPU) or
+one named test (GPU), and requires the expected failure. When you add a formula, add such a line.
+
+## How the GPU and the CPU agree
+
+- Integer and exactly rounded code (the random numbers, the Rayleigh bands, the water step): bit
+  for bit on Mesa lavapipe.
+- Code with WGSL built-ins (`exp`, `pow`, `mix`, `smoothstep`, ...): WGSL bounds their accuracy
+  but does not fix their bits, and lets an implementation assume no NaN or infinity. The Rust
+  writes each built-in by the WGSL specification's definition; `koukan-gpu-check` compares within
+  the largest differences measured on lavapipe. Other GPUs are not tested.
