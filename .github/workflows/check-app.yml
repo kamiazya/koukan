@@ -1,0 +1,48 @@
+name: check-app
+
+# Builds the app that checks the Kotlin bindings on an Android phone, and keeps it for 7 days. It is not a release, and
+# anyone who is signed in to GitHub can download it: docs/how-to-guides/check-an-android-phone.md
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Same as the job `kotlin` of ci.yml
+      RUST_VERSION: 1.99.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update
+          rustup default "$RUST_VERSION"
+          rustup target add aarch64-linux-android x86_64-linux-android
+      - name: Build the files of a release
+        working-directory: kotlin
+        run: ./gradlew --console=plain release -PsourceCommit="$GITHUB_SHA"
+      - name: Build the app from them
+        run: |
+          bash kotlin/android/app/check.sh build
+          cp kotlin/android/app/build/right.apk koukan-check.apk
+      - name: Require the library for arm64
+        run: |
+          unzip -p koukan-check.apk lib/arm64-v8a/libkoukan_kt.so > "$RUNNER_TEMP/arm64.so"
+          readelf -h "$RUNNER_TEMP/arm64.so" | grep -E 'Machine: +AArch64'
+      - name: Show the SHA-256
+        run: |
+          sum=$(sha256sum koukan-check.apk)
+          printf 'Commit `%s`\n\nSHA-256 `%s`\n' "$GITHUB_SHA" "$sum" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: koukan-check.apk
+          archive: false # a phone can then install the download as it is
+          if-no-files-found: error
+          retention-days: 7

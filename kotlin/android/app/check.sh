@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Builds an Android app from the files of a release (`./gradlew release` with ANDROID_NDK_HOME), shrunk with R8, and
 # runs it in an emulator. Needs ANDROID_HOME and /dev/kvm, and neither Rust nor the NDK.
+#
+#   bash check.sh          # everything
+#   bash check.sh build    # only the app, in build/right.apk, with the checks of what it contains
 set -euo pipefail
 shopt -s inherit_errexit
 cd "$(dirname "$0")"
@@ -24,6 +27,7 @@ for file in lib/{arm64-v8a,x86_64}/libkoukan_kt.so META-INF/koukan/{LICENSE,COPY
 done
 "$tools/zipalign" -c -P 16 4 "$(apk koukan)"
 cp "$(apk koukan)" build/right.apk
+[[ ${1:-} != build ]] || exit 0
 
 echo "== a second dependency with a library of the same name"
 if app assembleKoukanRelease -Psecond > build/second.log 2>&1; then
