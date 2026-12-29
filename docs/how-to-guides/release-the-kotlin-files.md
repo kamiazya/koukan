@@ -12,7 +12,7 @@ repository.
    log of the job `build`, and complete the notes.
 4. Publish it. Only now does GitHub make the tag, on the commit of the draft.
 5. Choose **check-release**, then **Run workflow** on `main`. It builds an Android app from the published files, without
-   the sources of koukan, Rust or the NDK, and runs it in an emulator.
+   the sources of koukan, Rust or the NDK, and runs it in two emulators: with memory pages of 4 KB and of 16 KB.
 
 To repeat a run before that, delete the draft first, also one that a failed run left behind. An attestation of
 the earlier files stays, and does no harm: it names them by their SHA-256.
