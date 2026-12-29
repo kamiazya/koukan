@@ -78,10 +78,12 @@ The first call loads the library, and an error of loading comes from there.
 
 ## Use files that you wrote yourself
 
-`./gradlew release -PsourceCommit=<commit>` in `kotlin/` writes them, with Rust and a JDK. The library for a PC is then for
-the system of that PC. The one for Android also needs
-`rustup target add aarch64-linux-android x86_64-linux-android`, and `ANDROID_NDK_HOME`. In `settings.gradle.kts`, only
-`url` changes: `uri("/path/to/koukan/kotlin/build/release/")`.
+`./gradlew release -PsourceCommit=<commit>` in `kotlin/` writes them, with Rust and a JDK. The one for Android also needs
+`rustup target add aarch64-linux-android x86_64-linux-android`, and `ANDROID_NDK_HOME`.
+
+- In `settings.gradle.kts`, change `url` to `uri("/path/to/koukan/kotlin/build/release/")`.
+- The library for a PC is then for the system of that PC, and has its name in the place of `natives-linux-amd64`: use the
+  one in the name of the file `koukan-kt-<version>-natives-….jar`.
 
 ## Notice a changed file
 

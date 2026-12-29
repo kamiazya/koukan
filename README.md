@@ -42,7 +42,7 @@ val clock: LocalTime? = same.sunrise?.toJavaInstant()?.atZone(zone)?.toLocalTime
 builds it (a JAR with the classifier `natives-linux-amd64` or similar, for tests on a PC), and, if
 `ANDROID_NDK_HOME` is set, the one for Android 8 and later (`koukan-kt-android`, an AAR for arm64-v8a and
 x86_64). With them come the licenses, a description of each module for the `ivy` repositories of Gradle,
-and `SHA256SUMS`. A program that uses these files needs neither Rust nor the NDK. The files of version 0.1.0 are in the
+and `SHA256SUMS`. A program that uses these files needs neither Rust nor the NDK. The files are in the
 [releases](https://github.com/kamiazya/koukan/releases), with the library for Linux on x86-64 as the one for a PC.
 [Use koukan from Kotlin](docs/how-to-guides/use-from-kotlin.md) has the steps for a PC and for Android, and
 [Rebuild the files](docs/how-to-guides/rebuild-the-kotlin-files.md) says how to get the same bytes again.
