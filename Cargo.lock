@@ -724,7 +724,6 @@ dependencies = [
 name = "koukan-color"
 version = "0.1.0"
 dependencies = [
- "koukan-art",
  "koukan-util",
 ]
 

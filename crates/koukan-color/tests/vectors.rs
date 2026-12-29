@@ -6,8 +6,10 @@ use koukan_color::{
     f64::{LinearRgb, Oklch},
     hue::{ChromaticRange, HueHistogram, MainHueOptions},
 };
-use koukan_util::{digest::Digest, units::Degrees64};
+use koukan_util::units::Degrees64;
 use std::num::NonZeroU16;
+
+mod fnv;
 
 const VECTORS: &str = include_str!("../vectors/color.txt");
 
@@ -90,7 +92,7 @@ fn main_hues() {
 // 1,490,760 colours, 1,064,929 of them outside the gamut. In f32 a few differ, by one step of a channel
 #[test]
 fn a_grid_of_oklch() {
-    let mut digest = Digest::new();
+    let mut hash = fnv::START;
     for l in 0..=100_u8 {
         for c in 0..=40_u8 {
             for h in 0..360_u16 {
@@ -101,8 +103,7 @@ fn a_grid_of_oklch() {
                     h: Degrees64(h.into()),
                 }
                 .to_srgb8();
-                // High byte first
-                digest = digest.u32(got.to_argb().swap_bytes());
+                hash = fnv::mix(hash, got.to_argb());
                 let [l32, c32] = [l, c].map(|v| f32::from(v) / 100.0);
                 let near = single::Oklch {
                     l: l32,
@@ -116,5 +117,5 @@ fn a_grid_of_oklch() {
             }
         }
     }
-    assert_eq!(format!("{:016x}", digest.finish()), records("grid", 1)[0][0]);
+    assert_eq!(format!("{hash:016x}"), records("grid", 1)[0][0]);
 }

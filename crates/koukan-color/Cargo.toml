@@ -14,11 +14,5 @@ categories = ["graphics"]
 # The angle types
 koukan-util = { path = "../koukan-util", features = ["units"] }
 
-[dev-dependencies]
-# Has its own OKLab, that of a shader (tests/art.rs)
-koukan-art = { path = "../koukan-art" }
-# The digest of a grid of colours in the vectors
-koukan-util = { path = "../koukan-util", features = ["digest"] }
-
 [lints]
 workspace = true
