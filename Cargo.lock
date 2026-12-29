@@ -724,6 +724,9 @@ dependencies = [
 [[package]]
 name = "koukan-color"
 version = "0.1.0"
+dependencies = [
+ "wesl-core",
+]
 
 [[package]]
 name = "koukan-gpu-check"

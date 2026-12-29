@@ -1,4 +1,4 @@
-//! Colour spaces of the screen, on the CPU.
+//! Colour spaces of the screen, on the CPU, and the same functions for shaders ([`wgsl`]).
 //!
 //! ```
 //! use koukan_color::{Srgb8, f64::{LinearRgb, Oklab, Oklch}};
@@ -19,6 +19,7 @@
 //! |---|---|
 //! | [`mod@f32`], [`mod@f64`] | The same types in both precisions: linear sRGB, `OKLab` and its distance, `OKLCH`, gamut mapping, luminance, contrast |
 //! | [`hue`] | The hues of a picture: a histogram, and the main hues far enough apart |
+//! | [`wgsl`] | Functions for shaders: `OKLab` both ways, luminance, the curve of sRGB |
 //!
 //! Choose [`mod@f64`] for a palette, and [`mod@f32`] for many pixels or to follow a shader. A hue is a
 //! number of degrees, in a type that names the unit ([`f64::Degrees`]).
@@ -36,6 +37,39 @@
 struct ReadmeDoctests;
 
 pub mod hue;
+pub mod wgsl;
+
+/// The functions of [`wgsl`] as a WESL package. The build.rs of the caller adds `koukan_color::koukan_color::PACKAGE` to its
+/// resolver; a shader then writes `import koukan_color::color::oklab;`.
+#[cfg(feature = "wesl")]
+pub mod koukan_color {
+    use wesl_core::{StaticPackage, StaticPackageModule};
+
+    pub static PACKAGE: StaticPackage = StaticPackage {
+        crate_name: "koukan_color",
+        root: &StaticPackageModule {
+            name: "koukan_color",
+            source: "",
+            submodules: &[&StaticPackageModule {
+                name: "color",
+                source: concat!(
+                    "public ",
+                    include_str!("../shaders/oklab.wgsl"),
+                    "\npublic ",
+                    include_str!("../shaders/from_oklab.wgsl"),
+                    "\npublic ",
+                    include_str!("../shaders/luma.wgsl"),
+                    "\npublic ",
+                    include_str!("../shaders/srgb_to_linear.wgsl"),
+                    "\npublic ",
+                    include_str!("../shaders/linear_to_srgb.wgsl"),
+                ),
+                submodules: &[],
+            }],
+        },
+        dependencies: &[],
+    };
+}
 
 /// A colour as the screen takes it: sRGB with 8 bits a channel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
