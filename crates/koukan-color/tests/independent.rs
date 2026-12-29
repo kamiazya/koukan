@@ -9,10 +9,9 @@
 
 use koukan_color::{
     Srgb8, f32 as single,
-    f64::{LinearRgb, Luminance, Oklab, Oklch, linear_to_srgb, srgb_to_linear},
+    f64::{Degrees, LinearRgb, Luminance, Oklab, Oklch, linear_to_srgb, srgb_to_linear},
     hue::{ChromaticRange, HueHistogram, MainHue, MainHueOptions},
 };
-use koukan_util::units::Degrees64;
 use std::num::NonZeroU16;
 
 fn mul(m: [[f64; 3]; 3], v: [f64; 3]) -> [f64; 3] {
@@ -152,6 +151,90 @@ fn hues_are_below_a_full_turn() {
     );
 }
 
+// Turns, also negative ones, do not change the colour, and the angle is kept as it was given
+#[test]
+fn any_finite_hue_is_an_angle() {
+    let at = |h| Oklch {
+        l: 0.6,
+        c: 0.4,
+        h: Degrees(h),
+    };
+    for h in (0..360).step_by(15).map(f64::from) {
+        for turned in [h - 720.0, h - 360.0, h + 360.0, h + 3600.0] {
+            let (one, other) = (at(h), at(turned));
+            assert!(Oklab::from(one).distance(Oklab::from(other)) < 1e-12, "{h} {turned}");
+            assert_eq!(one.to_srgb8(), other.to_srgb8(), "{h} {turned}");
+            assert_eq!(other.to_gamut().h, Degrees(turned));
+        }
+    }
+    // The type compares numbers, not hues
+    assert_ne!(Degrees(0.0), Degrees(360.0));
+}
+
+// The hue of a grey has no meaning, but it is a number, and it does not show
+#[test]
+fn greys_have_a_hue_without_meaning() {
+    for v in 0..=255 {
+        let color = Srgb8 { r: v, g: v, b: v };
+        let grey = Oklch::from(color);
+        assert!(grey.c < 1e-6 && (0.0..360.0).contains(&grey.h.0), "{grey:?}");
+        for h in [0.0, 90.0, 264.0] {
+            assert_eq!(Oklch { h: Degrees(h), ..grey }.to_srgb8(), color);
+        }
+        let grey = single::Oklch::from(color);
+        assert!(grey.c < 1e-6 && (0.0..360.0).contains(&grey.h.0), "{grey:?}");
+    }
+    assert_eq!(Oklch::from(Oklab { l: 0.5, a: 0.0, b: 0.0 }).h, Degrees(0.0));
+    // The colours next to a grey, one of which has the least chroma of all others, are far from that limit
+    for v in 0..255 {
+        for bits in 1..7 {
+            let [r, g, b] = [1, 2, 4].map(|bit| v + u8::from(bits & bit != 0));
+            let color = Srgb8 { r, g, b };
+            assert!(
+                Oklch::from(color).c > 1.05e-3 && single::Oklch::from(color).c > 1.05e-3,
+                "{color:?}"
+            );
+        }
+    }
+}
+
+// Without a hue: grey in the gamut, on the screen, and everywhere with a chroma of 0. A NaN in `a` or `b` shows in the
+// chroma, and the hue is 0
+#[test]
+fn hues_that_are_not_finite() {
+    for bad in NOT_FINITE {
+        for c in [0.0, -0.0, 0.1] {
+            let color = Oklch {
+                l: 0.6,
+                c,
+                h: Degrees(bad),
+            };
+            let grey = Oklch {
+                l: 0.6,
+                c: 0.0,
+                h: Degrees(0.0),
+            };
+            assert_eq!(color.to_gamut(), grey);
+            assert_eq!(color.to_srgb8(), grey.to_srgb8());
+            let (lab, rgb) = (Oklab::from(color), LinearRgb::from(color));
+            if c == 0.0 {
+                assert_eq!((lab, rgb), (grey.into(), grey.into()));
+            } else {
+                assert!(
+                    lab.l == 0.6 && lab.a.is_nan() && lab.b.is_nan() && rgb.g.is_nan(),
+                    "{lab:?}"
+                );
+            }
+        }
+    }
+    for (a, b) in [(f64::NAN, 0.1), (0.1, f64::NAN)] {
+        let color = Oklch::from(Oklab { l: 0.6, a, b });
+        assert!(color.c.is_nan() && color.h == Degrees(0.0), "{color:?}");
+    }
+    let (a, b) = (f64::NAN, f64::INFINITY);
+    assert_eq!(Oklch::from(Oklab { l: 0.6, a, b }).c, f64::INFINITY);
+}
+
 // Far outside the gamut a cone response is negative: the cube root keeps the sign, so the way there and back ends where
 // it began
 #[test]
@@ -184,7 +267,7 @@ fn the_gamut() {
     let from = Oklch {
         l: 0.6,
         c: 0.4,
-        h: Degrees64(150.0),
+        h: Degrees(150.0),
     };
     let to = from.to_gamut();
     assert_eq!((to.l, to.h), (from.l, from.h));
@@ -194,7 +277,7 @@ fn the_gamut() {
     let twice = Oklch {
         l: 0.345,
         c: 0.4,
-        h: Degrees64(264.0),
+        h: Degrees(264.0),
     };
     assert!(twice.to_gamut().c < 0.21 && LinearRgb::from(Oklch { c: 0.2394, ..twice }).is_in_gamut());
     // Within the gamut nothing changes
@@ -207,7 +290,7 @@ fn histogram(colors: &[(f64, f64, f64)]) -> HueHistogram {
         min_chroma: 0.03,
         lightness: 0.15..=0.97,
     };
-    let colors = colors.iter().map(|&(l, c, h)| Oklch { l, c, h: Degrees64(h) });
+    let colors = colors.iter().map(|&(l, c, h)| Oklch { l, c, h: Degrees(h) });
     HueHistogram::new(colors, NonZeroU16::new(36).unwrap(), &chromatic)
 }
 
@@ -245,7 +328,7 @@ fn hues_counted_by_hand() {
     assert_eq!(bins(&picture, 0), [0, 35, 20, 3]);
     assert_eq!(bins(&picture, 4), [0, 20]);
     let first = main_hues(&picture, 3, 1)[0];
-    assert_eq!(first.hue, Degrees64(5.0));
+    assert_eq!(first.hue, Degrees(5.0));
     near(first, 0.175, 2.0 / 6.0);
     near(main_hues(&picture, 3, 0)[0], 0.2, 1.0 / 6.0);
     // The whole circle, each bin once: the four colours that count
@@ -275,13 +358,13 @@ const NOT_FINITE: [f64; 3] = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY];
 
 #[test]
 fn colors_that_are_not_finite() {
-    let pack = |l, c, h| Oklch { l, c, h: Degrees64(h) }.to_srgb8().to_argb();
+    let pack = |l, c, h| Oklch { l, c, h: Degrees(h) }.to_srgb8().to_argb();
     let grey = pack(0.6, 0.0, 0.0);
     let pack32 = |l, c, h| {
         single::Oklch {
             l,
             c,
-            h: koukan_util::units::Degrees(h),
+            h: single::Degrees(h),
         }
         .to_srgb8()
         .to_argb()
@@ -315,7 +398,7 @@ fn lightness_outside_0_to_1() {
         Oklch {
             l,
             c: 0.0,
-            h: Degrees64(0.0),
+            h: Degrees(0.0),
         }
         .to_srgb8()
         .to_argb()
@@ -328,7 +411,7 @@ fn lightness_outside_0_to_1() {
         single::Oklch {
             l,
             c: 0.0,
-            h: koukan_util::units::Degrees(0.0),
+            h: single::Degrees(0.0),
         }
         .to_srgb8()
         .to_argb()
@@ -340,7 +423,7 @@ fn lightness_outside_0_to_1() {
             Oklch {
                 l,
                 c: 0.4,
-                h: Degrees64(h.into()),
+                h: Degrees(h.into()),
             }
             .to_gamut()
         };
