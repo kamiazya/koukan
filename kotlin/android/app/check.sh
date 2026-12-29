@@ -4,6 +4,8 @@
 #
 #   bash check.sh          # everything
 #   bash check.sh build    # only the app, in build/right.apk, with the checks of what it contains
+#
+# With RELEASES=https://github.com/kamiazya/koukan/releases/download, it builds the app from the published files instead.
 set -euo pipefail
 shopt -s inherit_errexit
 cd "$(dirname "$0")"
@@ -12,11 +14,25 @@ app() { ../../gradlew --console=plain -p . "$@"; }
 apk() { echo "build/outputs/apk/$1/release/check-$1-release.apk"; }
 tools=$(printf '%s\n' "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
 
+published=()
+if [[ -n ${RELEASES:-} ]]; then
+    echo "== the published files"
+    published=("-Preleases=$RELEASES")
+    # Gradle downloads its own for the app. These are for what the checks below read and change
+    mkdir -p ../../build/release/kotlin-v0.1.0
+    (
+        cd ../../build/release/kotlin-v0.1.0
+        curl -fsSL --fail-early --remote-name-all \
+            "$RELEASES/kotlin-v0.1.0/"{SHA256SUMS,koukan-kt-0.1.0.{jar,ivy.xml},koukan-kt-android-0.1.0.{aar,ivy.xml}}
+        sha256sum --check --strict --ignore-missing SHA256SUMS
+    )
+fi
+
 echo "== the app with and without koukan"
 commit=$(unzip -p ../../build/release/kotlin-v0.1.0/koukan-kt-0.1.0.jar META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Source-Commit: //p')
 rust=$(unzip -p ../../build/release/kotlin-v0.1.0/koukan-kt-android-0.1.0.aar META-INF/MANIFEST.MF | tr -d '\r' | sed -n 's/^Rust-Version: //p')
 [[ $rust == "rustc "* ]]
-app assembleRelease -PsourceCommit="$commit" -PrustVersion="$rust"
+app assembleRelease "${published[@]}" -PsourceCommit="$commit" -PrustVersion="$rust"
 for flavor in without koukan; do
     stat -c '%s bytes: %n' "$(apk $flavor)"
 done
@@ -70,7 +86,13 @@ echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force
 adb="$ANDROID_HOME/platform-tools/adb"
 "$ANDROID_HOME/emulator/emulator" -avd koukan -no-window -no-audio -no-boot-anim -no-snapshot \
     -gpu swiftshader_indirect > build/emulator.log 2>&1 &
-trap '"$adb" emu kill || true' EXIT
+emulator=$!
+# `emu kill` returns before the emulator, whose files are in build/, has ended
+stop() {
+    "$adb" emu kill || true
+    timeout 60 tail --pid="$emulator" -f /dev/null || kill "$emulator" || true
+}
+trap stop EXIT
 # shellcheck disable=SC2016 # for the shell of the emulator
 timeout 300 "$adb" wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done' ||
     { tail -50 build/emulator.log; exit 1; }

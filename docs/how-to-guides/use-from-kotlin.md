@@ -85,6 +85,16 @@ The first call loads the library, and an error of loading comes from there.
 - The library for a PC is then for the system of that PC, and has its name in the place of `natives-linux-amd64`: use the
   one in the name of the file `koukan-kt-<version>-natives-….jar`.
 
+## See what it adds to your app
+
+Build the release of your app with koukan and without it (neither the dependency nor the code that calls it), and compare
+the sizes of the two files. `unzip -v app-release.apk` shows what each part takes. In the small app that CI checks, koukan
+0.1.0 is about 1 MB: 442,704 bytes for the library for arm64-v8a, 483,104 for the one for x86_64, and about 65,000 for the
+licenses. From an app bundle, a phone gets only the library for its own processor.
+
+For the build time, let Gradle build each of the two once. Then run `./gradlew clean` and time
+`./gradlew assembleRelease --no-build-cache`, several times for each, in turns, and compare the medians.
+
 ## Notice a changed file
 
 Gradle does not read `SHA256SUMS`. Let it record the hash of every dependency once, and commit the file that it writes,
@@ -102,3 +112,14 @@ Gradle does not read `SHA256SUMS`. Let it record the hash of every dependency on
 | `UnsatisfiedLinkError`: "Add koukan-kt-android on Android, or koukan-kt with the classifier …" | The compiled library is not there | Add the dependency that the message names |
 | `UnsatisfiedLinkError`: "koukan-kt … found the library of version …" | The Kotlin API and the library have different versions, for example because another dependency asks for a newer `koukan-kt` | Use one version of both |
 | An Android build stops because two files have the path `lib/…/libkoukan_kt.so` | Two dependencies contain the library | Keep one of them. Do not use `pickFirsts`: it takes one without a look at the version |
+
+The build does not stop if a library of your own, with another name, also contains the Rust of these bindings (the crate
+in `kotlin/native`). The app then has koukan twice, and uses the one that is loaded first, if its version is right. To
+see the libraries that contain it:
+
+```sh
+unzip -q app-release.apk 'lib/*' -d app-libraries
+grep -rl Java_koukan_Native_version app-libraries
+```
+
+One file for each processor is right.
