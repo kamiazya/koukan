@@ -42,6 +42,8 @@ wesl = { version = "0.6.0", default-features = false, features = ["package"], op
 # Benchmarks: CodSpeed's build of divan; under plain `cargo bench` it measures wall time like divan.
 divan = { package = "codspeed-divan-compat", version = "6.2.0" }
 koukan-util = { path = "../koukan-util", features = ["density"] }
+# The other white balance (tests/grading.rs)
+koukan-nature = { path = "../koukan-nature", features = ["sky"] }
 proptest = "1.11"
 # Link every WESL module and validate it (tests/shaders.rs)
 wesl = { version = "0.6.0", default-features = false }
