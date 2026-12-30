@@ -19,7 +19,8 @@ const MOON_MINUTE: i64 = 22 * 60;
 /// way), and the illuminated share of the moon (0 new to 1 full).
 ///
 /// If the sun is up or down for less than 5 minutes, as can happen near the poles, both crossings can be missed. The
-/// formula is off by up to 0.02 degrees, so it cannot tell whether such a day has a sunrise.
+/// formula is not exact enough to tell whether such a day has a sunrise: it was up to 0.012 degrees off where it was
+/// compared ([`super::sun`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Day {
     pub rise: Option<f32>,

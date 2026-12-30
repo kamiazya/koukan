@@ -413,8 +413,9 @@ impl GridWater {
     /// Advances by `dt` in fixed steps, so waves spread at the same speed at any frame rate as long as `dt` stays
     /// below the catch-up limit ([`MAX_OWED`]). Does nothing if `dt` is not finite or not positive.
     ///
-    /// A surface left alone comes to rest: once every height is below 1e-30, all become 0 (checked every 256 steps). A
-    /// GPU ([`Self::defer`]) does not do this.
+    /// Once every height is below 1e-30, all become 0 (checked every 256 steps), so that a surface left alone comes to
+    /// rest. This is tested, not proved: on three surfaces with the settings of [`Self::new`], each at rest within 6000
+    /// steps (100 s) after its last drop. A GPU ([`Self::defer`]) does not do this.
     pub fn advance(&mut self, dt: Seconds) {
         let dt = dt.0;
         if !dt.is_finite() || dt <= 0.0 {

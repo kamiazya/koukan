@@ -1,6 +1,12 @@
 //! Looping motion. When a period is set, rates are rounded to a whole number of cycles per period, so motion
-//! returns to its start exactly after one period, for example for looping videos. Without a period nothing
-//! changes. The period is stored per thread (`thread_local`).
+//! returns to its start after one period, for example for looping videos. Without a period nothing changes. The
+//! period is stored per thread (`thread_local`).
+//!
+//! The return is exact only without rounding. In `f32` it is slightly off; for a video that repeats without any
+//! difference, play the frames of one period again. [`Gusts::unit`](super::gusts::Gusts::unit), which has a standard
+//! deviation of 1, differed one period later by up to about 1e-4 for a period of 60 s, and 1e-3 for 600 s. These are
+//! the largest differences measured, rounded up, in random winds of 0.5 to 20 m/s at random times in the first period.
+//! Longer periods, later times and a faster pace can make them larger.
 
 use std::cell::Cell;
 

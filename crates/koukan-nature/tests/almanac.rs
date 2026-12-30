@@ -46,7 +46,7 @@ fn largest(kind: &str, position: impl Fn(Place, EpochMillis, &[f64]) -> (f64, f6
     errors.fold(0.0, f64::max)
 }
 
-// Each limit below is the one that the documentation promises. The first value in a comment is the largest error found
+// Each limit below is given in the documentation. The first value in a comment is the largest error found
 // here; the second is the one found over 20,000 random places and times.
 
 #[test]
