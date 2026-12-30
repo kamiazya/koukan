@@ -9,6 +9,7 @@ differs by part:
 - xoshiro128++, SplitMix64 and FNV-1a: published reference values.
 - The Rayleigh coefficient, the paint height of a stroke and the stable pigment reflectance: the
   same formula over the real numbers.
+- The sun, the moon and the turn of the stars: places and times from another program, PyEphem, for 2026 to 2030 (`tests/almanac.rs`).
 - The WGSL that has a Rust counterpart: the GPU against the CPU.
 - The passes of the feature `gpu` of `koukan-nature`, on the GPU: the water grid against the CPU; the light that waves
   gather on the bottom against the laws of Snell and Fresnel, a thin lens, and light traced through the same waves. The
@@ -39,7 +40,7 @@ The recorded values are fixed data: a change of a formula that changes them must
 record new ones.
 
 The two `neg-` steps check the tests themselves: `negative-controls.sh` lists small wrong changes
-to the formulas (64 on the CPU, 37 on the GPU), makes each in a copy, runs one named test file (CPU) or
+to the formulas (68 on the CPU, 37 on the GPU), makes each in a copy, runs one named test file (CPU) or
 one named test (GPU), and requires the expected failure. When you add a formula, add such a line.
 
 The `cpu` step runs the tests with all features, and those of each crate of `public-crates.txt` without features, which
