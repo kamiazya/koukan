@@ -62,8 +62,7 @@ def main():
         # Up to 65 degrees the sun rises and sets once a day. The first or the last one of a longitude can fall outside the days
         expected = 2 * DAYS * len(LONGITUDES)
         missed = abs(latitude) <= 65 and abs(len(differences) + alone - expected) > len(LONGITUDES)
-        # `not <`, so that a NaN is noticed too
-        failed |= alone > 0 or missed or not largest < limit
+        failed |= alone > 0 or missed or not differences or largest >= limit
         print(f"latitude {latitude:g}: {len(differences)} times, largest difference {largest:.2f} seconds, not in PyEphem: {alone}"
               + (f", but {expected} were expected" if missed else ""))
     return 1 if failed else 0

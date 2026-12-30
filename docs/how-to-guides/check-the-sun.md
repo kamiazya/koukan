@@ -113,7 +113,7 @@ latitude 65: 43824 times, largest difference 8.83 seconds, not in PyEphem: 0
 ```
 
 Give it other latitudes to look at those, such as `check_sunrise.py 45`. It ends with an error at 6 seconds or more, or 12 beyond
-60 degrees, and if times are missing. Beyond 65 degrees missing times are not noticed, and no limit is promised, so an error is
+60 degrees, and if more than 12 times are missing. Beyond 65 degrees missing times are not noticed, and no limit is promised, so an error is
 no surprise: at 70 degrees north the largest difference was 232 seconds, and 6 of 28,930 times had none in PyEphem. To check your
 own times, put them in place of its function `crossings`.
 
