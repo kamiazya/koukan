@@ -1,6 +1,6 @@
 // Tone steps (posterization): a lightness gathered into `steps` flat tones with soft borders.
-// The same formula in Rust: koukan_art::print. Use soft > 0 (WGSL leaves smoothstep indeterminate
-// for an empty edge).
+// The same formula in Rust: koukan_art::print. Use a soft of 1e-7 or more: with less,
+// both edges can round to 0.5, and WGSL leaves smoothstep indeterminate for an empty edge.
 //
 // Written by hand in the original koukan-art sources; kept as the GPU code of
 // koukan_art since koukan's Lean models were removed. Plain WGSL; no imports.

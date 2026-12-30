@@ -50,7 +50,8 @@ pub fn cv_stroke_paint(a: f32, t: f32, speed: f32, v: f32, u: f32, wide: f32, h2
 
 /// The softened coverage (0 to 1) of a rounded rectangle of half length `end_len` and half width
 /// `half_w`, whose half width wobbles by `ragged` along `u`; `round_k` rounds its corners, `soft`
-/// is the width of the soft edge.
+/// is the width of the soft edge. Use `soft > 0`: with 0 the result is a NaN exactly on the outline.
+/// WGSL leaves its `smoothstep` indeterminate there, also for a subnormal `soft` that a GPU takes as 0.
 #[must_use]
 #[expect(clippy::too_many_arguments, reason = "the parameters of the WGSL function")]
 pub fn cv_stroke_outline(
