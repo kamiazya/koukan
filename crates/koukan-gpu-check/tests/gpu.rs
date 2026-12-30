@@ -7,13 +7,17 @@
 //!   infinity, so the inputs are in the formulas' ranges and the results are compared within a
 //!   tolerance, the largest difference measured on Mesa lavapipe rounded up (printed by each
 //!   test). A tolerance is a measurement on one driver, not a bound for other GPUs.
+//! * The passes of the feature `gpu` of koukan-nature (the water grid, and the light on the bottom): run as a
+//!   whole. The grid is compared with the CPU, and the light with formulas written here from textbooks.
 //!
 //! Each test prints the adapter. Run with `--release`; the water step takes about a minute on
 //! lavapipe.
 #![expect(
     clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
     clippy::many_single_char_names,
-    reason = "64-bit values split into words; the short names of the WGSL bodies"
+    reason = "64-bit values split into words; small counts as f32; the short names of the WGSL bodies"
 )]
 
 use koukan_util::rng::Rng;
@@ -726,4 +730,389 @@ fn colors_of_the_screen_agree_with_kasane() {
         oklab <= SCREEN_OKLAB && luma <= SCREEN_LUMA && others == 0,
         "beyond the tolerance: oklab {oklab:e}, luma {luma:e}, others {others}"
     );
+}
+
+/// Reads channel `channel` of `texture` (`side` x `side`, half precision, `channels` per pixel).
+fn read_half(g: &Gpu, texture: &wgpu::Texture, side: u32, channels: usize, channel: usize) -> Vec<f32> {
+    // The bytes of a row must be a multiple of 256: `side` is a multiple of 128
+    let row = side * u32::try_from(channels).unwrap() * 2;
+    let read = g.device.create_buffer(&wgpu::BufferDescriptor {
+        label: None,
+        size: u64::from(row * side),
+        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    let mut encoder = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+    encoder.copy_texture_to_buffer(
+        texture.as_image_copy(),
+        wgpu::TexelCopyBufferInfo {
+            buffer: &read,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(row),
+                rows_per_image: Some(side),
+            },
+        },
+        texture.size(),
+    );
+    g.queue.submit([encoder.finish()]);
+    let slice = read.slice(..);
+    slice.map_async(wgpu::MapMode::Read, |r| r.expect("map failed"));
+    g.device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .expect("poll failed");
+    let bytes = slice.get_mapped_range().expect("mapped");
+    bytes
+        .chunks_exact(2 * channels)
+        .map(|pixel| {
+            let h = u16::from_le_bytes([pixel[2 * channel], pixel[2 * channel + 1]]);
+            let (exponent, fraction) = (i32::from(h >> 10 & 31), f32::from(h & 1023) / 1024.0);
+            assert!(exponent < 31, "not finite");
+            let value = if exponent == 0 {
+                fraction * 2.0f32.powi(-14)
+            } else {
+                (1.0 + fraction) * 2.0f32.powi(exponent - 15)
+            };
+            if h >> 15 == 1 { -value } else { value }
+        })
+        .collect()
+}
+
+fn texture(g: &Gpu, side: u32, format: wgpu::TextureFormat, usage: wgpu::TextureUsages) -> wgpu::Texture {
+    g.device.create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size: wgpu::Extent3d {
+            width: side,
+            height: side,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage,
+        view_formats: &[],
+    })
+}
+
+#[test]
+fn water_grid_follows_the_cpu() {
+    use koukan_nature::water::gpu::{GpuWater, WaterFrame};
+    use koukan_nature::water::grid::{COURANT_MAX, Cover, Damping, GridWater, Stencil, Stepping};
+    use koukan_nature::water::ripple::Ripples;
+    use koukan_util::units::Seconds;
+    let g = gpu();
+    let fine = Stepping {
+        courant: COURANT_MAX / 2.0,
+        damping: Damping::Viscous,
+        stencil: Stencil::Square,
+        ..Stepping::DEVICE
+    };
+    for (name, stepping) in [("device", Stepping::DEVICE), ("fine", fine)] {
+        let mut cpu = GridWater::physical_with(1.0, Ripples::new(0.2), 64, stepping);
+        cpu.cover(&[Cover { x: 0.4, z: 0.1, r: 0.2 }]);
+        cpu.wall(&[[-0.4, -0.2, 0.15]]);
+        let mut queued = cpu.clone();
+        queued.defer(true);
+        let mut water = GpuWater::new(&g.device);
+        let slopes = texture(&g, 64, wgpu::TextureFormat::Rg32Float, wgpu::TextureUsages::COPY_DST);
+        let mut r = Rng::new(17);
+        for frame in 0..20 {
+            // Several runs in one plan, each with pokes of its own; the last frames have none
+            for _ in 0..3 {
+                for w in [&mut cpu, &mut queued] {
+                    let mut same = r.clone();
+                    if frame < 10 {
+                        for _ in 0..2 {
+                            w.poke(same.signed(), same.signed(), 0.01 * same.signed());
+                        }
+                    }
+                    w.advance(Seconds(1.0 / 60.0));
+                }
+                for _ in 0..6 {
+                    r.next_u32();
+                }
+            }
+            let plan = queued.take_plan();
+            let keep = plan.keep_changed.then(|| queued.keep().to_vec());
+            let work = WaterFrame::builder()
+                .generation(1)
+                .side(queued.side())
+                .extent(queued.extent())
+                .cell(queued.cell())
+                .kernel(queued.kernel())
+                .plan(plan)
+                .maybe_keep(keep)
+                .fish(Vec::new())
+                .build();
+            let mut encoder = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+            water.run(&g.device, &g.queue, &mut encoder, &work, &slopes);
+            g.queue.submit([encoder.finish()]);
+        }
+        let mut want = Vec::new();
+        cpu.slopes(&mut want);
+        let largest = want.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+        let worst = compare(name, &bits(&water.read_slopes(&g.device, &g.queue)), &want);
+        println!("{name}: largest slope {largest:e}, relative {:e}", worst / largest);
+        assert!(largest > 1e-3, "{name}: the water is still");
+        assert!(worst <= 1e-5 * largest, "the water grid differs: {name}");
+    }
+}
+
+/// The function `name` in the text of a shader.
+fn function<'a>(shader: &'a str, name: &str) -> &'a str {
+    let from = shader.find(&format!("fn {name}(")).expect("the function is there");
+    &shader[from..from + shader[from..].find("\n}").expect("it ends") + 2]
+}
+
+/// The light with direction `d` after it enters the water through a face with the normal `n`: its direction, and the
+/// share that is not reflected. The lengths of `d` and `n` do not matter.
+fn enter(d: [f64; 3], n: [f64; 3]) -> ([f64; 3], f64) {
+    let unit = |v: [f64; 3]| v.map(|c| c / v.iter().map(|c| c * c).sum::<f64>().sqrt());
+    let (d, n) = (unit(d), unit(n));
+    let cos = -(d[0] * n[0] + d[1] * n[1] + d[2] * n[2]);
+    // Snell: the part of the ray along the face is divided by the index, and the rest goes into the water
+    let along = [0, 1, 2].map(|k| (d[k] + cos * n[k]) / f64::from(koukan_nature::water::gpu::floor_light::WATER_IOR));
+    let sin2 = along.iter().map(|c| c * c).sum::<f64>();
+    let inside = [0, 1, 2].map(|k| along[k] - (1.0 - sin2).sqrt() * n[k]);
+    // Fresnel, in the form with the two angles
+    let (i, t) = (cos.min(1.0).acos(), sin2.sqrt().asin());
+    let reflected = if i < 1e-3 {
+        (0.333f64 / 2.333).powi(2)
+    } else {
+        0.5 * (((i - t).sin() / (i + t).sin()).powi(2) + ((i - t).tan() / (i + t).tan()).powi(2))
+    };
+    (inside, 1.0 - reflected)
+}
+
+#[test]
+fn light_enters_the_water_by_the_laws_of_snell_and_fresnel() {
+    use koukan_nature::water::gpu::{floor_light, sea_light};
+    let g = gpu();
+    // Light going down onto a face that leans by up to 63 degrees, where it meets the face from above
+    let mut r = Rng::new(23);
+    let mut x = Vec::new();
+    while x.len() < 6 * N {
+        let unit = |v: [f32; 3]| {
+            let l = v.iter().map(|c| c * c).sum::<f32>().sqrt();
+            v.map(|c| c / l)
+        };
+        let d = unit([r.signed(), -r.next_f32() - 0.01, r.signed()]);
+        let n = unit([1.4 * r.signed(), 1.0, 1.4 * r.signed()]);
+        if d[0] * n[0] + d[1] * n[1] + d[2] * n[2] < -0.01 {
+            x.extend(d.into_iter().chain(n));
+        }
+    }
+    let mut want = Vec::new();
+    for v in x.chunks_exact(6) {
+        let v: Vec<f64> = v.iter().map(|&c| f64::from(c)).collect();
+        let (inside, share) = enter([v[0], v[1], v[2]], [v[3], v[4], v[5]]);
+        want.extend(inside.map(|c| c as f32));
+        want.push(share as f32);
+    }
+    for (name, shader) in [("floor light", floor_light::SHADER), ("sea light", sea_light::SHADER)] {
+        let library = format!(
+            "const WATER_IOR: f32 = {:?};\n{}\n{}",
+            floor_light::WATER_IOR,
+            function(shader, "refract_in"),
+            function(shader, "transmit")
+        );
+        assert!(shader.contains(&format!("const WATER_IOR: f32 = {:?};", floor_light::WATER_IOR)));
+        let body = "let d = vec3(f(6u * i), f(6u * i + 1u), f(6u * i + 2u));
+    let n = vec3(f(6u * i + 3u), f(6u * i + 4u), f(6u * i + 5u));
+    let w = refract_in(d, n);
+    put(4u * i, w.x); put(4u * i + 1u, w.y); put(4u * i + 2u, w.z); put(4u * i + 3u, transmit(d, n));";
+        let out = g.run(&library, body, &bits(&x), N, 4 * N);
+        let worst = compare(name, &out, &want);
+        assert!(worst <= 1e-6, "the light in the water differs: {name}");
+    }
+    let cpu: Vec<f32> = x
+        .chunks_exact(6)
+        .flat_map(|v| <[f32; 3]>::from(floor_light::refract([v[0], v[1], v[2]].into(), [v[3], v[4], v[5]].into())))
+        .collect();
+    let snell: Vec<f32> = want.chunks_exact(4).flat_map(|w| w[..3].to_vec()).collect();
+    let worst = compare("refract", &bits(&cpu), &snell);
+    assert!(worst <= 1e-6, "the light in the water differs: refract");
+}
+
+#[test]
+fn light_on_the_bottom_is_that_of_a_lens() {
+    use koukan_nature::water::gpu::floor_light::{FORMAT, FloorLightPass, FloorMesh, WATER_IOR};
+    const SIDE: u32 = 256;
+    let g = gpu();
+    // A surface shaped like a shallow lens, height = -bend / 2 * r^2, moves the light of a sun overhead toward the
+    // axis by (1 - 1 / index) * bend * depth * r. So the bottom is brighter by 1 / (1 - that factor)^2. Flat water
+    // gives 1, also under a low sun. The depth is not 1, so that a formula without it is noticed. A plane gives the same
+    // everywhere, and water that leans lets in another share of the light of a low sun
+    for (name, toward, bend, lean) in [
+        ("flat", [0.0, 1.0, 0.0], 0.0f32, 0.0f32),
+        ("flat, low sun", [0.8, 0.3, -0.5], 0.0, 0.0),
+        ("leaning, low sun", [0.8, 0.3, -0.5], 0.0, 0.015),
+        ("hill", [0.0, 1.0, 0.0], 0.25, 0.0),
+        ("hollow", [0.0, 1.0, 0.0], -0.25, 0.0),
+    ] {
+        let depth = 1.5;
+        let slopes = texture(
+            &g,
+            SIDE,
+            wgpu::TextureFormat::Rg32Float,
+            wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
+        );
+        let at = |i: u32| -1.0 + (i as f32 + 0.5) * 2.0 / SIDE as f32;
+        let values: Vec<u8> = (0..SIDE)
+            .flat_map(|j| (0..SIDE).flat_map(move |i| [lean - bend * at(i), -bend * at(j)]))
+            .flat_map(f32::to_le_bytes)
+            .collect();
+        g.queue.write_texture(
+            slopes.as_image_copy(),
+            &values,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(SIDE * 8),
+                rows_per_image: Some(SIDE),
+            },
+            slopes.size(),
+        );
+        let target = texture(
+            &g,
+            SIDE,
+            FORMAT,
+            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        );
+        let down = toward.map(|c: f32| -f64::from(c));
+        let (still, leaning) = (enter(down, [0.0, 1.0, 0.0]), enter(down, [f64::from(-lean), 1.0, 0.0]));
+        // The bottom that the middle of the surface lights, where the slopes are small. At the edge of the image the
+        // light comes from 3.3 cells further out, inside the 4 cells that the mesh has as a margin
+        let [x, _, z] = leaning.0.map(|c| (c / -leaning.0[1]) as f32 * depth);
+        let mesh = FloorMesh::builder()
+            .toward(toward.into())
+            .depth(depth)
+            .extent(1.0)
+            .side(SIDE)
+            .stride(4)
+            .floor(0.0)
+            .region([x, z, 0.25, 0.25])
+            .build();
+        let mut encoder = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        FloorLightPass::new(&g.device).draw(
+            &g.device,
+            &g.queue,
+            &mut encoder,
+            (
+                &target.create_view(&wgpu::TextureViewDescriptor::default()),
+                &slopes.create_view(&wgpu::TextureViewDescriptor::default()),
+            ),
+            &mesh,
+        );
+        g.queue.submit([encoder.finish()]);
+        let light = read_half(&g, &target, SIDE, 1, 0);
+        let want = (leaning.1 / still.1) as f32 / (1.0 - (1.0 - 1.0 / WATER_IOR) * bend * depth).powi(2);
+        let (lo, hi) = light
+            .iter()
+            .fold((f32::INFINITY, 0.0f32), |(lo, hi), &v| (lo.min(v), hi.max(v)));
+        println!("{name}: {lo} to {hi}, a thin lens gives {want}");
+        assert!(
+            (lo - want).abs().max((hi - want).abs()) <= 3e-3 * want,
+            "the light on the bottom differs: {name}"
+        );
+    }
+}
+
+#[test]
+fn light_on_the_sea_floor_is_that_of_its_waves() {
+    use koukan_nature::water::gpu::sea_light::{MESH_FLOOR, SHADER, SeaLightPass, SeaMesh};
+    const SIDE: u32 = 512;
+    const TILE: f64 = 4.0;
+    const DEPTH: f64 = 1.5;
+    const CLOCK: f64 = 3.0;
+    let g = gpu();
+    // The waves from the text of the shader: cycles per tile along x and z, height times wavenumber squared, phase
+    let table = &SHADER[SHADER.find("CAUSTIC_WAVES = ").expect("the table is there")..];
+    let waves: Vec<Vec<f64>> = table[..table.find(");").expect("it ends")]
+        .split("vec4(")
+        .skip(1)
+        .map(|w| {
+            let numbers = w.split(')').next().unwrap();
+            numbers.split(',').map(|v| v.trim().parse().unwrap()).collect()
+        })
+        .collect();
+    assert_eq!(waves.len(), 14);
+    for (name, toward, gain) in [
+        ("still", [0.0f32, 1.0, 0.0], 0.0f32),
+        ("still, low sun", [0.8, 0.3, -0.5], 0.0),
+        ("rippled", [0.0, 1.0, 0.0], 1.0),
+        ("rippled, low sun", [0.8, 0.5, -0.4], 1.0),
+    ] {
+        let format = wgpu::TextureFormat::Rgba16Float;
+        let target = texture(
+            &g,
+            SIDE,
+            format,
+            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        );
+        let mesh = SeaMesh::builder()
+            .toward(toward.into())
+            .depth(DEPTH as f32)
+            .tile(TILE as f32)
+            .gain(gain)
+            .clock(CLOCK as f32)
+            .build();
+        let mut encoder = g
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        SeaLightPass::new(&g.device, format).draw(
+            &g.queue,
+            &mut encoder,
+            &target.create_view(&wgpu::TextureViewDescriptor::default()),
+            &mesh,
+        );
+        g.queue.submit([encoder.finish()]);
+        let light = read_half(&g, &target, SIDE, 4, 3);
+        // The height of the water: waves on deep water under a gravity of 9.81
+        let height = |x: f64, z: f64| -> f64 {
+            waves
+                .iter()
+                .map(|w| {
+                    let (kx, kz) = (w[0] * std::f64::consts::TAU / TILE, w[1] * std::f64::consts::TAU / TILE);
+                    let k = kx.hypot(kz);
+                    let phase = kx * x + kz * z - (9.81 * k).sqrt() * CLOCK + w[3];
+                    f64::from(gain) * w[2] / (k * k) * phase.sin()
+                })
+                .sum()
+        };
+        let down = toward.map(|c| -f64::from(c));
+        let still = enter(down, [0.0, 1.0, 0.0]);
+        // Where the light that enters at a point lands, less the way it goes in still water, and the share that enters
+        let e = 1e-4;
+        let land = |x: f64, z: f64| {
+            let slope = [
+                (height(x + e, z) - height(x - e, z)) / (2.0 * e),
+                (height(x, z + e) - height(x, z - e)) / (2.0 * e),
+            ];
+            let (inside, share) = enter(down, [-slope[0], 1.0, -slope[1]]);
+            let way = |k: usize| DEPTH * (still.0[k] / still.0[1] - inside[k] / inside[1]);
+            ([x + way(0), z + way(2)], share / still.1)
+        };
+        let mut r = Rng::new(29);
+        let (mut off, mut contrast) = (0.0, 0.0);
+        for _ in 0..N {
+            let (x, z) = (f64::from(r.next_f32()) * TILE, f64::from(r.next_f32()) * TILE);
+            let (at, share) = land(x, z);
+            // The area on the bottom that the light of a unit of surface covers
+            let [a, b, c, d] = [land(x + e, z).0, land(x - e, z).0, land(x, z + e).0, land(x, z - e).0];
+            let area = ((a[0] - b[0]) * (c[1] - d[1]) - (a[1] - b[1]) * (c[0] - d[0])) / (4.0 * e * e);
+            assert!(area > 0.3, "{name}: the light crosses, and the sum of several ways is not worked out here");
+            let floor = f64::from(MESH_FLOOR);
+            let want = share * (1.0 + floor) / (area + floor);
+            // x goes to the right in the image and z up, and the image repeats
+            let pixel = |v: f64| ((v.rem_euclid(1.0) * f64::from(SIDE)) as usize).min(SIDE as usize - 1);
+            let got = f64::from(light[pixel(1.0 - at[1] / TILE) * SIDE as usize + pixel(at[0] / TILE)]);
+            off += (got - want).powi(2) / N as f64;
+            contrast += (want - 1.0).powi(2) / N as f64;
+        }
+        let (off, contrast) = (off.sqrt(), contrast.sqrt());
+        println!("{name}: contrast {contrast:.4}, difference {off:.4} (root mean square)");
+        assert!(gain.to_bits() == 0 || contrast > 0.05, "{name}: no ripples");
+        assert!(off <= 1e-3 + 0.2 * contrast, "the light on the sea floor differs: {name}");
+    }
 }

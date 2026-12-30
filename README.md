@@ -94,8 +94,9 @@ under any name.
 
 - The formulas have tests on x86-64 and ARM Linux. Many values of `koukan-nature` are recorded from the code itself: they show
   that a value changed, not that it is right.
-- The shaders that have a Rust counterpart are compared with it on Mesa lavapipe, a GPU in software. **No other GPU is tested**,
-  and WGSL lets each GPU round differently. For the other shaders, the tests only show that they are valid.
+- The shaders that have a Rust counterpart are compared with it on Mesa lavapipe, a GPU in software, and the light on the
+  bottom of water with formulas from optics. **No other GPU is tested**, and WGSL lets each GPU round differently. For
+  the other shaders, the tests only show that they are valid.
 - The Kotlin bindings are tested on a PC, in an Android emulator, and once by hand on an arm64 phone with Android 16.
 
 [How koukan is tested](docs/contributing/testing.md) has the details for each part, and what is not covered.
