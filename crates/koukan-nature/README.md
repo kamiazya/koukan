@@ -42,6 +42,8 @@ assert!(sun::elevation(tokyo, noon).0 > 70.0);
 assert!((sun::bearing(tokyo, noon).degrees().0 - 180.0).abs() < 30.0);
 ```
 
+[How exact this is, and how to check it or a sunrise yourself](../../docs/how-to-guides/check-the-sun.md).
+
 ### Sky: color of the clear sky
 
 Computes the sky color in each view direction from scattering in the air. The visibility (how hazy the air is) changes how

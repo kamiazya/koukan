@@ -448,7 +448,10 @@ fn elevation(latitude: f64, declination: f64, hour_angle: f64) -> f64 {
         .asin()
 }
 
-/// Position of the sun (NOAA's simple formula, within 0.02 degrees for 2026 to 2030, without refraction).
+/// Position of the sun (the short formula of the Astronomical Almanac, within 0.02 degrees for 2026 to 2030, without
+/// refraction).
+///
+/// [How this is known, and how to check it](https://github.com/kamiazya/koukan/blob/main/docs/how-to-guides/check-the-sun.md)
 pub mod sun {
     use super::{Place, days, deg, rad};
     use koukan_util::units::{Bearing, Degrees64, EpochMillis, Radians64};

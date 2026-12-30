@@ -14,9 +14,10 @@
 //! the water height field with wgpu). The only dependencies between fields are `water` on `wind`
 //! and `season` on `sky`.
 
-/// Runs the Rust examples of the README as tests, so that the text and the API stay in step.
+/// Runs the Rust examples of the README and of a guide as tests, so that the text and the API stay in step.
 #[cfg(all(doctest, feature = "sky", feature = "water", feature = "season"))]
 #[doc = include_str!("../README.md")]
+#[doc = include_str!("../../../docs/how-to-guides/check-the-sun.md")]
 struct ReadmeDoctests;
 
 /// Small numeric helpers shared by the fields (smooth curves, number conversions, angle wrapping).
