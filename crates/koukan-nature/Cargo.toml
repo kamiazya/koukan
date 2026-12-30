@@ -20,7 +20,7 @@ bon = "3.10.3"
 # Used only with `gpu` (see [features] below)
 wgpu = { version = "30", default-features = false, features = ["wgsl"], optional = true }
 bytemuck = { version = "1.25", features = ["derive"], optional = true }
-glam = { version = "0.33", optional = true }
+glam = { version = "0.34", optional = true }
 # Used only with `wesl`: the package type (a small library without dependencies)
 wesl-core = { version = "0.1.0", optional = true }
 
