@@ -102,7 +102,7 @@ impl Gusts {
     }
 
     /// [`Self::unit`] sped up by the factor `pace`. The factor is applied before frequencies are rounded for
-    /// looping, so motion still repeats exactly with the period.
+    /// looping, so motion still repeats with the period, apart from the rounding of `f32` ([`looping`]).
     #[must_use]
     pub fn unit_paced(self, mean: MetersPerSecond, height: Meters, seconds: Seconds, part: u64, pace: f32) -> f32 {
         let seconds = seconds.0;

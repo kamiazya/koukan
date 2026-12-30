@@ -38,7 +38,11 @@ const SPREAD_POINTS: [(f32, f32); 7] = [
 ];
 
 /// Bessel function of the first kind of order 1, J₁(x) (polynomials 9.4.4 and 9.4.6 of Abramowitz and
-/// Stegun, error about 1e-7).
+/// Stegun, which are themselves off by up to about 1e-7).
+///
+/// With the rounding of `f32`, the largest absolute error is 2.9e-7 for x from 0 to 3, 4.6e-7 up to 100 and 1.3e-6 up
+/// to 1000. This was measured at every `f32` in these ranges against J₁ in `f64`, on x86-64 Linux; the cosine of
+/// another platform can change it a little. Larger x were not measured.
 #[must_use]
 pub fn bessel_j1(x: f32) -> f32 {
     let ax = x.abs();

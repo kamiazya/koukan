@@ -426,8 +426,9 @@ fn days(epoch_millis: EpochMillis) -> f64 {
 /// crossing the meridian. Used to rotate the star field and to place the moon.
 ///
 /// About 0.55 degrees less than the sidereal time of the date in 2026 to 2030. This offsets a part of the
-/// precession since 2000: stars with the coordinates of a J2000 catalogue are within 0.33 degrees of their place, and would
-/// be up to 0.44 degrees off with the exact time.
+/// precession since 2000. For stars with the coordinates of a J2000 catalogue, the largest difference from the program
+/// `PyEphem` was 0.25 degrees at 20,000 random places and times in these years (the tests allow 0.33 at 32 others).
+/// With the exact time it was 0.44.
 #[must_use]
 pub fn sidereal(place: Place, epoch_millis: EpochMillis) -> f64 {
     rad(280.16 + 360.985_623_5 * days(epoch_millis) + place.longitude).rem_euclid(2.0 * PI)
@@ -448,8 +449,9 @@ fn elevation(latitude: f64, declination: f64, hour_angle: f64) -> f64 {
         .asin()
 }
 
-/// Position of the sun (the short formula of the Astronomical Almanac, within 0.02 degrees for 2026 to 2030, without
-/// refraction).
+/// Position of the sun (the short formula of the Astronomical Almanac), without refraction. The largest difference from
+/// the program `PyEphem` was 0.012 degrees at 20,000 random places and times in 2026 to 2030 (the tests allow 0.02 at
+/// 32 others).
 ///
 /// [How this is known, and how to check it](https://github.com/kamiazya/koukan/blob/main/docs/how-to-guides/check-the-sun.md)
 pub mod sun {
@@ -507,13 +509,17 @@ pub mod sun {
 }
 
 /// Moon phase (from the angle between the sun and the moon) and position in the sky.
+///
+/// The formula of the position keeps only the largest terms. It is typically about 1 degree off. The largest difference
+/// from the program `PyEphem` was 3.1 degrees at 20,000 random places and times in 2026 to 2030 (the tests allow 3.5
+/// at 32 others).
 pub mod moon {
     use super::{Place, days, deg, rad};
     use koukan_util::units::{Bearing, Degrees64, EpochMillis, Radians64};
     use std::f64::consts::PI;
 
-    /// Lunar elevation seen from `place` at `epoch_millis`. The formula keeps only the largest terms: the
-    /// error is about 1 degree, and up to 3.5 degrees. Parallax for an observer on the ground is subtracted.
+    /// Lunar elevation seen from `place` at `epoch_millis` ([how exact](self)). Parallax for an observer on the
+    /// ground is subtracted.
     #[must_use]
     pub fn elevation(place: Place, epoch_millis: EpochMillis) -> Degrees64 {
         Degrees64(position(place, epoch_millis).1)
