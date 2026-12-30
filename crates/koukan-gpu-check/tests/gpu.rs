@@ -1083,7 +1083,33 @@ fn water_grid_follows_the_cpu() {
         queued.defer(true);
         let mut water = GpuWater::new(&g.device);
         let slopes = texture(&g, 64, wgpu::TextureFormat::Rg32Float, wgpu::TextureUsages::COPY_DST);
+        let mut draw = |queued: &mut GridWater| {
+            let plan = queued.take_plan();
+            let keep = plan.keep_changed.then(|| queued.keep().to_vec());
+            let work = WaterFrame::builder()
+                .generation(1)
+                .side(queued.side())
+                .extent(queued.extent())
+                .cell(queued.cell())
+                .kernel(queued.kernel())
+                .plan(plan)
+                .maybe_keep(keep)
+                .fish(Vec::new())
+                .build();
+            let mut encoder = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+            water.run(&g.device, &g.queue, &mut encoder, &work, &slopes);
+            g.queue.submit([encoder.finish()]);
+            water.read_slopes(&g.device, &g.queue)
+        };
+        let largest = |slopes: &[f32]| slopes.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+        // Next to the four sides, where the circle has cells on the border of the grid
+        for w in [&mut cpu, &mut queued] {
+            for (x, z) in [(0.97, 0.0), (-0.97, 0.0), (0.0, 0.97), (0.0, -0.97)] {
+                w.poke(x, z, 0.01);
+            }
+        }
         let mut r = Rng::new(17);
+        let mut got = Vec::new();
         for frame in 0..20 {
             // Several runs in one plan, each with pokes of its own; the last frames have none
             for _ in 0..3 {
@@ -1100,29 +1126,24 @@ fn water_grid_follows_the_cpu() {
                     r.next_u32();
                 }
             }
-            let plan = queued.take_plan();
-            let keep = plan.keep_changed.then(|| queued.keep().to_vec());
-            let work = WaterFrame::builder()
-                .generation(1)
-                .side(queued.side())
-                .extent(queued.extent())
-                .cell(queued.cell())
-                .kernel(queued.kernel())
-                .plan(plan)
-                .maybe_keep(keep)
-                .fish(Vec::new())
-                .build();
-            let mut encoder = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-            water.run(&g.device, &g.queue, &mut encoder, &work, &slopes);
-            g.queue.submit([encoder.finish()]);
+            got = draw(&mut queued);
         }
         let mut want = Vec::new();
         cpu.slopes(&mut want);
-        let largest = want.iter().fold(0.0f32, |m, v| m.max(v.abs()));
-        let worst = compare(name, &bits(&water.read_slopes(&g.device, &g.queue)), &want);
-        println!("{name}: largest slope {largest:e}, relative {:e}", worst / largest);
-        assert!(largest > 1e-3, "{name}: the water is still");
-        assert!(worst <= 1e-5 * largest, "the water grid differs: {name}");
+        let highest = largest(&want);
+        let worst = compare(name, &bits(&got), &want);
+        println!("{name}: largest slope {highest:e}, relative {:e}", worst / highest);
+        assert!(highest > 1e-3, "{name}: the water is still");
+        assert!(worst <= 1e-5 * highest, "the water grid differs: {name}");
+        // A minute without drops. A wave keeps about 0.4 of its height each second (the square root of
+        // `KEEP_PER_SECOND`), so 1e-24 of it is left. The GPU does not set small heights to 0
+        for _ in 0..240 {
+            queued.advance(Seconds(0.25));
+            got = draw(&mut queued);
+        }
+        let left = largest(&got);
+        println!("{name}: largest slope after a minute {left:e}");
+        assert!(left < 1e-20, "the water on the GPU does not come to rest: {name}");
     }
 }
 

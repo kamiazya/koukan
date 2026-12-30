@@ -127,6 +127,7 @@ gpu_controls=(
     "gpu-grid-corners|$N/water/water.wgsl|s/p.square == 1u/p.square == 2u/|water_grid_follows_the_cpu|the water grid differs: fine"
     "gpu-grid-poke|$N/water/water.wgsl|s/(2.0 \* s.w \* s.w)/(2.01 * s.w * s.w)/|water_grid_follows_the_cpu|the water grid differs: device"
     "gpu-grid-runs|$W.rs|s/            from = to;//|water_grid_follows_the_cpu|the water grid differs: device"
+    "gpu-grid-border|$N/water/grid.rs|s/i.max(j) + 1 == self.n/i.max(j) == self.n/|water_grid_follows_the_cpu|does not come to rest: device"
     "gpu-floor-snell|$W/floor_light.wgsl|s/- sqrt(k)) \* n/- k) * n/|$ENTERS|differs: floor light"
     "gpu-floor-fresnel|$W/floor_light.wgsl|s/0.5 \* (rs + rp)/rs/|$ENTERS|differs: floor light"
     "gpu-sea-fresnel|$W/sea_light.wgsl|s/0.5 \* (rs + rp)/rs/|$ENTERS|differs: sea light"
