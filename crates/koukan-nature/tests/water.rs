@@ -180,3 +180,45 @@ fn grid_water_follows_the_step() {
     assert_eq!((c1, c2), (1200 * N2, 1200 * N2));
     assert_eq!((b1, b2), (0, 0));
 }
+
+/// A surface left alone comes to rest, which the damping alone never reaches: it leaves subnormal heights for ever.
+/// Until then the heights are the bits of the plain step, and at that moment none of them is above 1e-30.
+#[test]
+fn a_surface_left_alone_comes_to_rest() {
+    let mut covered = GridWater::new(1.0);
+    covered.cover(&[
+        Cover {
+            x: 0.3,
+            z: 0.2,
+            r: 0.15,
+        },
+        Cover {
+            x: -0.4,
+            z: -0.1,
+            r: 0.3,
+        },
+    ]);
+    covered.wall(&[[0.0, -0.5, 0.08]]);
+    for (name, mut g) in [("open", GridWater::new(1.0)), ("covered", covered)] {
+        let read = |g: &GridWater| -> Vec<f32> { (0..N2).map(|k| g.height(k % N, k / N)).collect() };
+        g.poke(0.1, 0.2, 0.01);
+        let keep = g.keep().to_vec();
+        let (mut now, mut before) = (read(&g), vec![0.0_f32; N2]);
+        let mut rest = None;
+        for step in 1..=6000 {
+            g.advance(Seconds(g.step()));
+            elias_step(N, &now, &mut before, &keep);
+            std::mem::swap(&mut now, &mut before);
+            let heights = read(&g);
+            if rest.is_none() && heights.iter().all(|h| *h == 0.0) {
+                assert!(now.iter().all(|h| h.abs() < 1e-30), "{name}: at rest too early");
+                rest = Some(step);
+            }
+            let same = heights.iter().zip(&now).all(|(a, b)| a.to_bits() == b.to_bits());
+            assert!(same || rest.is_some(), "{name}: step {step} differs");
+        }
+        assert!(rest.is_some(), "{name}: still moving");
+        assert!(read(&g).iter().all(|h| *h == 0.0), "{name}: moving again");
+        assert!(now.iter().any(|h| *h != 0.0), "{name}: the plain step came to rest");
+    }
+}
