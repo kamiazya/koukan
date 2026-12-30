@@ -1,6 +1,6 @@
 # Third-party notices
 
-koukan is AGPL-3.0-only. The parts below come from, or closely follow, work by others. They were translated or adapted.
+koukan is AGPL-3.0-only, except for the files that [`test-vectors/README.md`](test-vectors/README.md) lists as under CC0-1.0. The parts below come from, or closely follow, work by others. They were translated or adapted.
 
 | Part | From | License |
 |---|---|---|

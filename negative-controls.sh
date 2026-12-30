@@ -161,7 +161,7 @@ logs=target/negative/logs
 export CARGO_TARGET_DIR="$PWD/target/negative/build"
 rm -rf "$copy" "$logs"
 mkdir -p "$copy" "$logs"
-cp -r Cargo.toml Cargo.lock crates "$copy/"
+cp -r Cargo.toml Cargo.lock crates test-vectors "$copy/"
 
 failed=0
 miss() {

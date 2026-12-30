@@ -18,14 +18,15 @@ fn the_numbers_match_the_reference() {
     assert_eq!(r.state(), [3_961_340_651, 227_163_567, 3_295_419_526, 2_811_696_203]);
 }
 
-/// `tests/rng-vectors.txt`: 210 inputs per function (edge seeds and spread seeds), recorded from
-/// an independent model of the same functions (the Lean model of koukan up to commit edc6370).
+/// `test-vectors/rng.txt` at the root of the repository: 210 inputs per function (edge seeds and
+/// spread seeds), recorded from an independent model of the same functions (the Lean model of
+/// koukan up to commit edc6370).
 /// `rng SEED S0 S1 S2 S3 OUT...` is the state after seeding and the next 16 outputs of
 /// `next_u32`; `unit_of K N` means `unit_of(K) = N / 65536`.
 #[test]
 fn the_recorded_vectors_hold() {
     let mut counts = [0usize; 6];
-    for line in include_str!("rng-vectors.txt").lines() {
+    for line in include_str!("../../../test-vectors/rng.txt").lines() {
         let mut parts = line.split(' ');
         let kind = parts.next().unwrap();
         let nums: Vec<u64> = parts.map(|p| p.parse().unwrap()).collect();

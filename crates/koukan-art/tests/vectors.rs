@@ -1,7 +1,7 @@
-//! The recorded vectors (`tests/vectors/*.txt`): inputs and outputs as f32 bits, recorded from
-//! an independent model of each formula (the Lean models of koukan up to commit edc6370, binary32
-//! with round to nearest even, every operation rounded once, the WGSL built-ins by their
-//! definitions).
+//! The recorded vectors (`test-vectors/` at the root of the repository, and `tests/vectors/`):
+//! inputs and outputs as f32 bits, recorded from an independent model of each formula (the Lean
+//! models of koukan up to commit edc6370, binary32 with round to nearest even, every operation
+//! rounded once, the WGSL built-ins by their definitions).
 //!
 //! The model wrote three things differently from these functions, so those rows are compared
 //! within a tolerance (measured, then rounded up), and every other row bit for bit:
@@ -56,7 +56,7 @@ fn near(kind: &str, row: &[f32], got: f32, worst: &mut f32) {
 #[test]
 fn brush() {
     let mut n = 0;
-    for (kind, r) in rows(include_str!("vectors/brush-vectors.txt")) {
+    for (kind, r) in rows(include_str!("../../../test-vectors/brush.txt")) {
         match kind.as_str() {
             "cv_stroke_lift" => exact(&kind, &r, brush::cv_stroke_lift(r[0])),
             "cv_stroke_width" => exact(&kind, &r, brush::cv_stroke_width(r[0], r[1], r[2], r[3])),
@@ -121,7 +121,7 @@ fn marks() {
 #[test]
 fn pigment() {
     let mut n = 0;
-    for (kind, r) in rows(include_str!("vectors/pigment-vectors.txt")) {
+    for (kind, r) in rows(include_str!("../../../test-vectors/pigment.txt")) {
         let g = |i: usize| r.get(i).copied().unwrap_or(0.0);
         let (a, b) = ([g(0), g(1), g(2)], [g(3), g(4), g(5)]);
         match kind.as_str() {
@@ -167,7 +167,7 @@ const POND_TOLERANCE: f32 = 9e-7;
 #[test]
 fn print() {
     let mut n = 0;
-    for (kind, r) in rows(include_str!("vectors/print-vectors.txt")) {
+    for (kind, r) in rows(include_str!("../../../test-vectors/print.txt")) {
         assert_eq!(kind, "print_steps");
         exact(&kind, &r, print::print_steps(r[0], r[1], r[2]));
         n += 1;
@@ -179,7 +179,7 @@ fn print() {
 #[expect(clippy::many_single_char_names, reason = "paper, wash and their copies")]
 fn sumi() {
     let (mut n, mut worst) = (0, [0u32; 2]);
-    for (kind, r) in rows(include_str!("vectors/sumi-vectors.txt")) {
+    for (kind, r) in rows(include_str!("../../../test-vectors/sumi.txt")) {
         let c = match kind.as_str() {
             "r" => 0,
             "g" => 1,
