@@ -27,6 +27,9 @@ pub const N_F32: f32 = 128.0;
 pub const STEP: f32 = 1.0 / 60.0;
 pub const MAX_OWED: f32 = 0.25;
 const OWED_SLACK: f32 = 1e-6;
+/// Heights below this on the whole surface count as still. It is far above the smallest normal `f32` (1.2e-38), so
+/// that calmer parts of the surface seldom get there first.
+const STILL: f32 = 1e-30;
 /// Factor applied per step, for viscosity and for removing waves too fine for the grid. It scales the squared
 /// amplitude, so 0.97^60 ≈ 16% of the wave energy remains after 60 steps (1 s), and rings from raindrops fade in
 /// about a second.
@@ -123,6 +126,8 @@ pub struct GridWater {
     coords: Vec<f32>,
     /// Time not yet simulated (s).
     owed: f32,
+    /// Steps on the CPU, wrapping to 0 every 256: then [`Self::rest`] runs.
+    since_rest: u8,
     /// Work queued for a GPU, or `None` when the CPU advances the grid ([`Self::defer`]).
     plan: Option<GridPlan>,
 }
@@ -241,6 +246,7 @@ impl GridWater {
             keep: vec![0.0; n * n],
             coords: Vec::with_capacity(n),
             owed: 0.0,
+            since_rest: 0,
             plan: None,
         };
         let c = g.cell();
@@ -403,6 +409,9 @@ impl GridWater {
 
     /// Advances by `dt` in fixed steps, so waves spread at the same speed at any frame rate as long as `dt` stays
     /// below the catch-up limit ([`MAX_OWED`]). Does nothing if `dt` is not finite or not positive.
+    ///
+    /// A surface left alone comes to rest: once every height is below 1e-30, all become 0 (checked every 256 steps). A
+    /// GPU ([`Self::defer`]) does not do this.
     pub fn advance(&mut self, dt: Seconds) {
         let dt = dt.0;
         if !dt.is_finite() || dt <= 0.0 {
@@ -416,6 +425,10 @@ impl GridWater {
             ticks += 1;
             if self.plan.is_none() {
                 self.tick();
+                self.since_rest = self.since_rest.wrapping_add(1);
+                if self.since_rest == 0 {
+                    self.rest();
+                }
             }
         }
         if let Some(plan) = &mut self.plan
@@ -437,6 +450,7 @@ impl GridWater {
         }
         self.now.fill(0.0);
         self.before.fill(0.0);
+        self.since_rest = 0;
         self.plan = on.then(|| GridPlan {
             keep_changed: true,
             ..GridPlan::default()
@@ -517,6 +531,17 @@ impl GridWater {
         }
         elias_step(self.n, &self.now, &mut self.before, &self.keep);
         std::mem::swap(&mut self.now, &mut self.before);
+    }
+
+    // Makes the surface still once every height is below `STILL`. The damping alone never does: near the smallest
+    // `f32`, multiplying by the factor rounds back to the same value, and processors can take many times longer on
+    // such numbers. While any wave is left, nothing changes: rounding single small heights to 0 would change the
+    // front of a wave.
+    fn rest(&mut self) {
+        if self.now.iter().chain(&self.before).all(|h| h.abs() < STILL) {
+            self.now.fill(0.0);
+            self.before.fill(0.0);
+        }
     }
 
     // One step in the general form of the scheme: new height = C² × (neighbour sum − 4 × height) + 2 × height −
