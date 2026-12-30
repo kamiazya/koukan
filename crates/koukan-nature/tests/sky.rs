@@ -3,7 +3,7 @@
 #![cfg(feature = "sky")]
 
 use koukan_nature::sky::atmosphere::Atmosphere;
-use koukan_nature::sky::{Place, almanac, rayleigh_band, rayleigh_nm, sun};
+use koukan_nature::sky::{Place, Rgb, almanac, rayleigh_band, rayleigh_nm, sun, white_balance};
 use koukan_util::units::{EpochMillis, Km, Millis};
 
 const BANDS: u32 = 10;
@@ -102,4 +102,37 @@ fn elevation_at_the_zenith_and_the_nadir() {
             assert!((elevation - expected).abs() < 1e-5, "{elevation} at {place:?} {at:?}");
         }
     }
+}
+
+/// How far the largest channel is above the smallest, after the balance that `temperature_of` picks for this light.
+fn tint_left(light: Rgb) -> f32 {
+    let c = white_balance::apply(light, white_balance::temperature_of(light));
+    c.r.max(c.g).max(c.b) / c.r.min(c.g).min(c.b) - 1.0
+}
+
+// The documentation of `temperature_of`: white for the colours of daylight between the two ends, and what stays elsewhere
+#[test]
+fn the_balance_makes_daylight_white_and_leaves_other_tints() {
+    // From the first end to the other: x of the daylight locus of the CIE, its y, and the matrix from XYZ to linear sRGB
+    let daylight = |x: f64| {
+        let y = 2.87 * x - 3.0 * x * x - 0.275;
+        let (x, z) = (x / y, (1.0 - x - y) / y);
+        #[expect(clippy::cast_possible_truncation, reason = "a colour in f32 is meant")]
+        let row = |a: f64, b: f64, c: f64| (a * x + b + c * z) as f32;
+        Rgb::new(
+            row(3.240_454_2, -1.537_138_5, -0.498_531_4),
+            row(-0.969_266_0, 1.876_010_8, 0.041_556_0),
+            row(0.055_643_4, -0.204_025_9, 1.057_225_2),
+        )
+    };
+    for i in 0..=100 {
+        let left = tint_left(daylight(0.2468 + (0.3341 - 0.2468) * f64::from(i) / 100.0));
+        assert!(left < 3e-4, "{i}: {left}");
+    }
+    assert!(tint_left(Rgb::new(0.8, 1.0, 0.8)) > 0.2, "green");
+    assert!(tint_left(Rgb::new(1.0, 0.8, 1.0)) > 0.2, "purple");
+    let low_sun = Rgb::new(1.0, 0.6, 0.3);
+    assert_eq!(white_balance::temperature_of(low_sun).to_bits(), (-1.0_f32).to_bits());
+    let c = white_balance::apply(low_sun, -1.0);
+    assert!(c.r > c.g && c.g > c.b, "{c:?}");
 }
