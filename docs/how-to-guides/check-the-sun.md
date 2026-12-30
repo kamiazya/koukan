@@ -64,6 +64,11 @@ What this does **not** say:
 - Anything about years far from 2026 to 2030, which were not compared.
 - **Near the poles**, the sun moves almost along the horizon, and a small error of the elevation is a large one of the time. If
   the sun is up or down for less than 5 minutes, the day can have no sunrise or sunset at all.
+  Dividing the error by the speed of the sun at sunrise is not enough there, because the speed changes. On 12 June 2029, at
+  latitude 66 and longitude 0, an error of, for example, 0.0125 degrees gives 211 seconds in this way, but the sun takes 292 to
+  rise the last 0.0125 degrees to -0.833. Look instead for the times at which the elevation is surely below and surely above
+  -0.833 degrees. If the lowest or the highest elevation of the day is itself within the error of -0.833 degrees, you cannot
+  tell whether the sun rises or sets.
 
 ## 4. Check another implementation
 
