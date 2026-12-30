@@ -68,7 +68,7 @@ checksum = "b9e0384b61958566e926dc50660321d12159025e767c18e043daf26b70104c39"
 [[package]]
 name = "kasane"
 version = "0.1.0"
-source = "git+https://github.com/kamiazya/kasane?rev=0b88fca9226bdccaf373876ca608512f3beb1198#0b88fca9226bdccaf373876ca608512f3beb1198"
+source = "git+https://github.com/kamiazya/kasane?rev=ebea262dc007a05ae62d59805976e6ced8e1c469#ebea262dc007a05ae62d59805976e6ced8e1c469"
 
 [[package]]
 name = "koukan-memory"
