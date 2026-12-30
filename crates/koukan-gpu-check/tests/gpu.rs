@@ -779,12 +779,13 @@ import package::rain::{shaft_depth, virga_left, SHAFT_WIDTH};
 import package::rainbow::{bow_row};
 import package::reflection::{fresnel_unpolarized, water_fresnel};
 import package::shell::{EARTH_KM, DOME_MID_HEIGHT};
-import package::stars::{star_dimmed, star_dir, star_grid};
+import package::stars::{star_dimmed, star_dir, star_grid, STAR_MAP_FAINT, STAR_MAP_BRIGHT, STAR_MAP_BLUE, STAR_MAP_RED};
 import package::twilight::{antitwilight};
 fn dusk(d: vec3<f32>, s: vec3<f32>) -> vec2<f32> { return antitwilight(d, s); }
 fn dimmed(y: f32) -> f32 { return star_dimmed(y); }
 fn hue() -> vec3<f32> { return MOON_SKY_HUE; }
 fn earth() -> vec2<f32> { return vec2(EARTH_KM, DOME_MID_HEIGHT); }
+fn map() -> vec4<f32> { return vec4(STAR_MAP_FAINT, STAR_MAP_BRIGHT, STAR_MAP_BLUE, STAR_MAP_RED); }
 fn curtain(d: f32) -> f32 { return shaft_depth(d) / SHAFT_WIDTH; }
 fn left(u: f32, v: vec2<f32>) -> f32 { return virga_left(u, v); }
 fn bow(a: f32) -> vec3<f32> { return bow_row(a); }
@@ -850,6 +851,11 @@ fn moon(d: vec3<f32>, r: f32, a: f32) -> f32 { return moon_disc(d, vec4(0.0, 0.0
     let want: Vec<f32> = cosines.iter().flat_map(|&c| [reflected(c); 3]).collect();
     let body = "let r = mirror(f(2u*i)); put(3u*i, r.x); put(3u*i+1u, r.y); put(3u*i+2u, from_below(f(2u*i+1u)));";
     let mirror = compare("water mirror", &g.run(&library, body, &bits(&input), N, 3 * N), &want);
+    // Almost along the surface. Only from above: from below, the rounding of the input decides there
+    let flat = inputs(38, N, &[(1e-4, 0.01)]);
+    let want: Vec<f32> = flat.iter().flat_map(|&c| [reflected(c); 2]).collect();
+    let body = "let r = mirror(f(i)); put(2u*i, r.x); put(2u*i+1u, r.y);";
+    let along = compare("water mirror, flat", &g.run(&library, body, &bits(&flat), N, 2 * N), &want);
     let steep = inputs(35, N, &[(0.0, 0.66)]);
     let total = g.run(&library, "put(i, from_below(f(i)));", &bits(&steep), N, N);
     assert!(
@@ -880,6 +886,7 @@ fn moon(d: vec3<f32>, r: f32, a: f32) -> f32 { return moon_disc(d, vec4(0.0, 0.0
     let (mut apart, mut turned) = (0.0f32, 0.0f32);
     for (&(_, cell), out) in held.iter().zip(out.chunks_exact(5)) {
         let out: Vec<f32> = out.iter().map(|&w| f32::from_bits(w)).collect();
+        assert!(out.iter().all(|x| x.is_finite()), "no star at {out:?}");
         let nearest = sky
             .iter()
             .filter(|(s, _)| (s.magnitude - stars::map_magnitude(cell[2])).abs() < 0.04)
@@ -916,27 +923,24 @@ fn moon(d: vec3<f32>, r: f32, a: f32) -> f32 { return moon_disc(d, vec4(0.0, 0.0
         &g.run(&library, body, &bits(&input), rows.len(), rows.len()),
         &rows,
     );
-    // Single values: the colour of the sky by moonlight, the Earth and the middle clouds, and virga at the ground, at half
-    // the height of the cloud, at the cloud, and between them
+    // Single values: the colour of the sky by moonlight, the Earth and the middle clouds, the magnitudes and colours of the
+    // map of stars, the smallest drops, outside the table of the rainbow, and virga: below the ground, there, at half the height
+    // of the cloud, at the cloud, above it, and between them
     let hue = night_sky::moon_sky_hue().to_array();
-    let want = [
-        hue[0],
-        hue[1],
-        hue[2],
-        clouds::EARTH_RADIUS / 1000.0,
-        clouds::HEIGHTS[1] / 1000.0,
-        0.2,
-        0.4,
-        0.6,
-        0.8,
-        1.0,
-    ];
-    let body = "let h = hue(); let e = earth(); let v = vec2(0.2, 0.6);
+    let earth = [clouds::EARTH_RADIUS / 1000.0, clouds::HEIGHTS[1] / 1000.0];
+    let map = [stars::MAP_FAINT, stars::MAP_BRIGHT, stars::MAP_BLUE, stars::MAP_RED];
+    let smallest = aerial::RAIN_K * (0.05 / rainbow::DROP_K).powi(3);
+    let end = rainbow::GLOW_FROM + rainbow::GLOW_STEP * (rainbow::GLOW_ROWS - 1) as f32;
+    let want: Vec<f32> = [&hue[..], &earth, &map, &[smallest, -1.0, -1.0, 0.2, 0.2, 0.4, 0.6, 0.8, 1.0, 1.0]].concat();
+    let body = "let h = hue(); let e = earth(); let m = map(); let v = vec2(0.2, 0.6);
     put(0u, h.x); put(1u, h.y); put(2u, h.z); put(3u, e.x); put(4u, e.y);
-    for (var k = 0u; k < 5u; k++) { put(5u + k, left(f(k), v)); }";
+    put(5u, m.x); put(6u, m.y); put(7u, m.z); put(8u, m.w); put(9u, curtain(f(0u)));
+    put(10u, bow(f(1u)).z); put(11u, bow(f(2u)).z);
+    for (var k = 0u; k < 7u; k++) { put(12u + k, left(f(3u + k), v)); }";
+    let input = [0.01, rainbow::GLOW_FROM - 0.1, end + 0.1, -0.5, 0.0, 0.25, 0.5, 0.75, 1.0, 1.5];
     let single = compare(
         "single values",
-        &g.run(&library, body, &bits(&[0.0, 0.25, 0.5, 0.75, 1.0]), 1, want.len()),
+        &g.run(&library, body, &bits(&input), 1, want.len()),
         &want,
     );
 
@@ -965,6 +969,7 @@ fn moon(d: vec3<f32>, r: f32, a: f32) -> f32 { return moon_disc(d, vec4(0.0, 0.0
         if near {
             continue;
         }
+        assert!(f32::from_bits(out).is_finite(), "no moon at {c:?}");
         let want = c[0].hypot(c[1]) < 1.0 && from < c[0] && c[0] < to;
         assert_eq!(f32::from_bits(out) > 0.5, want, "the moon at {c:?}");
         if want { lit += 1 } else { dark += 1 }
@@ -978,6 +983,7 @@ fn moon(d: vec3<f32>, r: f32, a: f32) -> f32 { return moon_disc(d, vec4(0.0, 0.0
         ("dimmed stars", dimmed, 1e-2),
         ("corona", rings, 1e-5),
         ("water mirror", mirror, 1e-4),
+        ("water mirror, flat", along, 1e-6),
         ("rain", rain, 1e-5),
         ("rows of the rainbow", bow, 0.0),
         // The colour of the sky by moonlight has 4 digits in the shader

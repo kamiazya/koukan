@@ -147,6 +147,7 @@ gpu_controls=(
     "gpu-rain-virga|$K/rain.wgsl|s/mix(virga.x, virga.y, t)/mix(virga.y, virga.x, t)/|$SKY|the sky differs: [\"single values\"]"
     "gpu-bow-rows|$K/rainbow.wgsl|s/BOW_STEP: f32 = 0.25/BOW_STEP: f32 = 0.2/|$SKY|the sky differs: [\"rows of the rainbow\"]"
     "gpu-moon-hue|$N/sky/night_sky.rs|s/new(0.3, 0.55, 0.95)/new(0.3, 0.56, 0.95)/|$SKY|the sky differs: [\"single values\"]"
+    "gpu-star-no-number|$K/stars.wgsl|s/acos(clamp(eq.z, -1.0, 1.0))/acos(eq.z * 2.0)/|$SKY|no star at"
     "gpu-moon-wanes|$K/moon_disc.wgsl|s/select(-edge, w,/select(edge, w,/|$SKY|the moon at"
 )
 
