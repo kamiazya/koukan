@@ -6,7 +6,8 @@
 //! caustics. The cost per step does not depend on the number of waves.
 //!
 //! Coordinates are x and z on the surface, with the origin at the centre. The grid is the square from `-extent`
-//! to `extent`. Cells outside the circle of radius `extent` are the rim, where the height stays 0.
+//! to `extent`. Cells outside the circle of radius `extent`, and the outermost row and column on each side, are the
+//! rim, where the height stays 0.
 
 use koukan_util::units::Seconds;
 /// Default number of cells per side, and the maximum for a grid that is also rendered. At 128 cells, a surface 45
@@ -120,7 +121,7 @@ pub struct GridWater {
     wide: f32,
     now: Vec<f32>,
     before: Vec<f32>,
-    /// Factor kept per step for each cell: 0 outside the rim, small under covers.
+    /// Factor kept per step for each cell: 0 on the rim, small under covers.
     keep: Vec<f32>,
     /// Centre coordinates of the columns, also used for the rows (x and z).
     coords: Vec<f32>,
@@ -295,7 +296,9 @@ impl GridWater {
         for j in 0..self.n {
             for i in 0..self.n {
                 let (x, z) = self.center(i, j);
-                let inside = x * x + z * z < r2;
+                // A step does not write the outermost cells, so water there would stay for ever
+                let border = i.min(j) == 0 || i.max(j) + 1 == self.n;
+                let inside = x * x + z * z < r2 && !border;
                 let under = covers.iter().any(|c| (x - c.x).hypot(z - c.z) < c.r);
                 self.keep[j * self.n + i] = match (inside, under) {
                     (false, _) => 0.0,
@@ -484,7 +487,7 @@ impl GridWater {
         std::mem::take(plan)
     }
 
-    /// Factor kept per step for each cell: 0 outside the rim, small under covers.
+    /// Factor kept per step for each cell: 0 on the rim, small under covers.
     #[must_use]
     pub fn keep(&self) -> &[f32] {
         &self.keep

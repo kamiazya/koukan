@@ -182,7 +182,8 @@ fn grid_water_follows_the_step() {
 }
 
 /// A surface left alone comes to rest, which the damping alone never reaches: it leaves subnormal heights for ever.
-/// Until then the heights are the bits of the plain step, and at that moment none of them is above 1e-30.
+/// Until then the heights are the bits of the plain step, and at that moment none of them is above 1e-30. A drop on the
+/// side of the grid is no exception.
 #[test]
 fn a_surface_left_alone_comes_to_rest() {
     let mut covered = GridWater::new(1.0);
@@ -199,9 +200,17 @@ fn a_surface_left_alone_comes_to_rest() {
         },
     ]);
     covered.wall(&[[0.0, -0.5, 0.08]]);
-    for (name, mut g) in [("open", GridWater::new(1.0)), ("covered", covered)] {
+    let middle = &[(0.1, 0.2)][..];
+    let sides = &[(0.99, 0.0), (-0.98, 0.05), (0.0, 0.97), (-0.05, -0.99)][..];
+    for (name, mut g, drops) in [
+        ("open", GridWater::new(1.0), middle),
+        ("covered", covered, middle),
+        ("sides", GridWater::new(1.0), sides),
+    ] {
         let read = |g: &GridWater| -> Vec<f32> { (0..N2).map(|k| g.height(k % N, k / N)).collect() };
-        g.poke(0.1, 0.2, 0.01);
+        for &(x, z) in drops {
+            g.poke(x, z, 0.01);
+        }
         let keep = g.keep().to_vec();
         let (mut now, mut before) = (read(&g), vec![0.0_f32; N2]);
         let mut rest = None;

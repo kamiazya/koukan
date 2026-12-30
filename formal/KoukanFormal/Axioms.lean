@@ -13,4 +13,7 @@ namespace KoukanFormal
 /-- info: 'KoukanFormal.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms bounded
 
+/-- info: 'KoukanFormal.IsDrop.dry' does not depend on any axioms -/
+#guard_msgs in #print axioms IsDrop.dry
+
 end KoukanFormal

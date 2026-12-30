@@ -35,6 +35,8 @@ cpu_controls=(
     "water-model-keep|$N/water/grid.rs|/^pub fn elias_step/,/^}/s/\* keep\[k\]/* keep[k].sqrt()/|koukan-nature|water_model|no_step_adds_energy the_steps_of_the_model_hold"
     "water-model-before|$N/water/grid.rs|/^pub fn elias_step/,/^}/s/(around \* 0.5 - before\[k\]) \* keep\[k\]/around * 0.5 * keep[k] - before[k]/|koukan-nature|water_model|no_step_adds_energy the_steps_of_the_model_hold"
     "water-no-rest|$N/water/grid.rs|s/STILL: f32 = 1e-30/STILL: f32 = 0.0/|koukan-nature|water|a_surface_left_alone_comes_to_rest"
+    "water-border|$N/water/grid.rs|s/i.max(j) + 1 == self.n/i.max(j) == self.n/|koukan-nature|water|a_surface_left_alone_comes_to_rest"
+    "water-model-border|$N/water/grid.rs|s/i.max(j) + 1 == self.n/i.max(j) == self.n/|koukan-nature|water_model|a_drop_leaves_the_rim_dry"
     "values-season|$N/season/foliage.rs|s/COLD_SUM: f32 = 60.0/COLD_SUM: f32 = 60.1/|koukan-nature|values|the_recorded_values_hold"
     "values-sky|$N/sky/shimmer.rs|s/HAURWITZ: f32 = 1098.0/HAURWITZ: f32 = 1099.0/|koukan-nature|values|the_recorded_values_hold"
     "values-wind|$N/wind/profile.rs|s/ROUGHNESS: Meters = Meters(0.05)/ROUGHNESS: Meters = Meters(0.051)/|koukan-nature|values|the_recorded_values_hold"

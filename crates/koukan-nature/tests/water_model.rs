@@ -2,7 +2,8 @@
 //! proves no step can increase, for pools in which every cell damps differently.
 #![cfg(feature = "water")]
 
-use koukan_nature::water::grid::elias_step;
+use koukan_nature::water::grid::{Damping, GridWater, Stencil, Stepping, elias_step};
+use koukan_nature::water::ripple::Ripples;
 use koukan_util::rng::Rng;
 
 /// The numbers of a line, written as `3` or `-3/4`. All of them have at most 24 binary digits.
@@ -38,6 +39,48 @@ fn the_steps_of_the_model_hold() {
         }
     }
     assert_eq!(steps, 16);
+}
+
+/// `GridWater` fulfils `Dry`, which the theorems ask for: nothing is kept on the border, and no drop leaves water there or
+/// anywhere else where nothing is kept, wherever it falls.
+#[test]
+fn a_drop_leaves_the_rim_dry() {
+    let fine = Stepping {
+        courant: 0.4,
+        damping: Damping::Viscous,
+        poke_width: 0.01,
+        impulse: 0.02,
+        stencil: Stencil::Square,
+    };
+    let mut rng = Rng::new(11);
+    for mut g in [
+        GridWater::new(1.0),
+        GridWater::physical(0.7, Ripples::new(0.225), 33),
+        GridWater::physical_with(1.0, Ripples::new(0.2), 64, fine),
+    ] {
+        let n = g.side();
+        let border = |k: usize| [k % n, k / n].iter().any(|&i| i == 0 || i == n - 1);
+        assert!(
+            (0..n * n).all(|k| !border(k) || g.keep()[k] == 0.0),
+            "{n}: kept on the border"
+        );
+        let end = g.extent();
+        for (x, z) in [(end, 0.0), (-end, 0.0), (0.0, end), (0.0, -end)] {
+            g.poke(x, z, 0.01);
+        }
+        for _ in 0..200 {
+            g.poke(end * rng.signed(), end * rng.signed(), 0.01);
+        }
+        for step in 0..3 {
+            let wet = (0..n * n).filter(|&k| g.height(k % n, k / n) != 0.0);
+            assert!(wet.clone().count() > n, "{n}: no water");
+            assert!(
+                wet.clone().all(|k| g.keep()[k] > 0.0),
+                "{n}: water on the rim, step {step}"
+            );
+            g.advance(koukan_util::units::Seconds(g.step()));
+        }
+    }
 }
 
 /// `energy` in `formal/KoukanFormal/Water.lean`, for a height and the one before it.
