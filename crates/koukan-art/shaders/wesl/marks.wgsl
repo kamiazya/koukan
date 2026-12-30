@@ -52,8 +52,9 @@ public fn cv_stroke_paint(a: f32, t: f32, speed: f32, v: f32, u: f32, wide: f32,
 }
 
 // The outline of a flat stroke (0 to 1): a rectangle with rounded corners (the radius is [round_k] × the width), its
-// edge wavering along the stroke by ±[ragged] × the width. [soft] is the softness of the edge (px). The layer of each
-// medium decides how much the edge wavers
+// edge wavering along the stroke by ±[ragged] × the width. [soft] is the softness of the edge (px), above 0 and not
+// subnormal (WGSL leaves smoothstep indeterminate for an empty edge). The layer of each medium decides how much the
+// edge wavers
 public fn cv_stroke_outline(u: f32, v: f32, half_w: f32, end_len: f32, soft: f32, round_k: f32, ragged: f32, h: f32) -> f32 {
     let hw = max(half_w, 1e-3) * (1.0 + ragged * (2.0 * value_noise(vec2(u / (max(half_w, 1e-3) * 1.4), h * 41.0)) - 1.0));
     let r = min(hw * round_k, max(end_len, 0.0));

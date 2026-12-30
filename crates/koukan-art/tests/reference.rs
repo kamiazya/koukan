@@ -108,6 +108,20 @@ fn tone_steps_keep_black_and_white() {
     }
 }
 
+/// The values of `soft` for which the documentation of the two functions promises a NaN, and none.
+#[test]
+fn an_empty_soft_edge_is_a_nan() {
+    let step = |soft: f32| print::print_steps(0.125, 4.0, soft);
+    let last = 2.0_f32.powi(-26);
+    assert!([0.0, f32::from_bits(1), 1e-10, last].iter().all(|&soft| step(soft).is_nan()));
+    assert!([last.next_up(), 1e-7, 0.01].iter().all(|&soft| step(soft).is_finite()));
+
+    // the end of a square stroke, exactly on the outline
+    let edge = |soft: f32| marks::cv_stroke_outline(1.0, 0.0, 0.5, 1.0, soft, 0.0, 0.0, 0.3);
+    assert!(edge(0.0).is_nan());
+    assert!([f32::from_bits(1), 1e-10, 0.1].iter().all(|&soft| edge(soft) == 0.0));
+}
+
 #[test]
 fn oklab_keeps_white_and_black() {
     let white = color::oklab([1.0; 3]);
