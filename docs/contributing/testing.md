@@ -6,6 +6,9 @@ differs by part:
 - Random numbers, the Rayleigh bands, one step of the water grid, and the formulas of
   `koukan-art`: values recorded from an independent model of each (`tests/*vectors*.txt`,
   recorded at commit `edc6370` from the Lean models this repository had until then).
+- One step of the water grid, also: a model with a proof that the waves stay bounded ([formal/](../../formal/README.md), in Lean).
+  It wrote `tests/water-model.txt`, so the tests need no Lean. `bash formal/check.sh` checks the proof and that file, and
+  does need it; CI does not run it.
 - xoshiro128++, SplitMix64 and FNV-1a: published reference values.
 - The Rayleigh coefficient, the paint height of a stroke and the stable pigment reflectance: the
   same formula over the real numbers.
@@ -43,7 +46,7 @@ The recorded values are fixed data: a change of a formula that changes them must
 record new ones.
 
 The two `neg-` steps check the tests themselves: `negative-controls.sh` lists small wrong changes
-to the formulas (69 on the CPU, 51 on the GPU), makes each in a copy, runs one named test file (CPU) or
+to the formulas (71 on the CPU, 51 on the GPU), makes each in a copy, runs one named test file (CPU) or
 one named test (GPU), and requires the expected failure. When you add a formula, add such a line.
 
 The `cpu` step runs the tests with all features, and those of each crate of `public-crates.txt` without features, which
