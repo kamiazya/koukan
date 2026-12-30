@@ -425,8 +425,9 @@ fn days(epoch_millis: EpochMillis) -> f64 {
 /// Local sidereal time at `place` and `epoch_millis` (radians, 0 to 2π): the right ascension that is
 /// crossing the meridian. Used to rotate the star field and to place the moon.
 ///
-/// About 0.55 degrees less than the sidereal time of the date in 2026 to 2030. This makes up for most of the
-/// precession since 2000: stars with the coordinates of a J2000 catalogue are within 0.33 degrees of their place.
+/// About 0.55 degrees less than the sidereal time of the date in 2026 to 2030. This offsets a part of the
+/// precession since 2000: stars with the coordinates of a J2000 catalogue are within 0.33 degrees of their place, and would
+/// be up to 0.44 degrees off with the exact time.
 #[must_use]
 pub fn sidereal(place: Place, epoch_millis: EpochMillis) -> f64 {
     rad(280.16 + 360.985_623_5 * days(epoch_millis) + place.longitude).rem_euclid(2.0 * PI)

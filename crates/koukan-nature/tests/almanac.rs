@@ -96,5 +96,5 @@ fn the_stars_are_within_a_third_of_a_degree() {
         let up = declination.sin() * latitude.sin() + declination.cos() * latitude.cos() * turn.cos();
         (up.asin().to_degrees(), east.atan2(north).to_degrees())
     });
-    assert!(error < 0.33, "{error}"); // 0.25, 0.26
+    assert!(error < 0.33, "{error}"); // 0.25, 0.25
 }
