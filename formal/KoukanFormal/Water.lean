@@ -191,6 +191,15 @@ theorem IsStep.dry {n : Nat} {keep a b c : Nat → Nat → α} (h : IsStep n kee
     grind
   · rw [(h i j).2 hi, hc i j (.inl hi)]
 
+/-- `a` is the height after a drop on `b`: it moves nothing where nothing is kept (`GridWater::poke`). -/
+def IsDrop (keep a b : Nat → Nat → α) : Prop := ∀ i j, keep i j = 0 → a i j = b i j
+
+omit [LE α] [LT α] [LawfulOrderLT α] [IsLinearOrder α] [OrderedRing α] in
+/-- **No drop puts water on the border**, wherever it falls, if nothing is kept there. -/
+theorem IsDrop.dry {n : Nat} {keep a b : Nat → Nat → α} (border : ∀ i j, ¬ Inner n i j → keep i j = 0)
+    (h : IsDrop keep a b) (hb : Dry n keep b) : Dry n keep a :=
+  fun i j hk => (h i j (hk.elim (border i j) id)).trans (hb i j hk)
+
 /-- **Left alone, the water stays below a height that its first two states set, for ever**, however the damping
 differs from cell to cell. -/
 theorem bounded {n : Nat} {keep : Nat → Nat → α} {most : α} {u : Nat → Nat → Nat → α} (h1 : most ≤ 1)
