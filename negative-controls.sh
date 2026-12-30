@@ -26,6 +26,7 @@ cpu_controls=(
     "sky-k|$N/sky/atmosphere.rs|/^const RAYLEIGH_K/s/62/63/|koukan-nature|sky|atmosphere_rounds_the_fourth_power_once every_visible_wavelength_is_within_the_measured_error the_recorded_bands_hold"
     "sky-nm-thousand|$N/sky/atmosphere.rs|/^pub fn rayleigh_nm/,/^}/s/1000.0/999.0/|koukan-nature|sky|atmosphere_rounds_the_fourth_power_once every_visible_wavelength_is_within_the_measured_error the_recorded_bands_hold"
     "almanac-moon-age|$N/sky.rs|s/297.850_19/298.350_19/|koukan-nature|almanac|new_and_full_moon_are_within_45_minutes"
+    "values-night-glow|$N/sky/atmosphere.rs|s/NIGHT_ZENITH \* (AIRGLOW_SHARE/0.0 * (AIRGLOW_SHARE/|koukan-nature|values|the_recorded_values_hold"
     "almanac-sun|$N/sky.rs|s/280.460 + /280.500 + /|koukan-nature|almanac|the_sun_is_where_it_should_be"
     "almanac-moon|$N/sky.rs|s/218.316/220.316/|koukan-nature|almanac|the_moon_is_within_3_and_a_half_degrees"
     "almanac-stars|$N/sky.rs|s/280.16 + /279.96 + /|koukan-nature|almanac|the_stars_are_within_a_third_of_a_degree"
@@ -93,6 +94,7 @@ ART=art_agrees_within_the_measured_tolerances
 W=crates/koukan-nature/src/water/gpu
 WAVES=light_on_the_sea_floor_is_that_of_its_waves
 ENTERS=light_enters_the_water_by_the_laws_of_snell_and_fresnel
+SKY=the_sky_agrees_with_the_library
 
 # name | file | sed expression | the test that must fail | the text its failure must contain
 gpu_controls=(
@@ -133,6 +135,20 @@ gpu_controls=(
     "gpu-sea-clock|$W/sea_light.wgsl|s/- omega/+ omega/|$WAVES|differs: rippled"
     "gpu-sea-slope|$W/sea_light.wgsl|s/s += k \*/s -= k */|$WAVES|differs: rippled"
     "gpu-sea-upside-down|$W/sea_light.wgsl|s/uv.y \* 2.0 - 1.0/1.0 - uv.y * 2.0/|$WAVES|differs: rippled"
+    "gpu-dusk-width|$K/twilight.wgsl|s/PER_DEGREE: f32 = 2.37/PER_DEGREE: f32 = 2.47/|$SKY|the sky differs: [\"twilight\"]"
+    "gpu-dusk-table|$K/twilight.wgsl|s/vec4(-3.0, 13.0, 50.0, 1.0)/vec4(-3.0, 13.0, 51.0, 1.0)/|$SKY|the sky differs: [\"twilight\"]"
+    "gpu-star-dimmed|$K/stars.wgsl|s/0.50572/0.51572/|$SKY|the sky differs: [\"dimmed stars\"]"
+    "gpu-star-grid|$K/stars.wgsl|s/atan2(eq.y, eq.x)/atan2(-eq.y, eq.x)/|$SKY|the sky differs: [\"way back of stars\"]"
+    "gpu-star-dir|$K/stars.wgsl|s/let polar = p.y/let polar = 0.999 * p.y/|$SKY|the sky differs: [\"places of stars\", \"way back of stars\"]"
+    "gpu-corona-place|$K/corona.wgsl|s/LAMBDA: f32 = 0.55/LAMBDA: f32 = 0.56/|$SKY|the sky differs: [\"corona\"]"
+    "gpu-mirror-fast|$K/reflection.wgsl|s/(c \* (g - c) + 1.0)/(c * (g - c) + 1.01)/|$SKY|the sky differs: [\"water mirror\", \"water mirror, flat\"]"
+    "gpu-mirror-total|$K/reflection.wgsl|s/if sin_t2 >= 1.0/if sin_t2 >= 9.0/|$SKY|light leaves the water at a flat angle"
+    "gpu-rain-drops|$K/rain.wgsl|s/DROP_K: f32 = 0.89/DROP_K: f32 = 0.9/|$SKY|the sky differs: [\"rain\"]"
+    "gpu-rain-virga|$K/rain.wgsl|s/mix(virga.x, virga.y, t)/mix(virga.y, virga.x, t)/|$SKY|the sky differs: [\"single values\"]"
+    "gpu-bow-rows|$K/rainbow.wgsl|s/BOW_STEP: f32 = 0.25/BOW_STEP: f32 = 0.2/|$SKY|the sky differs: [\"rows of the rainbow\"]"
+    "gpu-moon-hue|$N/sky/night_sky.rs|s/new(0.3, 0.55, 0.95)/new(0.3, 0.56, 0.95)/|$SKY|the sky differs: [\"single values\"]"
+    "gpu-star-no-number|$K/stars.wgsl|s/acos(clamp(eq.z, -1.0, 1.0))/acos(eq.z * 2.0)/|$SKY|no star at"
+    "gpu-moon-wanes|$K/moon_disc.wgsl|s/select(-edge, w,/select(edge, w,/|$SKY|the moon at"
 )
 
 copy=target/negative/copy

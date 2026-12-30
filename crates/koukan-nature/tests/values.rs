@@ -7,8 +7,8 @@
 //! cargo test -p koukan-nature --all-features --test values -- --ignored --nocapture | grep '^= ' > crates/koukan-nature/tests/values.txt
 //! ```
 //!
-//! Numbers may differ by [`RELATIVE`] (or [`ABSOLUTE`] near zero), because `sin`, `exp` and the like differ in the last
-//! bits between platforms.
+//! Numbers may differ by [`RELATIVE`] (or [`ABSOLUTE`] near zero, but at most a thousandth of the recorded value unless that
+//! is 0), because `sin`, `exp` and the like differ in the last bits between platforms.
 #![cfg(all(
     feature = "sky",
     feature = "water",
@@ -460,7 +460,10 @@ fn the_recorded_values_hold() {
     let mut changed = Vec::new();
     for (got, want) in now.iter().zip(recorded) {
         let ((text, a), (text_recorded, b)) = (split(got), split(want));
-        let near = |(a, b): (&f64, &f64)| (a - b).abs() <= ABSOLUTE.max(RELATIVE * a.abs().max(b.abs()));
+        let near = |(a, b): (&f64, &f64)| {
+            let small = if *b == 0.0 { ABSOLUTE } else { ABSOLUTE.min(b.abs() / 1000.0) };
+            (a - b).abs() <= small.max(RELATIVE * a.abs().max(b.abs()))
+        };
         if text != text_recorded || a.len() != b.len() || !a.iter().zip(&b).all(near) {
             changed.push(format!("recorded {want}\n     now {got}"));
         }

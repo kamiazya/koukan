@@ -10,12 +10,14 @@ description = "Not a library: runs the WGSL of the koukan crates on a GPU (wgpu,
 # The libraries have no GPU dependency; only this test package has. The same versions as the
 # GPU tests of koukan up to commit edc6370.
 [dev-dependencies]
-koukan-util = { path = "../koukan-util", features = ["rng"] }
-koukan-nature = { path = "../koukan-nature", features = ["sky", "water", "gpu"] }
+koukan-util = { path = "../koukan-util", features = ["rng", "units"] }
+koukan-nature = { path = "../koukan-nature", features = ["sky", "water", "gpu", "wesl"] }
 koukan-art = { path = "../koukan-art" }
 kasane.workspace = true
 wgpu = { version = "=30.0.2", default-features = false, features = ["std", "parking_lot", "vulkan", "wgsl"] }
 pollster = "=1.0.3"
+# Links the shader parts of the sky (WESL)
+wesl = { version = "0.6.0", default-features = false }
 
 [lints]
 workspace = true

@@ -14,8 +14,11 @@ differs by part:
 - The passes of the feature `gpu` of `koukan-nature`, on the GPU: the water grid against the CPU; the light that waves
   gather on the bottom against the laws of Snell and Fresnel, a thin lens, and light traced through the same waves. The
   wakes of swimmers, and the copy of the slopes into the caller's texture, are not compared.
-- The other WGSL and WESL of `koukan-nature`: only that every module links and passes naga's
-  validation.
+- Of the sky in WESL, on the GPU: the Earth's shadow and the Belt of Venus, how the air dims stars, the place in a corona and
+  the lit part of the moon, how rain dims light, the rows of the rainbow, and a few constants against the Rust; the reflection of water against the laws of Fresnel, from above and below; and that
+  each star of the map is one of the catalogue.
+- The other WGSL and WESL of `koukan-nature` (among them the clear sky, clouds, rain, and what stars look like): only that
+  every module links and passes naga's validation.
 - The WESL of `koukan-art`: that every module links and passes naga's validation. The brush, marks, colour
   and pigment mixing of `koukan_art::wgsl` are the same files, compared with the Rust as above.
 - Colour: kasane has its own tests. Here, OKLab and luminance of kasane are compared with the matrices of CSS Color 4,
@@ -40,7 +43,7 @@ The recorded values are fixed data: a change of a formula that changes them must
 record new ones.
 
 The two `neg-` steps check the tests themselves: `negative-controls.sh` lists small wrong changes
-to the formulas (68 on the CPU, 37 on the GPU), makes each in a copy, runs one named test file (CPU) or
+to the formulas (69 on the CPU, 51 on the GPU), makes each in a copy, runs one named test file (CPU) or
 one named test (GPU), and requires the expected failure. When you add a formula, add such a line.
 
 The `cpu` step runs the tests with all features, and those of each crate of `public-crates.txt` without features, which

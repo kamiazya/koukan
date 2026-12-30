@@ -9,6 +9,7 @@
 //!   test). A tolerance is a measurement on one driver, not a bound for other GPUs.
 //! * The passes of the feature `gpu` of koukan-nature (the water grid, and the light on the bottom): run as a
 //!   whole. The grid is compared with the CPU, and the light with formulas written here from textbooks.
+//! * Parts of the sky (WESL), linked as a user links them.
 //!
 //! Each test prints the adapter. Run with `--release`; the water step takes about a minute on
 //! lavapipe.
@@ -730,6 +731,272 @@ fn colors_of_the_screen_agree_with_kasane() {
         oklab <= SCREEN_OKLAB && luma <= SCREEN_LUMA && others == 0,
         "beyond the tolerance: oklab {oklab:e}, luma {luma:e}, others {others}"
     );
+}
+
+/// The WGSL of `root`, a WESL module that imports parts of the sky.
+fn sky(root: &str) -> String {
+    let mut resolver = wesl::resolver::VirtualResolver::new();
+    resolver.add_module("package::check".parse().unwrap(), root.into());
+    for module in koukan_nature::koukan_sky::PACKAGE.root.submodules {
+        resolver.add_module(
+            format!("package::{}", module.name).parse().unwrap(),
+            module.source.into(),
+        );
+    }
+    let options = wesl::CompileOptions {
+        strip: false,
+        ..wesl::CompileOptions::default()
+    };
+    wesl::Compiler::new(options)
+        .with_resolver(resolver)
+        .compile("check")
+        .unwrap_or_else(|e| panic!("{e}"))
+        .syntax
+        .to_string()
+}
+
+/// `N` directions of length 1, all over the sphere.
+fn directions(seed: u64) -> Vec<[f32; 3]> {
+    inputs(seed, N, &[(-1.0, 1.0), (0.0, std::f32::consts::TAU)])
+        .chunks_exact(2)
+        .map(|c| {
+            let flat = (1.0 - c[0] * c[0]).sqrt();
+            [flat * c[1].cos(), c[0], flat * c[1].sin()]
+        })
+        .collect()
+}
+
+#[test]
+#[expect(clippy::too_many_lines, reason = "a list of formulas, each with its inputs")]
+fn the_sky_agrees_with_the_library() {
+    use koukan_nature::sky::{aerial, clouds, corona, moon_shape, night_sky, rainbow, stars, twilight};
+    use koukan_util::units::Degrees;
+    let g = gpu();
+    let library = sky("import package::corona::{corona_u};
+import package::moon_disc::{moon_disc};
+import package::moon_sky::{MOON_SKY_HUE};
+import package::rain::{shaft_depth, virga_left, SHAFT_WIDTH};
+import package::rainbow::{bow_row};
+import package::reflection::{fresnel_unpolarized, water_fresnel};
+import package::shell::{EARTH_KM, DOME_MID_HEIGHT};
+import package::stars::{star_dimmed, star_dir, star_grid, STAR_MAP_FAINT, STAR_MAP_BRIGHT, STAR_MAP_BLUE, STAR_MAP_RED};
+import package::twilight::{antitwilight};
+fn dusk(d: vec3<f32>, s: vec3<f32>) -> vec2<f32> { return antitwilight(d, s); }
+fn dimmed(y: f32) -> f32 { return star_dimmed(y); }
+fn hue() -> vec3<f32> { return MOON_SKY_HUE; }
+fn earth() -> vec2<f32> { return vec2(EARTH_KM, DOME_MID_HEIGHT); }
+fn map() -> vec4<f32> { return vec4(STAR_MAP_FAINT, STAR_MAP_BRIGHT, STAR_MAP_BLUE, STAR_MAP_RED); }
+fn curtain(d: f32) -> f32 { return shaft_depth(d) / SHAFT_WIDTH; }
+fn left(u: f32, v: vec2<f32>) -> f32 { return virga_left(u, v); }
+fn bow(a: f32) -> vec3<f32> { return bow_row(a); }
+fn grid(e: vec3<f32>, s: vec2<f32>) -> vec2<f32> { return star_grid(e, s); }
+fn back(p: vec2<f32>, s: vec2<f32>) -> vec3<f32> { return star_dir(p, s); }
+fn ring(t: f32, d: f32) -> f32 { return corona_u(t, d); }
+fn mirror(c: f32) -> vec2<f32> { return vec2(water_fresnel(c), fresnel_unpolarized(c, 1.333)); }
+fn from_below(c: f32) -> f32 { return fresnel_unpolarized(c, 1.0 / 1.333); }
+fn moon(d: vec3<f32>, r: f32, a: f32) -> f32 { return moon_disc(d, vec4(0.0, 0.0, 1.0, r), vec4(1.0), a, 0.0).a; }
+");
+
+    // The Earth's shadow and the Belt of Venus, with the sun from 9 degrees below the horizon to 4 above
+    let looks = directions(31);
+    let suns = inputs(32, N, &[(-9.0, 4.0), (0.0, std::f32::consts::TAU)]);
+    let (mut input, mut want) = (Vec::new(), Vec::new());
+    for (d, s) in looks.iter().zip(suns.chunks_exact(2)) {
+        let e = s[0].to_radians();
+        let sun = [e.cos() * s[1].cos(), e.sin(), e.cos() * s[1].sin()];
+        input.extend([d, &sun].into_iter().flatten());
+        let opposite = (-sun[2]).atan2(-sun[0]);
+        let away = (d[2].atan2(d[0]) - opposite).to_degrees();
+        let away = (away + 180.0).rem_euclid(360.0) - 180.0;
+        let (shadow, belt) = twilight::weights(Degrees(d[1].asin().to_degrees()), Degrees(away), Degrees(s[0]));
+        want.extend([shadow.get(), belt.get()]);
+    }
+    let body = "let r = dusk(vec3(f(6u*i), f(6u*i+1u), f(6u*i+2u)), vec3(f(6u*i+3u), f(6u*i+4u), f(6u*i+5u)));
+    put(2u*i, r.x); put(2u*i+1u, r.y);";
+    let twilight = compare("twilight", &g.run(&library, body, &bits(&input), N, 2 * N), &want);
+
+    // How much the air dims a star, down to below the horizon
+    let heights: Vec<f32> = looks.iter().map(|d| d[1]).collect();
+    let want: Vec<f32> = heights
+        .iter()
+        .map(|y| stars::dimmed(Degrees(y.asin().to_degrees())))
+        .collect();
+    let dimmed = compare(
+        "dimmed stars",
+        &g.run(&library, "put(i, dimmed(f(i)));", &bits(&heights), N, N),
+        &want,
+    );
+
+    // The place in the rings of a corona
+    let input = inputs(33, N, &[(0.0, 0.3), (5.0, 40.0)]);
+    let want: Vec<f32> = input
+        .chunks_exact(2)
+        .map(|c| corona::u_of(c[0].to_degrees(), c[1]))
+        .collect();
+    let rings = compare(
+        "corona",
+        &g.run(&library, "put(i, ring(f(2u*i), f(2u*i+1u)));", &bits(&input), N, N),
+        &want,
+    );
+
+    // The share of light that water reflects, with the light in the air and in the water
+    let cosines: Vec<f32> = inputs(34, N, &[(0.01, 1.0)]);
+    let below = |c: f32| (1.0 - (1.0 - f64::from(c).powi(2)) / 1.333f64.powi(2)).sqrt();
+    let reflected = |c: f32| {
+        let c = f64::from(c);
+        (1.0 - enter([(1.0 - c * c).sqrt(), -c, 0.0], [0.0, 1.0, 0.0]).1) as f32
+    };
+    // Light that takes the same way back loses the same share. At flatter angles from below, all light is reflected
+    let input: Vec<f32> = cosines.iter().flat_map(|&c| [c, below(c) as f32]).collect();
+    let want: Vec<f32> = cosines.iter().flat_map(|&c| [reflected(c); 3]).collect();
+    let body = "let r = mirror(f(2u*i)); put(3u*i, r.x); put(3u*i+1u, r.y); put(3u*i+2u, from_below(f(2u*i+1u)));";
+    let mirror = compare("water mirror", &g.run(&library, body, &bits(&input), N, 3 * N), &want);
+    // Almost along the surface. Only from above: from below, the rounding of the input decides there
+    let flat = inputs(38, N, &[(1e-4, 0.01)]);
+    let want: Vec<f32> = flat.iter().flat_map(|&c| [reflected(c); 2]).collect();
+    let body = "let r = mirror(f(i)); put(2u*i, r.x); put(2u*i+1u, r.y);";
+    let along = compare("water mirror, flat", &g.run(&library, body, &bits(&flat), N, 2 * N), &want);
+    let steep = inputs(35, N, &[(0.0, 0.66)]);
+    let total = g.run(&library, "put(i, from_below(f(i)));", &bits(&steep), N, N);
+    assert!(
+        total.iter().all(|&v| v == 1.0f32.to_bits()),
+        "light leaves the water at a flat angle"
+    );
+
+    // Each cell of the map of stars: the shader finds a star of the catalogue there, as bright as the map says
+    let size = [1024usize, 512];
+    let map = stars::star_map(size[0], size[1]);
+    let held: Vec<(usize, &[u8])> = map.chunks_exact(4).enumerate().filter(|(_, c)| c[2] > 0).collect();
+    let input: Vec<f32> = held
+        .iter()
+        .flat_map(|&(at, c)| {
+            let place = |cell: usize, part: u8| cell as f32 + f32::from(part) / 255.0;
+            [place(at % size[0], c[0]), place(at / size[0], c[1])]
+        })
+        .collect();
+    let body = "let s = vec2(1024.0, 512.0); let p = vec2(f(2u*i), f(2u*i+1u)); let e = back(p, s); let q = grid(e, s);
+    put(5u*i, e.x); put(5u*i+1u, e.y); put(5u*i+2u, e.z); put(5u*i+3u, q.x - p.x); put(5u*i+4u, q.y - p.y);";
+    let out = g.run(&library, body, &bits(&input), held.len(), 5 * held.len());
+    let sky: Vec<(stars::Star, [f32; 3])> = stars::catalogue()
+        .map(|s| {
+            let ((sr, cr), (sd, cd)) = (s.ra.sin_cos(), s.dec.sin_cos());
+            (s, [cd * cr, cd * sr, sd])
+        })
+        .collect();
+    let (mut apart, mut turned) = (0.0f32, 0.0f32);
+    for (&(_, cell), out) in held.iter().zip(out.chunks_exact(5)) {
+        let out: Vec<f32> = out.iter().map(|&w| f32::from_bits(w)).collect();
+        assert!(out.iter().all(|x| x.is_finite()), "no star at {out:?}");
+        let nearest = sky
+            .iter()
+            .filter(|(s, _)| (s.magnitude - stars::map_magnitude(cell[2])).abs() < 0.04)
+            .map(|(_, d)| (0..3).map(|k| (d[k] - out[k]).powi(2)).sum::<f32>().sqrt())
+            .fold(f32::INFINITY, f32::min);
+        apart = apart.max(nearest);
+        turned = turned.max(out[3].abs()).max(out[4].abs());
+    }
+    println!(
+        "stars: {} cells, at most {apart:e} from a star, {turned:e} cells after the way back",
+        held.len()
+    );
+
+    // Rain: the light it takes away, for the size of its drops (0.05 mm at least), and the rows of the table of the rainbow
+    let rates = inputs(37, N, &[(0.1, 60.0)]);
+    let mut input: Vec<f32> = rates.iter().map(|&r| rainbow::drop_size(r)).collect();
+    let mut want: Vec<f32> = rates
+        .iter()
+        .map(|r| aerial::RAIN_K * r.powf(aerial::RAIN_POWER))
+        .collect();
+    (input[0], want[0]) = (0.01, aerial::RAIN_K * (0.05 / rainbow::DROP_K).powi(3));
+    let rain = compare(
+        "rain",
+        &g.run(&library, "put(i, curtain(f(i)));", &bits(&input), N, N),
+        &want,
+    );
+    let rows: Vec<f32> = (0..rainbow::GLOW_ROWS).map(|i| i as f32).collect();
+    let input: Vec<f32> = rows
+        .iter()
+        .map(|i| rainbow::GLOW_FROM + rainbow::GLOW_STEP * i)
+        .collect();
+    let body = "let r = bow(f(i)); put(i, mix(r.x, r.y, r.z));";
+    let bow = compare(
+        "rows of the rainbow",
+        &g.run(&library, body, &bits(&input), rows.len(), rows.len()),
+        &rows,
+    );
+    // Single values: the colour of the sky by moonlight, the Earth and the middle clouds, the magnitudes and colours of the
+    // map of stars, outside the table of the rainbow, and virga: below the ground, there, at half the height
+    // of the cloud, at the cloud, above it, and between them
+    let hue = night_sky::moon_sky_hue().to_array();
+    let earth = [clouds::EARTH_RADIUS / 1000.0, clouds::HEIGHTS[1] / 1000.0];
+    let map = [stars::MAP_FAINT, stars::MAP_BRIGHT, stars::MAP_BLUE, stars::MAP_RED];
+    let end = rainbow::GLOW_FROM + rainbow::GLOW_STEP * (rainbow::GLOW_ROWS - 1) as f32;
+    let want: Vec<f32> = [&hue[..], &earth, &map, &[-1.0, -1.0, 0.2, 0.2, 0.4, 0.6, 0.8, 1.0, 1.0]].concat();
+    let body = "let h = hue(); let e = earth(); let m = map(); let v = vec2(0.2, 0.6);
+    put(0u, h.x); put(1u, h.y); put(2u, h.z); put(3u, e.x); put(4u, e.y);
+    put(5u, m.x); put(6u, m.y); put(7u, m.z); put(8u, m.w);
+    put(9u, bow(f(0u)).z); put(10u, bow(f(1u)).z);
+    for (var k = 0u; k < 7u; k++) { put(11u + k, left(f(2u + k), v)); }";
+    let input = [rainbow::GLOW_FROM - 0.1, end + 0.1, -0.5, 0.0, 0.25, 0.5, 0.75, 1.0, 1.5];
+    let single = compare(
+        "single values",
+        &g.run(&library, body, &bits(&input), 1, want.len()),
+        &want,
+    );
+
+    // The lit part of the moon
+    let radius = 0.1f32;
+    let input = inputs(36, N, &[(-1.0, 1.0), (-1.0, 1.0), (0.0, 1.0)]);
+    let items: Vec<f32> = input
+        .chunks_exact(3)
+        .flat_map(|c| {
+            [
+                c[0] * radius,
+                c[1] * radius,
+                (1.0 - (c[0].powi(2) + c[1].powi(2)) * radius * radius).sqrt(),
+                c[2],
+            ]
+        })
+        .collect();
+    let body = "put(i, moon(vec3(f(4u*i), f(4u*i+1u), f(4u*i+2u)), 0.1, f(4u*i+3u)));";
+    let (mut lit, mut dark) = (0, 0);
+    for (c, out) in input.chunks_exact(3).zip(g.run(&library, body, &bits(&items), N, N)) {
+        let (from, to) = moon_shape::lit(c[2], c[1]);
+        // Not where the edges are softened
+        let near = [c[0] - from, c[0] - to, c[0].hypot(c[1]) - 1.0]
+            .iter()
+            .any(|d| d.abs() < 0.03);
+        if near {
+            continue;
+        }
+        assert!(f32::from_bits(out).is_finite(), "no moon at {c:?}");
+        let want = c[0].hypot(c[1]) < 1.0 && from < c[0] && c[0] < to;
+        assert_eq!(f32::from_bits(out) > 0.5, want, "the moon at {c:?}");
+        if want { lit += 1 } else { dark += 1 }
+    }
+    println!("moon: {lit} points lit, {dark} not");
+    assert!(lit > 0 && dark > 0);
+
+    let differ: Vec<&str> = [
+        ("twilight", twilight, 2e-3),
+        // Magnitudes, 38 times the air above. The largest is at the half degree below the horizon where both stop
+        ("dimmed stars", dimmed, 1e-2),
+        ("corona", rings, 1e-5),
+        ("water mirror", mirror, 1e-4),
+        ("water mirror, flat", along, 1e-6),
+        ("rain", rain, 1e-5),
+        ("rows of the rainbow", bow, 0.0),
+        // The colour of the sky by moonlight has 4 digits in the shader
+        ("single values", single, 6e-5),
+        // The map has steps of 1/256 of a cell: 2.4e-5 radians
+        ("places of stars", apart, 5e-5),
+        ("way back of stars", turned, 5e-2),
+    ]
+    .into_iter()
+    .filter(|&(_, off, most)| off > most)
+    .map(|(name, ..)| name)
+    .collect();
+    assert!(differ.is_empty(), "the sky differs: {differ:?}");
 }
 
 /// Reads channel `channel` of `texture` (`side` x `side`, half precision, `channels` per pixel).

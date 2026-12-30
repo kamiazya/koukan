@@ -738,6 +738,7 @@ dependencies = [
  "koukan-nature",
  "koukan-util",
  "pollster",
+ "wesl",
  "wgpu",
 ]
 
