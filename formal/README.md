@@ -1,8 +1,8 @@
 # A proof about the surface of water
 
-A Lean project of its own. It says what one step of the water is, proves that the surface can never rise above a height that
-its first two states set, and calculates a few steps with exact fractions, so that the tests of the Rust code have answers to
-compare with that do not come from the Rust code. **You do not need it to use, build or test koukan.**
+A Lean project of its own. It says what one step of the water is, proves that the surface, left alone, can never rise above a
+height that its first two states set, and calculates a few steps with exact fractions, so that the tests of the Rust
+code have answers to compare with that do not come from the Rust code. **You do not need it to use, build or test koukan.**
 
 | | Here | In Rust | Compared by (`crates/koukan-nature/tests/water_model.rs`) |
 |---|---|---|---|
@@ -17,14 +17,15 @@ example less under a leaf and 0 at a wall.
 - What a step takes from the energy, exactly (`energy_step`). It is never less than 0 if no factor is above 1.
 - The energy is at least `(1 - most) / 2` times the squares of the heights, where `most` is the largest factor (`energy_lower`).
 - So no height ever has a square above `2 / (1 - most)` times the energy at the start (`bounded`). The bound is far above the
-  heights that occur: in the random pools of the test they reached 4% of it.
+  heights that occur: in the random pools of the test they reached 4% of the height that it allows.
 
 They ask that
 
 - there is **no water on the border** of the grid, and none where the factor is 0 (`Dry`). A step does not write the border.
   `GridWater::poke` can put water there when a drop falls next to it, and then these theorems say nothing
   ([such a drop never comes to rest](https://github.com/kamiazya/koukan/issues/157));
-- the factors stay the same. After leaves or walls have moved, the bound starts again from the heights at that time;
+- nothing else changes the water, and the factors stay the same. After a drop, or after leaves have moved, the bound starts
+  again from the heights at that time. Where a wall comes down on water, it does so two steps later, when that water is gone;
 - every other factor is above 0, and none is above `most`. With `most` = 1, the bound is empty.
 
 The proofs use the axioms of Lean's own logic (`propext`, `Classical.choice`, `Quot.sound`) and nothing else
@@ -33,8 +34,8 @@ again, since a proof can be built without the check of the kernel, and shows no 
 
 ## Tested, not proved
 
-That the Rust does what the definitions say. The tests compare 16 steps of four small pools, in which `f32` rounds nothing,
-and follow the energy of 300 random pools for 300 steps each.
+That the Rust does what the definitions say. The tests compare 4 steps of each of four small pools, in which `f32` rounds
+nothing, and follow the energy of 300 random pools for 300 steps each.
 
 ## Not covered
 

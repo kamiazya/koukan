@@ -191,7 +191,8 @@ theorem IsStep.dry {n : Nat} {keep a b c : Nat → Nat → α} (h : IsStep n kee
     grind
   · rw [(h i j).2 hi, hc i j (.inl hi)]
 
-/-- **The water stays below a height that its first two states set, for ever**, however the damping differs from cell to cell. -/
+/-- **Left alone, the water stays below a height that its first two states set, for ever**, however the damping
+differs from cell to cell. -/
 theorem bounded {n : Nat} {keep : Nat → Nat → α} {most : α} {u : Nat → Nat → Nat → α} (h1 : most ≤ 1)
     (hk : ∀ i j, keep i j ≠ 0 → 0 < keep i j ∧ keep i j ≤ most) (h0 : Dry n keep (u 0)) (hu : Dry n keep (u 1))
     (step : ∀ t, IsStep n keep (u (t + 2)) (u (t + 1)) (u t)) (t : Nat) {i j : Nat} (hi : i < n) (hj : j < n) :
