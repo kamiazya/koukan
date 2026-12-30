@@ -141,7 +141,7 @@ gpu_controls=(
     "gpu-star-grid|$K/stars.wgsl|s/atan2(eq.y, eq.x)/atan2(-eq.y, eq.x)/|$SKY|the sky differs: [\"way back of stars\"]"
     "gpu-star-dir|$K/stars.wgsl|s/let polar = p.y/let polar = 0.999 * p.y/|$SKY|the sky differs: [\"places of stars\", \"way back of stars\"]"
     "gpu-corona-place|$K/corona.wgsl|s/LAMBDA: f32 = 0.55/LAMBDA: f32 = 0.56/|$SKY|the sky differs: [\"corona\"]"
-    "gpu-mirror-fast|$K/reflection.wgsl|s/(c \* (g - c) + 1.0)/(c * (g - c) + 1.01)/|$SKY|the sky differs: [\"water mirror\"]"
+    "gpu-mirror-fast|$K/reflection.wgsl|s/(c \* (g - c) + 1.0)/(c * (g - c) + 1.01)/|$SKY|the sky differs: [\"water mirror\", \"water mirror, flat\"]"
     "gpu-mirror-total|$K/reflection.wgsl|s/if sin_t2 >= 1.0/if sin_t2 >= 9.0/|$SKY|light leaves the water at a flat angle"
     "gpu-rain-drops|$K/rain.wgsl|s/DROP_K: f32 = 0.89/DROP_K: f32 = 0.9/|$SKY|the sky differs: [\"rain\"]"
     "gpu-rain-virga|$K/rain.wgsl|s/mix(virga.x, virga.y, t)/mix(virga.y, virga.x, t)/|$SKY|the sky differs: [\"single values\"]"
