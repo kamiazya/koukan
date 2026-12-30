@@ -900,13 +900,14 @@ fn moon(d: vec3<f32>, r: f32, a: f32) -> f32 { return moon_disc(d, vec4(0.0, 0.0
         held.len()
     );
 
-    // Rain: the light it takes away, for the size of its drops, and the rows of the table of the rainbow
+    // Rain: the light it takes away, for the size of its drops (0.05 mm at least), and the rows of the table of the rainbow
     let rates = inputs(37, N, &[(0.1, 60.0)]);
-    let input: Vec<f32> = rates.iter().map(|&r| rainbow::drop_size(r)).collect();
-    let want: Vec<f32> = rates
+    let mut input: Vec<f32> = rates.iter().map(|&r| rainbow::drop_size(r)).collect();
+    let mut want: Vec<f32> = rates
         .iter()
         .map(|r| aerial::RAIN_K * r.powf(aerial::RAIN_POWER))
         .collect();
+    (input[0], want[0]) = (0.01, aerial::RAIN_K * (0.05 / rainbow::DROP_K).powi(3));
     let rain = compare(
         "rain",
         &g.run(&library, "put(i, curtain(f(i)));", &bits(&input), N, N),
@@ -924,20 +925,19 @@ fn moon(d: vec3<f32>, r: f32, a: f32) -> f32 { return moon_disc(d, vec4(0.0, 0.0
         &rows,
     );
     // Single values: the colour of the sky by moonlight, the Earth and the middle clouds, the magnitudes and colours of the
-    // map of stars, the smallest drops, outside the table of the rainbow, and virga: below the ground, there, at half the height
+    // map of stars, outside the table of the rainbow, and virga: below the ground, there, at half the height
     // of the cloud, at the cloud, above it, and between them
     let hue = night_sky::moon_sky_hue().to_array();
     let earth = [clouds::EARTH_RADIUS / 1000.0, clouds::HEIGHTS[1] / 1000.0];
     let map = [stars::MAP_FAINT, stars::MAP_BRIGHT, stars::MAP_BLUE, stars::MAP_RED];
-    let smallest = aerial::RAIN_K * (0.05 / rainbow::DROP_K).powi(3);
     let end = rainbow::GLOW_FROM + rainbow::GLOW_STEP * (rainbow::GLOW_ROWS - 1) as f32;
-    let want: Vec<f32> = [&hue[..], &earth, &map, &[smallest, -1.0, -1.0, 0.2, 0.2, 0.4, 0.6, 0.8, 1.0, 1.0]].concat();
+    let want: Vec<f32> = [&hue[..], &earth, &map, &[-1.0, -1.0, 0.2, 0.2, 0.4, 0.6, 0.8, 1.0, 1.0]].concat();
     let body = "let h = hue(); let e = earth(); let m = map(); let v = vec2(0.2, 0.6);
     put(0u, h.x); put(1u, h.y); put(2u, h.z); put(3u, e.x); put(4u, e.y);
-    put(5u, m.x); put(6u, m.y); put(7u, m.z); put(8u, m.w); put(9u, curtain(f(0u)));
-    put(10u, bow(f(1u)).z); put(11u, bow(f(2u)).z);
-    for (var k = 0u; k < 7u; k++) { put(12u + k, left(f(3u + k), v)); }";
-    let input = [0.01, rainbow::GLOW_FROM - 0.1, end + 0.1, -0.5, 0.0, 0.25, 0.5, 0.75, 1.0, 1.5];
+    put(5u, m.x); put(6u, m.y); put(7u, m.z); put(8u, m.w);
+    put(9u, bow(f(0u)).z); put(10u, bow(f(1u)).z);
+    for (var k = 0u; k < 7u; k++) { put(11u + k, left(f(2u + k), v)); }";
+    let input = [rainbow::GLOW_FROM - 0.1, end + 0.1, -0.5, 0.0, 0.25, 0.5, 0.75, 1.0, 1.5];
     let single = compare(
         "single values",
         &g.run(&library, body, &bits(&input), 1, want.len()),
