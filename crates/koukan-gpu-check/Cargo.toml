@@ -11,7 +11,7 @@ description = "Not a library: runs the WGSL of the koukan crates on a GPU (wgpu,
 # GPU tests of koukan up to commit edc6370.
 [dev-dependencies]
 koukan-util = { path = "../koukan-util", features = ["rng"] }
-koukan-nature = { path = "../koukan-nature", features = ["sky", "water"] }
+koukan-nature = { path = "../koukan-nature", features = ["sky", "water", "gpu"] }
 koukan-art = { path = "../koukan-art" }
 kasane.workspace = true
 wgpu = { version = "=30.0.2", default-features = false, features = ["std", "parking_lot", "vulkan", "wgsl"] }

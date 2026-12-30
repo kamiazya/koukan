@@ -86,6 +86,8 @@ cpu_controls=(
 UG=crates/koukan-util/shaders NG=crates/koukan-nature/shaders/plain AG=crates/koukan-art/shaders
 B=crates/koukan-art/build.rs
 ART=art_agrees_within_the_measured_tolerances
+W=crates/koukan-nature/src/water/gpu
+ENTERS=light_enters_the_water_by_the_laws_of_snell_and_fresnel
 
 # name | file | sed expression | the test that must fail | the text its failure must contain
 gpu_controls=(
@@ -110,6 +112,17 @@ gpu_controls=(
     "gpu-pond-floor|$AG/pond.wgsl|s/select(0.001, pond.y/select(pond.y, pond.y/|$ART|beyond the tolerance: [\"pond floor\"]"
     "gpu-pigment-km-ks|$AG/wesl/pigment_mix.wgsl|s/(2.0 \* c)/(2.01 * c)/|$ART|beyond the tolerance: [\"pigment\"]"
     "gpu-pigment-body-floor|$AG/wesl/pigment_mix.wgsl|/^public fn pg_body(/,/^}/s/1e-4/2e-4/|$ART|beyond the tolerance: [\"pigment body floor\"]"
+    "gpu-grid-back|$N/water/water.wgsl|s/- p.back \* before/- before/|water_grid_follows_the_cpu|the water grid differs: fine"
+    "gpu-grid-corners|$N/water/water.wgsl|s/p.square == 1u/p.square == 2u/|water_grid_follows_the_cpu|the water grid differs: fine"
+    "gpu-grid-poke|$N/water/water.wgsl|s/(2.0 \* s.w \* s.w)/(2.01 * s.w * s.w)/|water_grid_follows_the_cpu|the water grid differs: device"
+    "gpu-grid-runs|$W.rs|s/            from = to;//|water_grid_follows_the_cpu|the water grid differs: device"
+    "gpu-floor-snell|$W/floor_light.wgsl|s/- sqrt(k)) \* n/- k) * n/|$ENTERS|differs: floor light"
+    "gpu-floor-fresnel|$W/floor_light.wgsl|s/0.5 \* (rs + rp)/rs/|$ENTERS|differs: floor light"
+    "gpu-sea-fresnel|$W/sea_light.wgsl|s/0.5 \* (rs + rp)/rs/|$ENTERS|differs: sea light"
+    "gpu-refract-rust|$W/floor_light.rs|s/- k.sqrt()) \* n/- k) * n/|$ENTERS|differs: refract"
+    "gpu-floor-depth|$W/floor_light.wgsl|s/ \* light.toward.w;/;/|light_on_the_bottom_is_that_of_a_lens|differs: flat, low sun"
+    "gpu-floor-lean|$W/floor_light.wgsl|s/vec3(-s.x, 1.0, -s.y)/vec3(s.x, 1.0, s.y)/|light_on_the_bottom_is_that_of_a_lens|differs: hill"
+    "gpu-sea-area|$W/sea_light.wgsl|s/placed_area \/ max/0.9 * placed_area \/ max/|light_on_the_sea_floor_keeps_its_sum|differs: still"
 )
 
 copy=target/negative/copy
