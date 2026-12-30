@@ -45,8 +45,10 @@ the surface comes to rest, and whether the waves look like those of water. Other
 
 ## Working on it
 
-With [elan](https://github.com/leanprover/elan), `bash formal/check.sh` checks everything here in seconds. After a change of
-the model, write the file for the Rust tests again:
+With [elan](https://github.com/leanprover/elan), `bash formal/check.sh` checks everything here in seconds. The workflow
+`.github/workflows/formal.yml` runs it when something here or the file for the Rust tests changes. It is not a required check.
+
+After a change of the model, write the file for the Rust tests again:
 
 ```sh
 bash formal/generate.sh > crates/koukan-nature/tests/water-model.txt

@@ -1,0 +1,49 @@
+name: formal
+
+# The proofs in formal/ (Lean): formal/check.sh builds them, looks at what they rest on, checks them once more with
+# leanchecker, and compares the file that the Rust tests read. It is not a required check, and reports only when one of the
+# files it reads has changed: a change of the Rust alone cannot make it fail. The Rust tests compare the Rust with that file.
+on:
+  pull_request:
+    paths: [formal/**, crates/koukan-nature/tests/water-model.txt, .github/workflows/formal.yml]
+  push:
+    branches: [main]
+    paths: [formal/**, crates/koukan-nature/tests/water-model.txt, .github/workflows/formal.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # As in ci.yml: a new push to a pull request cancels the run of the old commit, and nothing else is cancelled
+  group: formal-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  formal:
+    name: formal (the proofs, not required)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # elan installs the version of Lean that formal/lean-toolchain names. No cache: this runs seldom, and Lean would fill a
+      # third of the space that the caches of a repository have
+      - name: Install elan
+        env:
+          ELAN_VERSION: v4.4.0
+          ELAN_SHA256: 0e8250aa2be86c7af929ade68db617af9edc8b9ccf6eaf5ece228250d0d032e2
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL --retry 3 -o elan.tar.gz \
+            "https://github.com/leanprover/elan/releases/download/$ELAN_VERSION/elan-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$ELAN_SHA256  elan.tar.gz" | sha256sum -c -
+          tar xzf elan.tar.gz
+          ./elan-init -y --no-modify-path --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Install Lean
+        working-directory: formal
+        run: lean --version
+      - name: Check the proofs
+        run: /usr/bin/time -f "%e s, at most %M KiB in one process" -o "$GITHUB_STEP_SUMMARY" bash formal/check.sh
