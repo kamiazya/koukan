@@ -32,13 +32,23 @@ fn files(folder: &str) -> Vec<(String, String)> {
     found
 }
 
-/// Links each module of the package in `folder` as the root, keeping what nothing calls.
-fn package(folder: &str, count: usize) {
-    let modules = files(folder);
+/// The modules of a package: name and text.
+#[cfg(all(feature = "wesl", feature = "sky"))]
+fn held(package: &wesl_core::StaticPackage) -> Vec<(String, String)> {
+    let modules = package.root.submodules.iter();
+    let mut held: Vec<_> = modules
+        .map(|module| (module.name.to_string(), module.source.to_string()))
+        .collect();
+    held.sort();
+    held
+}
+
+/// Links each module of the package `folder` as the root, keeping what nothing calls.
+fn package(folder: &str, modules: &[(String, String)], count: usize) {
     assert_eq!(modules.len(), count, "{folder}");
-    for (root, _) in &modules {
+    for (root, _) in modules {
         let mut resolver = VirtualResolver::new();
-        for (name, text) in &modules {
+        for (name, text) in modules {
             resolver.add_module(
                 format!("package::{name}").parse().unwrap(),
                 Cow::Borrowed(text.as_str()),
@@ -59,33 +69,61 @@ fn package(folder: &str, count: usize) {
     }
 }
 
-/// The package that users get holds every file of its folder, and nothing else.
+/// The package that users get holds every file of its folder, and nothing else. In the sky, the function of `kasane`
+/// takes the place of its import, with the name that the import gives it.
 #[cfg(all(feature = "wesl", feature = "sky", feature = "water"))]
 #[test]
 fn the_packages_hold_every_file() {
-    for (package, folder) in [
-        (&koukan_nature::koukan_sky::PACKAGE, "shaders/sky"),
-        (&koukan_nature::koukan_water::PACKAGE, "shaders/water"),
+    let mut sky = files("shaders/sky");
+    for (module, text) in &mut sky {
+        let import = format!("import kasane::color::{{luma as {module}_luma}};\n");
+        if text.contains(&import) {
+            let luma = kasane::wgsl::LUMA.replace("fn luma(", &format!("fn {module}_luma("));
+            *text = text.replace(&import, "") + "\n" + &luma;
+        }
+    }
+    for (package, files) in [
+        (&koukan_nature::koukan_sky::PACKAGE, sky),
+        (&koukan_nature::koukan_water::PACKAGE, files("shaders/water")),
     ] {
-        let mut held: Vec<(String, String)> = package
-            .root
-            .submodules
-            .iter()
-            .map(|module| (module.name.to_string(), module.source.to_string()))
-            .collect();
-        held.sort();
-        assert!(held == files(folder), "{folder}");
+        assert!(held(package) == files, "{}", package.root.name);
+    }
+}
+
+/// Without the package of `kasane`.
+#[cfg(all(feature = "wesl", feature = "sky"))]
+#[test]
+fn every_sky_module_links_and_validates() {
+    package("sky", &held(&koukan_nature::koukan_sky::PACKAGE), 19);
+}
+
+/// The two modules with a function of `kasane` link next to a `luma` of the program, also with the names left as they are.
+#[cfg(all(feature = "wesl", feature = "sky"))]
+#[test]
+fn the_luminance_has_a_name_of_its_own_in_each_module() {
+    let main = "import package::adapt::{adapted};
+import package::moon_sky::{moon_sky};
+fn luma(c: vec3<f32>) -> f32 { return c.y; }
+fn both(c: vec3<f32>) -> f32 { return luma(adapted(c) + moon_sky(c, c, 2.0, 1.0)); }";
+    for mangler in [ManglerKind::None, ManglerKind::Escape] {
+        let mut resolver = VirtualResolver::new();
+        resolver.add_module("package::main".parse().unwrap(), main.into());
+        for (name, text) in held(&koukan_nature::koukan_sky::PACKAGE) {
+            resolver.add_module(format!("package::{name}").parse().unwrap(), text.into());
+        }
+        let options = CompileOptions {
+            mangler,
+            strip: false,
+            ..CompileOptions::default()
+        };
+        let linked = Compiler::new(options).with_resolver(resolver).compile("main");
+        validate("main", &linked.unwrap_or_else(|e| panic!("{e}")).syntax.to_string());
     }
 }
 
 #[test]
-fn every_sky_module_links_and_validates() {
-    package("shaders/sky", 19);
-}
-
-#[test]
 fn every_water_module_links_and_validates() {
-    package("shaders/water", 1);
+    package("water", &files("shaders/water"), 1);
 }
 
 #[test]

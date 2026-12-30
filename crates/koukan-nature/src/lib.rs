@@ -36,10 +36,10 @@ pub mod water;
 #[cfg(feature = "wind")]
 pub mod wind;
 
-/// A WESL package: one module for each named file of a folder under `shaders`.
+/// A WESL package: one module for each named file of a folder.
 #[cfg(all(feature = "wesl", any(feature = "sky", feature = "water")))]
 macro_rules! wesl_package {
-    ($package:ident, $folder:literal, $($module:ident)+) => {
+    ($package:ident, $folder:expr,$($module:ident)+) => {
         pub mod $package {
             use wesl_core::{StaticPackage, StaticPackageModule};
 
@@ -60,7 +60,7 @@ macro_rules! wesl_package {
 
                 pub static MODULE: StaticPackageModule = StaticPackageModule {
                     name: stringify!($module),
-                    source: include_str!(concat!("../shaders/", $folder, "/", stringify!($module), ".wgsl")),
+                    source: include_str!(concat!($folder, "/", stringify!($module), ".wgsl")),
                     submodules: &[],
                 };
             })+
@@ -74,9 +74,9 @@ macro_rules! wesl_package {
 #[cfg(all(feature = "wesl", feature = "sky"))]
 wesl_package!(
     koukan_sky,
-    "sky",
+    concat!(env!("OUT_DIR"), "/sky"), // from shaders/sky, by build.rs
     adapt altocumulus cirrus clear cloud_light corona cumulus low_cloud moon_disc moon_sky noise ozone rain rainbow
     reflection shell stars twilight veil
 );
 #[cfg(all(feature = "wesl", feature = "water"))]
-wesl_package!(koukan_water, "water", caustic_waves);
+wesl_package!(koukan_water, "../shaders/water", caustic_waves);

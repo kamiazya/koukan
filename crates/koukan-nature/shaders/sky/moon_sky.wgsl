@@ -1,4 +1,5 @@
 // Color of the moonlit sky (WESL module `koukan_sky::moon_sky`).
+import kasane::color::{luma as moon_sky_luma};
 import package::clear::{dome_clear};
 
 // Moonlight is scattered by the air as sunlight is (Rayleigh scattering). The brightness
@@ -19,7 +20,7 @@ public fn moon_sky(dir: vec3<f32>, moon: vec3<f32>, turbidity: f32, strength: f3
     // otherwise brighten the whole sky when the moon is high. Only the brightness comes from the
     // day sky formula, because its color turns white near the light source. The glow around the
     // moon is not included.
-    let lum = max(dot(dome_clear(d, up, turbidity), vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+    let lum = max(moon_sky_luma(dome_clear(d, up, turbidity)), 1e-4);
     return MOON_SKY_HUE * (MOON_SKY_KNEE * tanh(lum / MOON_SKY_KNEE)) * strength;
 }
 // Color of the moonlit sky, scaled to luminance 1: the day sky (0.3, 0.55, 0.95) × MOONLIGHT_TINT.

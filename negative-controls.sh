@@ -83,7 +83,7 @@ cpu_controls=(
     "css-oklab|$T/css_color_4.rs|s/0.7936177747023054/0.7936277747023054/|koukan-art|css_color_4|oklab_and_luminance_agree_with_css_color_4"
     "css-oklab-back|$T/css_color_4.rs|s/a: want\[1\],/a: want[1] * 1.000_01,/|koukan-art|css_color_4|oklab_and_luminance_agree_with_css_color_4"
     "css-luminance|$T/css_color_4.rs|s/luminance().0 - xyz\[1\]/luminance().0 - xyz[1] - 0.001 * c[1]/|koukan-art|css_color_4|oklab_and_luminance_agree_with_css_color_4"
-    "color-digits|$K/adapt.wgsl|s/0.7152/0.7153/|koukan-art|constants|every_copy_of_a_formula_has_the_same_digits"
+    "color-digits|$K/adapt.wgsl|s/adapt_luma(c)/dot(c, vec3(0.2126, 0.7153, 0.0722))/|koukan-art|constants|every_copy_of_a_formula_has_the_same_digits"
     "color-new-copy|$N/water.rs|$ a const WEIGHT: f32 = 0.715_2;|koukan-art|constants|every_copy_of_a_formula_has_the_same_digits"
     "color-digits-xyz|$K/clear.wgsl|s/1.0570/1.0571/|koukan-art|constants|every_copy_of_a_formula_has_the_same_digits"
     "color-digits-source|$T/constants.rs|s/0.215_803_757_3/0.215_803_757_4/|koukan-art|constants|every_copy_of_a_formula_has_the_same_digits"
