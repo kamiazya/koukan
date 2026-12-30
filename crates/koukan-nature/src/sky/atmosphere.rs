@@ -679,6 +679,25 @@ impl Atmosphere {
 impl SkyView {
     /// Sky color at `elevation` (degrees) and azimuth `delta_az` from the sun (degrees), relative to the reference
     /// luminance at `REFERENCE_ELEVATION`. Uses bilinear interpolation, like a linearly filtered texture.
+    ///
+    /// This is a ratio, not a brightness: 1 is the luminance of the reference point, by day and by night. Multiply by
+    /// `reference` for the radiance, in the units of [`Atmosphere::radiance`], for example to compare two times of the day:
+    ///
+    /// ```
+    /// use koukan_nature::sky::{aerial::visibility_km, atmosphere::{Atmosphere, SkyView}};
+    /// use koukan_util::units::{Degrees, Share};
+    ///
+    /// let air = Atmosphere::new(visibility_km(Share::new(0.2), None));
+    /// let (up, aside) = (Degrees(30.0), Degrees(90.0));
+    /// let [day, dusk] = [40.0, -4.0].map(|sun| air.sky_view(Degrees(sun), None));
+    /// let green = |view: &SkyView| view.at(up, aside).g * view.reference;
+    /// // The sky at dusk is far darker, but the ratios alone do not show it
+    /// assert!(green(&dusk) < 0.05 * green(&day));
+    /// assert!(dusk.at(up, aside).g > 0.5 * day.at(up, aside).g);
+    /// // The table follows the direct calculation, here to about 0.1%
+    /// let direct = air.radiance(up, aside, Degrees(40.0)).g + air.night_glow(up).g;
+    /// assert!((green(&day) / direct - 1.0).abs() < 0.02);
+    /// ```
     #[must_use]
     pub fn at(&self, elevation: Degrees, delta_az: Degrees) -> Rgb {
         let (u, v) = view_uv(elevation, delta_az);
