@@ -7,14 +7,15 @@
 //!   infinity, so the inputs are in the formulas' ranges and the results are compared within a
 //!   tolerance, the largest difference measured on Mesa lavapipe rounded up (printed by each
 //!   test). A tolerance is a measurement on one driver, not a bound for other GPUs.
-//! * The passes of the feature `gpu` of koukan-nature (the water grid, and the light on the bottom): run as a user
-//!   runs them. The grid is compared with the CPU, and the light with formulas written here from textbooks.
+//! * The passes of the feature `gpu` of koukan-nature (the water grid, and the light on the bottom): run as a
+//!   whole. The grid is compared with the CPU, and the light with formulas written here from textbooks.
 //!
 //! Each test prints the adapter. Run with `--release`; the water step takes about a minute on
 //! lavapipe.
 #![expect(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
     clippy::many_single_char_names,
     reason = "64-bit values split into words; small counts as f32; the short names of the WGSL bodies"
 )]
@@ -864,6 +865,26 @@ fn function<'a>(shader: &'a str, name: &str) -> &'a str {
     &shader[from..from + shader[from..].find("\n}").expect("it ends") + 2]
 }
 
+/// The light with direction `d` after it enters the water through a face with the normal `n`: its direction, and the
+/// share that is not reflected. The lengths of `d` and `n` do not matter.
+fn enter(d: [f64; 3], n: [f64; 3]) -> ([f64; 3], f64) {
+    let unit = |v: [f64; 3]| v.map(|c| c / v.iter().map(|c| c * c).sum::<f64>().sqrt());
+    let (d, n) = (unit(d), unit(n));
+    let cos = -(d[0] * n[0] + d[1] * n[1] + d[2] * n[2]);
+    // Snell: the part of the ray along the face is divided by the index, and the rest goes into the water
+    let along = [0, 1, 2].map(|k| (d[k] + cos * n[k]) / f64::from(koukan_nature::water::gpu::floor_light::WATER_IOR));
+    let sin2 = along.iter().map(|c| c * c).sum::<f64>();
+    let inside = [0, 1, 2].map(|k| along[k] - (1.0 - sin2).sqrt() * n[k]);
+    // Fresnel, in the form with the two angles
+    let (i, t) = (cos.min(1.0).acos(), sin2.sqrt().asin());
+    let reflected = if i < 1e-3 {
+        (0.333f64 / 2.333).powi(2)
+    } else {
+        0.5 * (((i - t).sin() / (i + t).sin()).powi(2) + ((i - t).tan() / (i + t).tan()).powi(2))
+    };
+    (inside, 1.0 - reflected)
+}
+
 #[test]
 fn light_enters_the_water_by_the_laws_of_snell_and_fresnel() {
     use koukan_nature::water::gpu::{floor_light, sea_light};
@@ -884,25 +905,10 @@ fn light_enters_the_water_by_the_laws_of_snell_and_fresnel() {
     }
     let mut want = Vec::new();
     for v in x.chunks_exact(6) {
-        // The lengths are 1 only as far as f32 goes
-        let unit = |v: &[f32]| {
-            let l = v.iter().map(|&c| f64::from(c).powi(2)).sum::<f64>().sqrt();
-            [0, 1, 2].map(|k| f64::from(v[k]) / l)
-        };
-        let (d, n) = (unit(&v[..3]), unit(&v[3..]));
-        let cos = -(d[0] * n[0] + d[1] * n[1] + d[2] * n[2]);
-        // Snell: the part of the ray along the face is divided by the index, and the rest goes into the water
-        let along = [0, 1, 2].map(|k| (d[k] + cos * n[k]) / f64::from(floor_light::WATER_IOR));
-        let sin2 = along.iter().map(|c| c * c).sum::<f64>();
-        want.extend([0, 1, 2].map(|k| (along[k] - (1.0 - sin2).sqrt() * n[k]) as f32));
-        // Fresnel, in the form with the two angles
-        let (i, t) = (cos.min(1.0).acos(), sin2.sqrt().asin());
-        let reflected = if i < 1e-3 {
-            (0.333f64 / 2.333).powi(2)
-        } else {
-            0.5 * (((i - t).sin() / (i + t).sin()).powi(2) + ((i - t).tan() / (i + t).tan()).powi(2))
-        };
-        want.push((1.0 - reflected) as f32);
+        let v: Vec<f64> = v.iter().map(|&c| f64::from(c)).collect();
+        let (inside, share) = enter([v[0], v[1], v[2]], [v[3], v[4], v[5]]);
+        want.extend(inside.map(|c| c as f32));
+        want.push(share as f32);
     }
     for (name, shader) in [("floor light", floor_light::SHADER), ("sea light", sea_light::SHADER)] {
         let library = format!(
@@ -936,12 +942,14 @@ fn light_on_the_bottom_is_that_of_a_lens() {
     let g = gpu();
     // A surface shaped like a shallow lens, height = -bend / 2 * r^2, moves the light of a sun overhead toward the
     // axis by (1 - 1 / index) * bend * depth * r. So the bottom is brighter by 1 / (1 - that factor)^2. Flat water
-    // gives 1 everywhere, also under a low sun. The depth is not 1, so that a formula without it is noticed
-    for (name, toward, bend) in [
-        ("flat", [0.0, 1.0, 0.0], 0.0f32),
-        ("flat, low sun", [0.8, 0.3, -0.5], 0.0),
-        ("hill", [0.0, 1.0, 0.0], 0.25),
-        ("hollow", [0.0, 1.0, 0.0], -0.25),
+    // gives 1, also under a low sun. The depth is not 1, so that a formula without it is noticed. A plane gives the same
+    // everywhere, and water that leans lets in another share of the light of a low sun
+    for (name, toward, bend, lean) in [
+        ("flat", [0.0, 1.0, 0.0], 0.0f32, 0.0f32),
+        ("flat, low sun", [0.8, 0.3, -0.5], 0.0, 0.0),
+        ("leaning, low sun", [0.8, 0.3, -0.5], 0.0, 0.015),
+        ("hill", [0.0, 1.0, 0.0], 0.25, 0.0),
+        ("hollow", [0.0, 1.0, 0.0], -0.25, 0.0),
     ] {
         let depth = 1.5;
         let slopes = texture(
@@ -952,7 +960,7 @@ fn light_on_the_bottom_is_that_of_a_lens() {
         );
         let at = |i: u32| -1.0 + (i as f32 + 0.5) * 2.0 / SIDE as f32;
         let values: Vec<u8> = (0..SIDE)
-            .flat_map(|j| (0..SIDE).flat_map(move |i| [-bend * at(i), -bend * at(j)]))
+            .flat_map(|j| (0..SIDE).flat_map(move |i| [lean - bend * at(i), -bend * at(j)]))
             .flat_map(f32::to_le_bytes)
             .collect();
         g.queue.write_texture(
@@ -971,8 +979,11 @@ fn light_on_the_bottom_is_that_of_a_lens() {
             FORMAT,
             wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         );
-        // The middle of the bottom, where the slopes are small. At its edge the light comes from 3.3 cells further out,
-        // inside the 4 cells that the mesh has as a margin
+        let down = toward.map(|c: f32| -f64::from(c));
+        let (still, leaning) = (enter(down, [0.0, 1.0, 0.0]), enter(down, [f64::from(-lean), 1.0, 0.0]));
+        // The bottom that the middle of the surface lights, where the slopes are small. At the edge of the image the
+        // light comes from 3.3 cells further out, inside the 4 cells that the mesh has as a margin
+        let [x, _, z] = leaning.0.map(|c| (c / -leaning.0[1]) as f32 * depth);
         let mesh = FloorMesh::builder()
             .toward(toward.into())
             .depth(depth)
@@ -980,7 +991,7 @@ fn light_on_the_bottom_is_that_of_a_lens() {
             .side(SIDE)
             .stride(4)
             .floor(0.0)
-            .region([0.0, 0.0, 0.25, 0.25])
+            .region([x, z, 0.25, 0.25])
             .build();
         let mut encoder = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
         FloorLightPass::new(&g.device).draw(
@@ -995,7 +1006,7 @@ fn light_on_the_bottom_is_that_of_a_lens() {
         );
         g.queue.submit([encoder.finish()]);
         let light = read_half(&g, &target, SIDE, 1, 0);
-        let want = (1.0 - (1.0 - 1.0 / WATER_IOR) * bend * depth).powi(-2);
+        let want = (leaning.1 / still.1) as f32 / (1.0 - (1.0 - 1.0 / WATER_IOR) * bend * depth).powi(2);
         let (lo, hi) = light
             .iter()
             .fold((f32::INFINITY, 0.0f32), |(lo, hi), &v| (lo.min(v), hi.max(v)));
@@ -1008,15 +1019,29 @@ fn light_on_the_bottom_is_that_of_a_lens() {
 }
 
 #[test]
-fn light_on_the_sea_floor_keeps_its_sum() {
-    use koukan_nature::water::gpu::sea_light::{SeaLightPass, SeaMesh};
+fn light_on_the_sea_floor_is_that_of_its_waves() {
+    use koukan_nature::water::gpu::sea_light::{MESH_FLOOR, SHADER, SeaLightPass, SeaMesh};
     const SIDE: u32 = 512;
+    const TILE: f64 = 4.0;
+    const DEPTH: f64 = 1.5;
+    const CLOCK: f64 = 3.0;
     let g = gpu();
+    // The waves from the text of the shader: cycles per tile along x and z, height times wavenumber squared, phase
+    let table = &SHADER[SHADER.find("CAUSTIC_WAVES = ").expect("the table is there")..];
+    let waves: Vec<Vec<f64>> = table[..table.find(");").expect("it ends")]
+        .split("vec4(")
+        .skip(1)
+        .map(|w| {
+            let numbers = w.split(')').next().unwrap();
+            numbers.split(',').map(|v| v.trim().parse().unwrap()).collect()
+        })
+        .collect();
+    assert_eq!(waves.len(), 14);
     for (name, toward, gain) in [
-        ("still", [0.0, 1.0, 0.0], 0.0),
+        ("still", [0.0f32, 1.0, 0.0], 0.0f32),
         ("still, low sun", [0.8, 0.3, -0.5], 0.0),
         ("rippled", [0.0, 1.0, 0.0], 1.0),
-        ("rippled, low sun", [0.4, 0.8, -0.2], 1.0),
+        ("rippled, low sun", [0.8, 0.5, -0.4], 1.0),
     ] {
         let format = wgpu::TextureFormat::Rgba16Float;
         let target = texture(
@@ -1027,12 +1052,14 @@ fn light_on_the_sea_floor_keeps_its_sum() {
         );
         let mesh = SeaMesh::builder()
             .toward(toward.into())
-            .depth(1.0)
-            .tile(4.0)
+            .depth(DEPTH as f32)
+            .tile(TILE as f32)
             .gain(gain)
-            .clock(3.0)
+            .clock(CLOCK as f32)
             .build();
-        let mut encoder = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        let mut encoder = g
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
         SeaLightPass::new(&g.device, format).draw(
             &g.queue,
             &mut encoder,
@@ -1041,17 +1068,51 @@ fn light_on_the_sea_floor_keeps_its_sum() {
         );
         g.queue.submit([encoder.finish()]);
         let light = read_half(&g, &target, SIDE, 4, 3);
-        let mean = light.iter().sum::<f32>() / light.len() as f32;
-        let (lo, hi) = light
-            .iter()
-            .fold((f32::INFINITY, 0.0f32), |(lo, hi), &v| (lo.min(v), hi.max(v)));
-        println!("{name}: {lo} to {hi}, mean {mean}");
-        // Ripples gather and spread the light of the sun but do not add to it. The limit on small triangles and the
-        // reflection of tilted water take a little away
-        assert!((mean - 1.0).abs() <= 2e-3, "the light on the sea floor differs: {name}");
-        assert!(
-            if gain > 0.0 { hi - lo > 0.1 } else { hi - lo <= 2e-3 },
-            "the ripples of the light differ: {name}"
-        );
+        // The height of the water: waves on deep water under a gravity of 9.81
+        let height = |x: f64, z: f64| -> f64 {
+            waves
+                .iter()
+                .map(|w| {
+                    let (kx, kz) = (w[0] * std::f64::consts::TAU / TILE, w[1] * std::f64::consts::TAU / TILE);
+                    let k = kx.hypot(kz);
+                    let phase = kx * x + kz * z - (9.81 * k).sqrt() * CLOCK + w[3];
+                    f64::from(gain) * w[2] / (k * k) * phase.sin()
+                })
+                .sum()
+        };
+        let down = toward.map(|c| -f64::from(c));
+        let still = enter(down, [0.0, 1.0, 0.0]);
+        // Where the light that enters at a point lands, less the way it goes in still water, and the share that enters
+        let e = 1e-4;
+        let land = |x: f64, z: f64| {
+            let slope = [
+                (height(x + e, z) - height(x - e, z)) / (2.0 * e),
+                (height(x, z + e) - height(x, z - e)) / (2.0 * e),
+            ];
+            let (inside, share) = enter(down, [-slope[0], 1.0, -slope[1]]);
+            let way = |k: usize| DEPTH * (still.0[k] / still.0[1] - inside[k] / inside[1]);
+            ([x + way(0), z + way(2)], share / still.1)
+        };
+        let mut r = Rng::new(29);
+        let (mut off, mut contrast) = (0.0, 0.0);
+        for _ in 0..N {
+            let (x, z) = (f64::from(r.next_f32()) * TILE, f64::from(r.next_f32()) * TILE);
+            let (at, share) = land(x, z);
+            // The area on the bottom that the light of a unit of surface covers
+            let [a, b, c, d] = [land(x + e, z).0, land(x - e, z).0, land(x, z + e).0, land(x, z - e).0];
+            let area = ((a[0] - b[0]) * (c[1] - d[1]) - (a[1] - b[1]) * (c[0] - d[0])) / (4.0 * e * e);
+            assert!(area > 0.3, "{name}: the light crosses, and the sum of several ways is not worked out here");
+            let floor = f64::from(MESH_FLOOR);
+            let want = share * (1.0 + floor) / (area + floor);
+            // x goes to the right in the image and z up, and the image repeats
+            let pixel = |v: f64| ((v.rem_euclid(1.0) * f64::from(SIDE)) as usize).min(SIDE as usize - 1);
+            let got = f64::from(light[pixel(1.0 - at[1] / TILE) * SIDE as usize + pixel(at[0] / TILE)]);
+            off += (got - want).powi(2) / N as f64;
+            contrast += (want - 1.0).powi(2) / N as f64;
+        }
+        let (off, contrast) = (off.sqrt(), contrast.sqrt());
+        println!("{name}: contrast {contrast:.4}, difference {off:.4} (root mean square)");
+        assert!(gain.to_bits() == 0 || contrast > 0.05, "{name}: no ripples");
+        assert!(off <= 1e-3 + 0.2 * contrast, "the light on the sea floor differs: {name}");
     }
 }

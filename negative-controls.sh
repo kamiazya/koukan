@@ -87,6 +87,7 @@ UG=crates/koukan-util/shaders NG=crates/koukan-nature/shaders/plain AG=crates/ko
 B=crates/koukan-art/build.rs
 ART=art_agrees_within_the_measured_tolerances
 W=crates/koukan-nature/src/water/gpu
+WAVES=light_on_the_sea_floor_is_that_of_its_waves
 ENTERS=light_enters_the_water_by_the_laws_of_snell_and_fresnel
 
 # name | file | sed expression | the test that must fail | the text its failure must contain
@@ -121,8 +122,13 @@ gpu_controls=(
     "gpu-sea-fresnel|$W/sea_light.wgsl|s/0.5 \* (rs + rp)/rs/|$ENTERS|differs: sea light"
     "gpu-refract-rust|$W/floor_light.rs|s/- k.sqrt()) \* n/- k) * n/|$ENTERS|differs: refract"
     "gpu-floor-depth|$W/floor_light.wgsl|s/ \* light.toward.w;/;/|light_on_the_bottom_is_that_of_a_lens|differs: flat, low sun"
-    "gpu-floor-lean|$W/floor_light.wgsl|s/vec3(-s.x, 1.0, -s.y)/vec3(s.x, 1.0, s.y)/|light_on_the_bottom_is_that_of_a_lens|differs: hill"
-    "gpu-sea-area|$W/sea_light.wgsl|s/placed_area \/ max/0.9 * placed_area \/ max/|light_on_the_sea_floor_keeps_its_sum|differs: still"
+    "gpu-floor-lean|$W/floor_light.wgsl|s/vec3(-s.x, 1.0, -s.y)/vec3(s.x, 1.0, s.y)/|light_on_the_bottom_is_that_of_a_lens|differs: leaning, low sun"
+    "gpu-sea-area|$W/sea_light.wgsl|s/placed_area \/ max/0.9 * placed_area \/ max/|$WAVES|differs: still"
+    "gpu-floor-gain|$W/floor_light.wgsl|s/ + f) \* i.gain/ + f)/|light_on_the_bottom_is_that_of_a_lens|differs: leaning, low sun"
+    "gpu-sea-depth|$W/sea_light.wgsl|s/1e-4)) \* depth/1e-4))/|$WAVES|differs: rippled"
+    "gpu-sea-clock|$W/sea_light.wgsl|s/- omega/+ omega/|$WAVES|differs: rippled"
+    "gpu-sea-slope|$W/sea_light.wgsl|s/s += k \*/s -= k */|$WAVES|differs: rippled"
+    "gpu-sea-upside-down|$W/sea_light.wgsl|s/uv.y \* 2.0 - 1.0/1.0 - uv.y * 2.0/|$WAVES|differs: rippled"
 )
 
 copy=target/negative/copy

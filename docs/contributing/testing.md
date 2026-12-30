@@ -10,6 +10,9 @@ differs by part:
 - The Rayleigh coefficient, the paint height of a stroke and the stable pigment reflectance: the
   same formula over the real numbers.
 - The WGSL that has a Rust counterpart: the GPU against the CPU.
+- The passes of the feature `gpu` of `koukan-nature`, on the GPU: the water grid against the CPU; the light that waves
+  gather on the bottom against the laws of Snell and Fresnel, a thin lens, and light traced through the same waves. The
+  wakes of swimmers, and the copy of the slopes into the caller's texture, are not compared.
 - The other WGSL and WESL of `koukan-nature`: only that every module links and passes naga's
   validation.
 - The WESL of `koukan-art`: that every module links and passes naga's validation. The brush, marks, colour
@@ -36,7 +39,7 @@ The recorded values are fixed data: a change of a formula that changes them must
 record new ones.
 
 The two `neg-` steps check the tests themselves: `negative-controls.sh` lists small wrong changes
-to the formulas (63 on the CPU, 21 on the GPU), makes each in a copy, runs one named test file (CPU) or
+to the formulas (64 on the CPU, 37 on the GPU), makes each in a copy, runs one named test file (CPU) or
 one named test (GPU), and requires the expected failure. When you add a formula, add such a line.
 
 The `cpu` step runs the tests with all features, and those of each crate of `public-crates.txt` without features, which
