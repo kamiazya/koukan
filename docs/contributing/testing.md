@@ -9,7 +9,7 @@ differs by part:
   this repository had until then).
 - One step of the water grid, also: a model with a proof that the waves stay bounded ([formal/](../../formal/README.md), in Lean).
   It wrote `tests/water-model.txt`, so the tests need no Lean. `bash formal/check.sh` checks the proof and that file, and
-  does need it; CI does not run it.
+  does need it. A workflow of its own runs it when `formal/` or that file changes; it is not a required check.
 - xoshiro128++, SplitMix64 and FNV-1a: published reference values.
 - The Rayleigh coefficient, the paint height of a stroke and the stable pigment reflectance: the
   same formula over the real numbers.
