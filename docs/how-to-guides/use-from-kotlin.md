@@ -74,7 +74,8 @@ fun main() {
 }
 ```
 
-The first call loads the library, and an error of loading comes from there.
+The first call loads the library, and an error of loading comes from there. [How exact a sunrise is, and how to check
+it](check-the-sun.md).
 
 ## Use files that you wrote yourself
 

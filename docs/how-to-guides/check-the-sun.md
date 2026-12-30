@@ -1,0 +1,96 @@
+# Check the place of the sun, or a sunrise, yourself
+
+You have an elevation from `sky::sun`, or a sunrise from `sky::almanac` (`almanac` in Kotlin), and want to know how it is
+calculated, how exact it is, and how to find out without trusting this library. Or you calculate a sunset yourself, and look for
+values to compare with.
+
+## 1. What is calculated
+
+**The place of the sun** comes from the short formula of the Astronomical Almanac, which is made for about 0.01 degrees from
+1950 to 2050: the place of the sun among the stars, from the days since noon on 1 January 2000 (UTC), and how far the Earth has
+turned. [`check_sun.py`](check_sun.py) has all of it in ten lines, and the
+[US Naval Observatory](https://aa.usno.navy.mil/faq/sun_approx) explains a version with nearly the same numbers.
+
+- **Elevation**: degrees above the horizon, negative below it. It is where the centre of the sun would be without air.
+- **Bearing**: degrees clockwise from north, so 90 is east.
+- **Input**: milliseconds since 1970 began in UTC; latitude and longitude in degrees, north and east positive.
+
+**Sunrise and sunset** are where the elevation passes **-0.833 degrees**: the upper edge of the sun is half its width, about
+0.27 degrees, above the centre, and air near the horizon lifts it by about 0.57 degrees. The elevation is calculated every 5
+minutes, and a straight line between two of them gives the time.
+
+## 2. Values to compare with
+
+In Greenwich (latitude 51.48, longitude 0) on 20 March 2026, in UTC:
+
+| | Value |
+|---|---|
+| Sunrise | 06:02:54 |
+| Sunset | 18:13:02 |
+
+```rust
+use koukan_nature::sky::{Place, almanac};
+use koukan_util::units::EpochMillis;
+
+let greenwich = Place { latitude: 51.48, longitude: 0.0 };
+let day = almanac::day(greenwich, EpochMillis(1_773_964_800_000)); // from 2026-03-20 00:00 UTC
+// Minutes from midnight
+assert!((day.rise.unwrap() - (6.0 * 60.0 + 2.0 + 54.0 / 60.0)).abs() < 0.02);
+assert!((day.set.unwrap() - (18.0 * 60.0 + 13.0 + 2.0 / 60.0)).abs() < 0.02);
+```
+
+If your own numbers differ, look for these first:
+
+- **Exactly 0 instead of -0.833 degrees.** Here, sunrise is then 5 minutes later.
+- **Longitude with west positive**, as in some older formulas.
+- **Local time where UTC is needed**, or a time zone without its daylight saving time.
+- **Days counted from midnight.** The formula counts from noon.
+
+## 3. What you can rely on
+
+| | How exact | How this is known |
+|---|---|---|
+| Place of the sun, 2026 to 2030 | Within 0.02 degrees | **Tested** against another program, [PyEphem](https://rhodesmill.org/pyephem/), at 32 places and times, which are in this repository. The largest difference is 0.0092 degrees. Over 20,000 others it was 0.012 |
+| Sunrise and sunset for -0.833 degrees, 2026 to 2030 | Within 5 seconds up to a latitude of 60 degrees, within 9 seconds up to 65 | **Measured** once against PyEphem, with the formula in Python, for 18,000 random places and days. No test repeats it |
+
+There is no proof, since it would not help: the formula leaves out small terms, so what is of interest is the distance from the
+real sun, and only a comparison shows that.
+
+What this does **not** say:
+
+- **When you see the sun rise.** Air does not always lift it by 0.57 degrees. With the weather, the time can be minutes off, and
+  hills, buildings and your own height change it further. Do not use it where someone's safety depends on it.
+- Anything about years far from 2026 to 2030, which were not compared.
+- **Near the poles**, the sun moves almost along the horizon, and a small error of the elevation is a large one of the time. If
+  the sun is up or down for less than 5 minutes, the day can have no sunrise or sunset at all.
+
+## 4. Check another implementation
+
+[`check_sun.py`](check_sun.py) compares the formula, written in Python, with the values of PyEphem:
+
+```sh
+git clone https://github.com/kamiazya/koukan
+cd koukan
+python3 docs/how-to-guides/check_sun.py
+```
+
+It needs Python 3.9 or later and nothing else, and ends with an error if a place is 0.02 degrees off or more. Put your own
+calculation in place of its function `sun`, or read
+[`almanac-reference.txt`](../../crates/koukan-nature/tests/almanac-reference.txt) from your language. It has fields separated
+by spaces, and `#` starts a comment. The lines of the sun are:
+
+```text
+sun <seconds since 1970, UTC> <latitude> <longitude> <elevation> <bearing>
+```
+
+These values do not come from koukan, so they can show that a formula is wrong. An error of less than about 0.01 degrees
+can go unnoticed. [`almanac-reference.py`](../../crates/koukan-nature/tests/almanac-reference.py) wrote the file, and its first
+line says how to write it again.
+
+## 5. Run the tests
+
+With the Rust that [Cargo.toml](../../Cargo.toml) names as `rust-version`, or a later one:
+
+```sh
+cargo test --release -p koukan-nature --features sky --test almanac
+```

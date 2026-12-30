@@ -1,5 +1,6 @@
 //! Almanac: sunrise, sunset and moon phase for each day. The positions come from [`super::sun`] and
-//! [`super::moon`].
+//! [`super::moon`]. How to check a sunrise yourself, and how exact it is:
+//! <https://github.com/kamiazya/koukan/blob/main/docs/how-to-guides/check-the-sun.md>.
 
 use super::{Place, moon, sun};
 use koukan_util::units::{Degrees64, EpochMillis, Millis};
