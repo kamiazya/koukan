@@ -28,6 +28,8 @@ In Greenwich (latitude 51.48, longitude 0) on 20 March 2026, in UTC:
 | Sunrise | 06:02:54 | 06:02:54 |
 | Sunset | 18:13:02 | 18:12:59 |
 
+In Rust, with the feature `sky` of `koukan-nature`, and `units` of `koukan-util`:
+
 ```rust
 use koukan_nature::sky::{Place, almanac};
 use koukan_util::units::EpochMillis;
@@ -51,8 +53,8 @@ If your own numbers differ, look for these first:
 
 | | How exact | How this is known |
 |---|---|---|
-| Place of the sun, 2026 to 2030 | Within 0.02 degrees | **Tested** against another program, [PyEphem](https://rhodesmill.org/pyephem/), at 32 places and times, which are in this repository. The largest difference is 0.0092 degrees. Over 20,000 others it was 0.012 |
-| Sunrise and sunset for -0.833 degrees, 2026 to 2030 | Within 6 seconds from 60 degrees south to 60 north, within 12 seconds up to 65 | **Measured** once against PyEphem: every day at 60 and 65 degrees north and south, where the largest differences were 5.2 and 10.3 seconds, and 18,000 random places and days. No test repeats it |
+| Place of the sun, 2026 to 2030 | Within 0.02 degrees | **Tested** against another program, [PyEphem](https://rhodesmill.org/pyephem/), at 32 places and times, which are in this repository. The largest difference is about 0.009 degrees. Over 20,000 others it was 0.012 |
+| Sunrise and sunset for -0.833 degrees, 2026 to 2030 | Within 6 seconds from 60 degrees south to 60 north, within 12 seconds up to 65 | **Measured** against PyEphem: every day at 60 and 65 degrees north and south, where the largest differences were 5.2 and 10.3 seconds, and 18,000 random places and days. No test repeats it, but you can repeat [the first part](#sunrise-and-sunset) |
 
 There is no proof, since it would not help: the formula leaves out small terms, so what is of interest is the distance from the
 real sun, and only a comparison shows that.
@@ -72,7 +74,9 @@ What this does **not** say:
 
 ## 4. Check another implementation
 
-[`check_sun.py`](check_sun.py) compares the formula, written in Python, with the values of PyEphem:
+### The place of the sun
+
+[`check_sun.py`](check_sun.py) compares the formula, written in Python, with values of PyEphem that are stored in this repository:
 
 ```sh
 git clone https://github.com/kamiazya/koukan
@@ -80,10 +84,10 @@ cd koukan
 python3 docs/how-to-guides/check_sun.py
 ```
 
-It needs Python 3.9 or later and nothing else, and ends with an error if a place is 0.02 degrees off or more. Put your own
-calculation in place of its function `sun`, or read
-[`almanac-reference.txt`](../../crates/koukan-nature/tests/almanac-reference.txt) from your language. It has fields separated
-by spaces, and `#` starts a comment. The lines of the sun are:
+It prints `32 places of the sun, largest difference 0.0091 degrees, wrong: none`. It needs Python 3.9 or later and nothing
+else, and ends with an error if a place is 0.02 degrees off or more. Put your own calculation in place of its function `sun`,
+or read [`almanac-reference.txt`](../../crates/koukan-nature/tests/almanac-reference.txt) from your language. It has fields
+separated by spaces, and `#` starts a comment. The lines of the sun are:
 
 ```text
 sun <seconds since 1970, UTC> <latitude> <longitude> <elevation> <bearing>
@@ -92,6 +96,31 @@ sun <seconds since 1970, UTC> <latitude> <longitude> <elevation> <bearing>
 These values do not come from koukan, so they can show that a formula is wrong. An error of less than about 0.02 degrees
 can go unnoticed. [`almanac-reference.py`](../../crates/koukan-nature/tests/almanac-reference.py) wrote the file, and its first
 line says how to write it again.
+
+### Sunrise and sunset
+
+[`check_sunrise.py`](check_sunrise.py) calculates the times as koukan does, but in Python and for days that begin at midnight
+in UTC, and asks PyEphem for its own. It needs PyEphem, in an environment of its own:
+
+```sh
+python3 -m venv ephem
+ephem/bin/pip install ephem==4.2.1
+ephem/bin/python docs/how-to-guides/check_sunrise.py
+```
+
+It takes a minute or two for all days from 2026 to 2030 at 12 longitudes, and prints:
+
+```text
+latitude -65: 43824 times, largest difference 10.25 seconds, not in PyEphem: 0
+latitude -60: 43824 times, largest difference 5.22 seconds, not in PyEphem: 0
+latitude 60: 43824 times, largest difference 4.94 seconds, not in PyEphem: 0
+latitude 65: 43824 times, largest difference 8.83 seconds, not in PyEphem: 0
+```
+
+Give it other latitudes to look at those, such as `check_sunrise.py 45`. It ends with an error at 6 seconds or more, or 12 beyond
+60 degrees, and if more than 12 times are missing. Beyond 65 degrees missing times are not noticed, and no limit is promised, so an error is
+no surprise: at 70 degrees north the largest difference was 232 seconds, and 6 of 28,930 times had none in PyEphem. To check your
+own times, put them in place of its function `crossings`.
 
 ## 5. Run the tests
 
