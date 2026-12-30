@@ -32,6 +32,8 @@ cpu_controls=(
     "almanac-stars|$N/sky.rs|s/280.16 + /279.96 + /|koukan-nature|almanac|the_stars_are_within_a_third_of_a_degree"
     "water-half|$N/water/grid.rs|/^pub fn elias_step/,/^}/s/0.5/0.51/|koukan-nature|water|a_surface_left_alone_comes_to_rest the_recorded_steps_hold"
     "water-north|$N/water/grid.rs|/^pub fn elias_step/,/^}/s/now\[k - n\]/now[k - n + 1]/|koukan-nature|water|a_surface_left_alone_comes_to_rest the_recorded_steps_hold"
+    "water-model-keep|$N/water/grid.rs|/^pub fn elias_step/,/^}/s/\* keep\[k\]/* keep[k].sqrt()/|koukan-nature|water_model|no_step_adds_energy the_steps_of_the_model_hold"
+    "water-model-before|$N/water/grid.rs|/^pub fn elias_step/,/^}/s/(around \* 0.5 - before\[k\]) \* keep\[k\]/around * 0.5 * keep[k] - before[k]/|koukan-nature|water_model|no_step_adds_energy the_steps_of_the_model_hold"
     "water-no-rest|$N/water/grid.rs|s/STILL: f32 = 1e-30/STILL: f32 = 0.0/|koukan-nature|water|a_surface_left_alone_comes_to_rest"
     "values-season|$N/season/foliage.rs|s/COLD_SUM: f32 = 60.0/COLD_SUM: f32 = 60.1/|koukan-nature|values|the_recorded_values_hold"
     "values-sky|$N/sky/shimmer.rs|s/HAURWITZ: f32 = 1098.0/HAURWITZ: f32 = 1099.0/|koukan-nature|values|the_recorded_values_hold"

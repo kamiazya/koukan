@@ -1,0 +1,9 @@
+name = "KoukanFormal"
+defaultTargets = ["KoukanFormal", "reference"]
+
+[[lean_lib]]
+name = "KoukanFormal"
+
+[[lean_exe]]
+name = "reference"
+root = "Main"
