@@ -704,6 +704,9 @@ pub mod white_balance {
     ];
 
     /// Applies the white balance `temperature` (−1 to 1, negative is bluer) to `c`.
+    ///
+    /// A `temperature` outside −1 to 1 is not clamped, here and in [`undo`]. Keep it inside: far outside, the colour is
+    /// meaningless. A channel of a saturated colour can become negative even inside.
     #[must_use]
     pub fn apply(c: Rgb, temperature: f32) -> Rgb {
         transform(c, gains(temperature), true)
@@ -716,11 +719,15 @@ pub mod white_balance {
     }
 
     /// The temperature (clamped to −1 to 1) that turns light of colour `c` (linear sRGB) into white:
-    /// positive for bluish light, negative for reddish light. Only the chromaticity x is used, because the
-    /// adjustment moves along the daylight locus. The weights in the sum of X, Y and Z are the column sums
-    /// of `RGB_TO_XYZ`. Black gives 1.
+    /// positive for bluish light, negative for reddish light. Black gives 1.
+    ///
+    /// It gives white only for the colours of daylight between the two ends: with [`apply`], the channels then
+    /// differ by less than 0.1%, as they do for white (1, 1, 1). Only the chromaticity x is used, because the
+    /// adjustment moves along the daylight locus, so a green or a purple tint stays. Light beyond an end keeps
+    /// the rest of its tint, such as the red of a low sun.
     #[must_use]
     pub fn temperature_of(c: Rgb) -> f32 {
+        // The weights in the sum of X, Y and Z are the column sums of RGB_TO_XYZ
         let x = 0.412_456_4 * c.r + 0.357_576_1 * c.g + 0.180_437_5 * c.b;
         let sum = 0.644_463_2 * c.r + 1.191_920_3 * c.g + 1.202_916_6 * c.b;
         let x = x / sum.max(1e-9);
