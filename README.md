@@ -107,4 +107,5 @@ Pull requests from outside are not accepted for now. Reports of problems are wel
 
 ## License
 
-AGPL-3.0-only (`LICENSE`). Parts that come from others are listed in `THIRD_PARTY_NOTICES.md`.
+AGPL-3.0-only (`LICENSE`). Parts that come from others are listed in `THIRD_PARTY_NOTICES.md`. The files that
+[`test-vectors/README.md`](test-vectors/README.md) lists are under CC0-1.0, so you can copy them into a project of your own.
