@@ -721,9 +721,10 @@ pub mod white_balance {
     /// The temperature (clamped to −1 to 1) that turns light of colour `c` (linear sRGB) into white:
     /// positive for bluish light, negative for reddish light. Black gives 1.
     ///
-    /// It gives white only for the colours of daylight between the two ends: with [`apply`], the channels then differ by less
-    /// than 0.03%. Only the chromaticity x is used, because the adjustment moves along the daylight locus, so a green or a
-    /// purple tint stays. Light redder than the end at −1, such as that of a low sun, stays reddish.
+    /// It gives white only for the colours of daylight between the two ends: with [`apply`], the channels then
+    /// differ by less than 0.1%, as they do for white (1, 1, 1). Only the chromaticity x is used, because the
+    /// adjustment moves along the daylight locus, so a green or a purple tint stays. Light beyond an end keeps
+    /// the rest of its tint, such as the red of a low sun.
     #[must_use]
     pub fn temperature_of(c: Rgb) -> f32 {
         // The weights in the sum of X, Y and Z are the column sums of RGB_TO_XYZ

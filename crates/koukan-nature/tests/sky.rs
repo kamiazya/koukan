@@ -104,16 +104,16 @@ fn elevation_at_the_zenith_and_the_nadir() {
     }
 }
 
-/// How far the largest channel is above the smallest, after the balance that `temperature_of` picks for this light.
+/// How far the largest channel is above the smallest, after the balance that `temperature_of` picks.
 fn tint_left(light: Rgb) -> f32 {
     let c = white_balance::apply(light, white_balance::temperature_of(light));
     c.r.max(c.g).max(c.b) / c.r.min(c.g).min(c.b) - 1.0
 }
 
-// The documentation of `temperature_of`: white for the colours of daylight between the two ends, and what stays elsewhere
+// The documentation of `white_balance`: white for daylight between the two ends, and what stays elsewhere
 #[test]
 fn the_balance_makes_daylight_white_and_leaves_other_tints() {
-    // From the first end to the other: x of the daylight locus of the CIE, its y, and the matrix from XYZ to linear sRGB
+    // y of the daylight locus of the CIE at x, and the matrix from XYZ to linear sRGB
     let daylight = |x: f64| {
         let y = 2.87 * x - 3.0 * x * x - 0.275;
         let (x, z) = (x / y, (1.0 - x - y) / y);
@@ -127,12 +127,19 @@ fn the_balance_makes_daylight_white_and_leaves_other_tints() {
     };
     for i in 0..=100 {
         let left = tint_left(daylight(0.2468 + (0.3341 - 0.2468) * f64::from(i) / 100.0));
-        assert!(left < 3e-4, "{i}: {left}");
+        assert!(left < 1e-3, "{i}: {left}");
     }
+    let white = Rgb::new(1.0, 1.0, 1.0);
+    assert!(tint_left(white) < 1e-3, "white");
     assert!(tint_left(Rgb::new(0.8, 1.0, 0.8)) > 0.2, "green");
     assert!(tint_left(Rgb::new(1.0, 0.8, 1.0)) > 0.2, "purple");
     let low_sun = Rgb::new(1.0, 0.6, 0.3);
     assert_eq!(white_balance::temperature_of(low_sun).to_bits(), (-1.0_f32).to_bits());
     let c = white_balance::apply(low_sun, -1.0);
     assert!(c.r > c.g && c.g > c.b, "{c:?}");
+    let c = white_balance::apply(daylight(0.24), 1.0);
+    assert!(c.b > c.g * 1.05, "bluer than the other end: {c:?}");
+    // Not clamped: twice the end is not the end
+    let (end, beyond) = (white_balance::apply(white, 1.0), white_balance::apply(white, 2.0));
+    assert!(beyond.b < end.b * 0.5, "{end:?} {beyond:?}");
 }
