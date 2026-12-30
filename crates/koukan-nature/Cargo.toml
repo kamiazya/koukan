@@ -24,6 +24,10 @@ glam = { version = "0.33", optional = true }
 # Used only with `wesl`: the package type (a small library without dependencies)
 wesl-core = { version = "0.1.0", optional = true }
 
+[build-dependencies]
+# The WGSL of the luminance, which build.rs puts into the shaders of the sky
+kasane = { workspace = true, optional = true }
+
 # One feature per field; none is on by default. New phenomena are added here as a field feature, not
 # as a new crate
 [features]

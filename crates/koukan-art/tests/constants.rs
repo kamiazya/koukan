@@ -139,9 +139,7 @@ fn every_copy_of_a_formula_has_the_same_digits() {
     // The shaders of koukan-nature: the package `koukan_sky` imports no other, so that a program can link it alone
     let copies = [
         ("koukan-art/src/color.rs", to_lab),
-        ("koukan-nature/shaders/sky/adapt.wgsl", luminance.clone()),
         ("koukan-nature/shaders/sky/clear.wgsl", xyz_to_srgb.clone()),
-        ("koukan-nature/shaders/sky/moon_sky.wgsl", luminance),
     ];
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let mut files = Vec::new();
