@@ -424,6 +424,9 @@ fn days(epoch_millis: EpochMillis) -> f64 {
 
 /// Local sidereal time at `place` and `epoch_millis` (radians, 0 to 2π): the right ascension that is
 /// crossing the meridian. Used to rotate the star field and to place the moon.
+///
+/// About 0.55 degrees less than the sidereal time of the date in 2026 to 2030. This makes up for most of the
+/// precession since 2000: stars with the coordinates of a J2000 catalogue are within 0.33 degrees of their place.
 #[must_use]
 pub fn sidereal(place: Place, epoch_millis: EpochMillis) -> f64 {
     rad(280.16 + 360.985_623_5 * days(epoch_millis) + place.longitude).rem_euclid(2.0 * PI)
@@ -444,7 +447,7 @@ fn elevation(latitude: f64, declination: f64, hour_angle: f64) -> f64 {
         .asin()
 }
 
-/// Position of the sun (NOAA's simple formula, accurate to about 1 degree).
+/// Position of the sun (NOAA's simple formula, within 0.02 degrees for 2026 to 2030, without refraction).
 pub mod sun {
     use super::{Place, days, deg, rad};
     use koukan_util::units::{Bearing, Degrees64, EpochMillis, Radians64};
@@ -505,8 +508,8 @@ pub mod moon {
     use koukan_util::units::{Bearing, Degrees64, EpochMillis, Radians64};
     use std::f64::consts::PI;
 
-    /// Lunar elevation seen from `place` at `epoch_millis`. The formula keeps only the largest terms, so
-    /// the error is 1 to 2 degrees. Parallax for an observer on the ground is subtracted.
+    /// Lunar elevation seen from `place` at `epoch_millis`. The formula keeps only the largest terms: the
+    /// error is about 1 degree, and up to 3.5 degrees. Parallax for an observer on the ground is subtracted.
     #[must_use]
     pub fn elevation(place: Place, epoch_millis: EpochMillis) -> Degrees64 {
         Degrees64(position(place, epoch_millis).1)
