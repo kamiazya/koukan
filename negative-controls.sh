@@ -26,6 +26,7 @@ cpu_controls=(
     "sky-k|$N/sky/atmosphere.rs|/^const RAYLEIGH_K/s/62/63/|koukan-nature|sky|atmosphere_rounds_the_fourth_power_once every_visible_wavelength_is_within_the_measured_error the_recorded_bands_hold"
     "sky-nm-thousand|$N/sky/atmosphere.rs|/^pub fn rayleigh_nm/,/^}/s/1000.0/999.0/|koukan-nature|sky|atmosphere_rounds_the_fourth_power_once every_visible_wavelength_is_within_the_measured_error the_recorded_bands_hold"
     "almanac-moon-age|$N/sky.rs|s/297.850_19/298.350_19/|koukan-nature|almanac|new_and_full_moon_are_within_45_minutes"
+    "values-night-glow|$N/sky/atmosphere.rs|s/NIGHT_ZENITH \* (AIRGLOW_SHARE/0.0 * (AIRGLOW_SHARE/|koukan-nature|values|the_recorded_values_hold"
     "almanac-sun|$N/sky.rs|s/280.460 + /280.500 + /|koukan-nature|almanac|the_sun_is_where_it_should_be"
     "almanac-moon|$N/sky.rs|s/218.316/220.316/|koukan-nature|almanac|the_moon_is_within_3_and_a_half_degrees"
     "almanac-stars|$N/sky.rs|s/280.16 + /279.96 + /|koukan-nature|almanac|the_stars_are_within_a_third_of_a_degree"
