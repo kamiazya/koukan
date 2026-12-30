@@ -6,9 +6,9 @@ values to compare with.
 
 ## 1. What is calculated
 
-**The place of the sun** comes from the short formula of the Astronomical Almanac, which is made for about 0.01 degrees from
-1950 to 2050: the place of the sun among the stars, from the days since noon on 1 January 2000 (UTC), and how far the Earth has
-turned. [`check_sun.py`](check_sun.py) has all of it in ten lines, and the
+**The place of the sun** comes from two short formulas. The one for its place among the stars, from the days since noon on
+1 January 2000 (UTC), is that of the Astronomical Almanac, which is made for about 0.01 degrees from 1950 to 2050. The other is
+for how far the Earth has turned (the mean sidereal time). [`check_sun.py`](check_sun.py) has all of it in ten lines, and the
 [US Naval Observatory](https://aa.usno.navy.mil/faq/sun_approx) explains a version with nearly the same numbers.
 
 - **Elevation**: degrees above the horizon, negative below it. It is where the centre of the sun would be without air.
@@ -23,18 +23,19 @@ minutes, and a straight line between two of them gives the time.
 
 In Greenwich (latitude 51.48, longitude 0) on 20 March 2026, in UTC:
 
-| | Value |
-|---|---|
-| Sunrise | 06:02:54 |
-| Sunset | 18:13:02 |
+| | koukan | PyEphem, another program |
+|---|---|---|
+| Sunrise | 06:02:54 | 06:02:54 |
+| Sunset | 18:13:02 | 18:12:59 |
 
 ```rust
 use koukan_nature::sky::{Place, almanac};
 use koukan_util::units::EpochMillis;
 
 let greenwich = Place { latitude: 51.48, longitude: 0.0 };
-let day = almanac::day(greenwich, EpochMillis(1_773_964_800_000)); // from 2026-03-20 00:00 UTC
-// Minutes from midnight
+// The start of the day in the local time of the place, which is UTC in Greenwich on 2026-03-20
+let day = almanac::day(greenwich, EpochMillis(1_773_964_800_000));
+// Minutes from that start
 assert!((day.rise.unwrap() - (6.0 * 60.0 + 2.0 + 54.0 / 60.0)).abs() < 0.02);
 assert!((day.set.unwrap() - (18.0 * 60.0 + 13.0 + 2.0 / 60.0)).abs() < 0.02);
 ```
@@ -51,7 +52,7 @@ If your own numbers differ, look for these first:
 | | How exact | How this is known |
 |---|---|---|
 | Place of the sun, 2026 to 2030 | Within 0.02 degrees | **Tested** against another program, [PyEphem](https://rhodesmill.org/pyephem/), at 32 places and times, which are in this repository. The largest difference is 0.0092 degrees. Over 20,000 others it was 0.012 |
-| Sunrise and sunset for -0.833 degrees, 2026 to 2030 | Within 5 seconds up to a latitude of 60 degrees, within 9 seconds up to 65 | **Measured** once against PyEphem, with the formula in Python, for 18,000 random places and days. No test repeats it |
+| Sunrise and sunset for -0.833 degrees, 2026 to 2030 | Within 6 seconds from 60 degrees south to 60 north, within 12 seconds up to 65 | **Measured** once against PyEphem: every day at 60 and 65 degrees north and south, where the largest differences were 5.2 and 10.3 seconds, and 18,000 random places and days. No test repeats it |
 
 There is no proof, since it would not help: the formula leaves out small terms, so what is of interest is the distance from the
 real sun, and only a comparison shows that.
@@ -83,7 +84,7 @@ by spaces, and `#` starts a comment. The lines of the sun are:
 sun <seconds since 1970, UTC> <latitude> <longitude> <elevation> <bearing>
 ```
 
-These values do not come from koukan, so they can show that a formula is wrong. An error of less than about 0.01 degrees
+These values do not come from koukan, so they can show that a formula is wrong. An error of less than about 0.02 degrees
 can go unnoticed. [`almanac-reference.py`](../../crates/koukan-nature/tests/almanac-reference.py) wrote the file, and its first
 line says how to write it again.
 
