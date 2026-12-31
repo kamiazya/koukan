@@ -1,8 +1,8 @@
 //! The sun, the moon and the turn of the stars against another program: `tests/almanac-reference.txt`, from `PyEphem`.
 #![cfg(feature = "sky")]
 
-use koukan_nature::sky::{Place, moon, sidereal, sun};
-use koukan_util::units::EpochMillis;
+use koukan_nature::sky::{Place, almanac, moon, sidereal, sun};
+use koukan_util::units::{EpochMillis, Millis};
 
 /// The lines that start with `kind`, as numbers.
 fn lines(kind: &str) -> Vec<Vec<f64>> {
@@ -97,4 +97,51 @@ fn the_stars_are_within_a_third_of_a_degree() {
         (up.asin().to_degrees(), east.atan2(north).to_degrees())
     });
     assert!(error < 0.33, "{error}"); // 0.25, 0.25
+}
+
+/// Each day of 2026 at places up to the poles, against the sun of each minute. A day on which the sun does not cross the
+/// horizon has no sunrise and no sunset. On any other day `day` gives them within a minute of the middle of the minute in
+/// which the sun crosses.
+#[test]
+fn a_day_has_a_sunrise_only_if_the_sun_rises() {
+    let midnight = EpochMillis(1_767_225_600_000); // 2026-01-01 00:00 UTC
+    let (mut up_all_day, mut down_all_day, mut worst) = (0, 0, 0.0_f32);
+    for latitude in [-89.9, -78.0, -66.6, -30.0, 0.0, 51.5, 66.0, 67.4, 69.65, 78.2, 89.9] {
+        let place = Place {
+            latitude,
+            longitude: 0.0,
+        };
+        for date in 0..365_i64 {
+            let start = midnight + date * Millis::DAY;
+            let day = almanac::day(place, start);
+            let up: Vec<bool> = (0..=1440)
+                .map(|minute: i64| almanac::is_sun_up(place, start + minute * Millis::MINUTE))
+                .collect();
+            // The first minute after each crossing
+            let turns: Vec<u16> = (1..=1440)
+                .filter(|&m| up[usize::from(m)] != up[usize::from(m) - 1])
+                .collect();
+            if turns.is_empty() {
+                assert_eq!((day.rise, day.set), (None, None), "{latitude}, day {date}");
+                if up[0] {
+                    up_all_day += 1;
+                } else {
+                    down_all_day += 1;
+                }
+                continue;
+            }
+            // Two crossings within 5 minutes could be missed. No day here has them
+            assert!(turns.windows(2).all(|w| w[1] - w[0] > 5), "{latitude}, day {date}");
+            let rise = turns.iter().find(|&&m| up[usize::from(m)]);
+            let set = turns.iter().find(|&&m| !up[usize::from(m)]);
+            for (got, want) in [(day.rise, rise), (day.set, set)] {
+                assert_eq!(got.is_some(), want.is_some(), "{latitude}, day {date}");
+                if let (Some(got), Some(&want)) = (got, want) {
+                    worst = worst.max((got - (f32::from(want) - 0.5)).abs());
+                }
+            }
+        }
+    }
+    assert!(worst < 1.0, "{worst} minutes"); // 0.65
+    assert!(up_all_day > 700 && down_all_day > 600, "{up_all_day}, {down_all_day}");
 }
