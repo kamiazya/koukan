@@ -30,8 +30,8 @@ They ask that
 - every other factor is above 0, and none is above `most`. With `most` = 1, the bound is empty.
 
 The proofs use the axioms of Lean's own logic (`propext`, `Classical.choice`, `Quot.sound`) and nothing else
-([Axioms.lean](KoukanFormal/Axioms.lean)). There is no dependency. `check.sh` also has `leanchecker` look at every proof
-again, since a proof can be built without the check of the kernel, and shows no axiom for it.
+([Axioms.lean](Axioms.lean) looks at every declaration). There is no dependency. `check.sh` also has `leanchecker` look at
+every proof again, since a proof can be built without the check of the kernel, and shows no axiom for it.
 
 ## Tested, not proved
 
