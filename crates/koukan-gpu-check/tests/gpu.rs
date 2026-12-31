@@ -999,6 +999,135 @@ fn moon(d: vec3<f32>, r: f32, a: f32) -> f32 { return moon_disc(d, vec4(0.0, 0.0
     assert!(differ.is_empty(), "the sky differs: {differ:?}");
 }
 
+/// Formulas that only the shaders have, compared with laws written here in another form.
+#[test]
+fn the_sky_follows_its_laws() {
+    const EARTH: f64 = 6371.0;
+    let g = gpu();
+    let library = sky("import package::cloud_light::{cloud_through};
+import package::ozone::{ozone_path};
+import package::shell::{cloud_shell_px};
+fn shell(d: vec3<f32>, h: f32) -> vec4<f32> { let s = cloud_shell_px(d, h, 0.001); return vec4(s.at, s.foot, s.reach); }
+fn ozone(y: f32) -> f32 { return ozone_path(y); }
+fn through(tau: f32, mu: f32, ground: f32) -> f32 { return cloud_through(tau, mu, ground); }
+");
+
+    // A layer of clouds: the ray ends at the height of the layer above a round Earth. One unit of the pattern is the height
+    // over 1.8, and a pixel stretches by the slant of the ray to the layer
+    let heights = inputs(42, N, &[(0.5, 12.0)]);
+    let looks: Vec<[f32; 3]> = directions(41).iter().map(|d| [d[0], d[1].abs(), d[2]]).collect();
+    let input: Vec<f32> = looks
+        .iter()
+        .zip(&heights)
+        .flat_map(|(d, &h)| [d[0], d[1], d[2], h])
+        .collect();
+    let body = "let s = shell(vec3(f(4u*i), f(4u*i+1u), f(4u*i+2u)), f(4u*i+3u));
+    put(4u*i, s.x); put(4u*i+1u, s.y); put(4u*i+2u, s.z); put(4u*i+3u, s.w);";
+    let out = g.run(&library, body, &bits(&input), N, 4 * N);
+    let (mut high, mut wide) = (0.0f64, 0.0f64);
+    for ((d, &h), out) in looks.iter().zip(&heights).zip(out.chunks_exact(4)) {
+        let [x, y, foot, reach] = [0, 1, 2, 3].map(|k| f64::from(f32::from_bits(out[k])));
+        let (d, h) = (d.map(f64::from), f64::from(h));
+        let end = [d[0] * reach, EARTH + d[1] * reach, d[2] * reach];
+        let radius = end.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let slant = (0..3).map(|k| d[k] * end[k]).sum::<f64>() / radius;
+        let unit = h / 1.8;
+        high = high.max((radius - EARTH - h).abs());
+        wide = wide
+            .max((x * unit - end[0]).abs() / reach)
+            .max((y * unit - end[2]).abs() / reach)
+            .max((foot * unit / (reach * 0.001 / slant) - 1.0).abs());
+    }
+    println!("cloud layer: {high:e} km off in height, {wide:e} in the pattern");
+
+    // Ozone, a thin layer at 22 km: the path is one over the slant there, by the law of sines. With the sun below the
+    // horizon, it stays that of the horizon
+    let sines: Vec<f32> = directions(44).iter().map(|d| d[1]).collect();
+    let want: Vec<f32> = sines
+        .iter()
+        .map(|&s| {
+            let flat = (1.0 - f64::from(s.max(0.0)).powi(2)).sqrt() * EARTH / (EARTH + 22.0);
+            flat.asin().cos().recip() as f32
+        })
+        .collect();
+    let ozone = compare(
+        "ozone",
+        &g.run(&library, "put(i, ozone(f(i)));", &bits(&sines), N, N),
+        &want,
+    );
+
+    // Light through a cloud: the Eddington case of the two-stream solutions of Meador and Weaver (1980) for scattering
+    // without loss, and light that goes back and forth between the cloud and the ground
+    let input = inputs(43, N, &[(0.0, 60.0), (0.05, 1.0), (0.0, 0.9)]);
+    let want: Vec<f32> = input
+        .chunks_exact(3)
+        .map(|c| {
+            let [tau, mu, ground] = [0, 1, 2].map(|k| f64::from(c[k]));
+            let (g1, g3) = (0.75 * (1.0 - 0.85), (2.0 - 3.0 * 0.85 * mu) / 4.0);
+            let back = (g1 * tau + (g3 - g1 * mu) * (1.0 - (-tau / mu).exp())) / (1.0 + g1 * tau);
+            let back = back.max(0.0);
+            (0..400).map(|n| (1.0 - back) * (ground * back).powi(n)).sum::<f64>() as f32
+        })
+        .collect();
+    let body = "put(i, through(f(3u*i), f(3u*i+1u), f(3u*i+2u)));";
+    let through = compare(
+        "light through a cloud",
+        &g.run(&library, body, &bits(&input), N, N),
+        &want,
+    );
+
+    let differ: Vec<&str> = [
+        ("cloud layer", high, 1e-5),
+        ("pattern of the cloud layer", wide, 1e-6),
+        // The path is up to 12 long, and the shader has 5 digits of the ratio of the heights
+        ("ozone", f64::from(ozone), 3e-3),
+        ("light through a cloud", f64::from(through), 1e-6),
+    ]
+    .into_iter()
+    .filter(|&(_, off, most)| off > most)
+    .map(|(name, ..)| name)
+    .collect();
+    assert!(differ.is_empty(), "the sky differs: {differ:?}");
+}
+
+/// The clear sky overhead, near and away from the sun, and near the horizon, as a Python program written apart from the
+/// shader gives it from the coefficients of Preetham et al. (1999). Height and azimuth from the sun of the look, height of
+/// the sun (degrees), and turbidity.
+#[test]
+fn the_clear_sky_is_that_of_preetham() {
+    let g = gpu();
+    let library = sky("import package::clear::{dome_clear};
+fn clear(d: vec3<f32>, s: vec3<f32>, t: f32) -> vec3<f32> { return dome_clear(d, s, t); }
+");
+    let clear = [
+        ([90.0f32, 0.0, 50.0, 2.5], [0.6417, 1.0077, 1.9797]),
+        ([20.0, 120.0, 50.0, 2.5], [0.6453, 1.0967, 1.9183]),
+        ([30.0, 40.0, 20.0, 3.0], [2.1585, 2.4882, 3.4084]),
+        ([5.0, 150.0, 10.0, 4.0], [1.4254, 1.1474, 0.7847]),
+    ];
+    let input: Vec<f32> = clear
+        .iter()
+        .flat_map(|([up, side, sun, t], _)| {
+            let (up, side, sun) = (up.to_radians(), side.to_radians(), sun.to_radians());
+            [
+                up.cos() * side.cos(),
+                up.sin(),
+                up.cos() * side.sin(),
+                sun.cos(),
+                sun.sin(),
+                0.0,
+                *t,
+            ]
+        })
+        .collect();
+    let want: Vec<f32> = clear.iter().flat_map(|(_, rgb)| *rgb).collect();
+    let body =
+        "let c = clear(vec3(f(7u*i), f(7u*i+1u), f(7u*i+2u)), vec3(f(7u*i+3u), f(7u*i+4u), f(7u*i+5u)), f(7u*i+6u));
+    put(3u*i, c.x); put(3u*i+1u, c.y); put(3u*i+2u, c.z);";
+    let clear = compare("clear sky", &g.run(&library, body, &bits(&input), 4, 12), &want);
+    assert!(clear <= 1e-3, "the clear sky differs: {clear}");
+}
+
 /// Reads channel `channel` of `texture` (`side` x `side`, half precision, `channels` per pixel).
 fn read_half(g: &Gpu, texture: &wgpu::Texture, side: u32, channels: usize, channel: usize) -> Vec<f32> {
     // The bytes of a row must be a multiple of 256: `side` is a multiple of 128
