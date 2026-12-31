@@ -73,13 +73,83 @@ fn humidity_of_steam_tables() {
     }
 }
 
-/// The speeds of falling drops (m/s) that Gunn and Kinzer (1949) measured, by diameter (mm). Only from 0.5 mm: finer drops
-/// come out slower than measured, by about 30% at 0.1 and 0.2 mm.
+/// The speeds of falling drops (m/s) that Gunn and Kinzer (1949) measured, by diameter (mm), from 0.5 mm.
 #[test]
 fn drops_from_half_a_millimetre_fall_as_fast_as_measured() {
     for (d, speed) in [(0.5, 2.06), (1.0, 4.03), (2.0, 6.49), (3.0, 8.06), (4.0, 8.83), (5.0, 9.09)] {
         let got = virga::drop_speed(d);
         assert!((got / speed - 1.0).abs() < 0.025, "{d} mm: {got}, not {speed}");
+    }
+}
+
+/// Fine drops stay round, so they fall at the speed at which the drag of a sphere (Schiller and Naumann) carries their
+/// weight. Larger drops are faster.
+#[test]
+fn fine_drops_fall_at_the_speed_where_drag_carries_them() {
+    let mut last = 0.0;
+    for i in 1..=100_u8 {
+        let d = f32::from(i) * 0.01;
+        let got = virga::drop_speed(d);
+        assert!(got > last, "{d} mm: {got} after {last}");
+        last = got;
+        let (size, speed) = (f64::from(d) * 1e-3, f64::from(got));
+        let reynolds = speed * size / 1.5e-5;
+        let drag = 3.0 * PI * 1.8e-5 * size * speed * (1.0 + 0.15 * reynolds.powf(0.687));
+        let weight = PI / 6.0 * size.powi(3) * (1000.0 - 1.2) * 9.81;
+        if d <= 0.5 {
+            assert!((drag / weight - 1.0).abs() < 0.06, "{d} mm: {}", drag / weight);
+        }
+    }
+}
+
+/// Rain evaporates below a cloud as Rogers and Yau (1989) describe, in air that cools by 9.8 K per km upwards. Here with
+/// the vapour pressure of Buck (1996) and finer steps, but with the 32 drop sizes that the function has.
+#[test]
+#[expect(clippy::cast_possible_truncation, reason = "the function takes f32")]
+fn rain_evaporates_in_air_that_cools_upwards() {
+    let saturated = |c: f64| 611.21 * ((18.678 - c / 234.5) * c / (257.14 + c)).exp();
+    for (median, air, dew) in [
+        (1.0_f32, 25.0, 10.0),
+        (0.5, 10.0, 0.0),
+        (1.0, 30.0, 15.0),
+        (2.0, 25.0, 10.0),
+    ] {
+        let shaft = virga::shaft(median, Some(Celsius(air)), Some(Celsius(dew)));
+        let (base, air) = (f64::from(shaft.base), f64::from(air));
+        let dry = 1.0 - saturated(f64::from(dew)) / saturated(air);
+        let (mut start, mut ground, mut half) = (0.0, 0.0, 0.0);
+        for size in parts(0.1, 8.0 * f64::from(median), 32).0 {
+            let drops = (-3.67 / f64::from(median) * f64::from(size)).exp();
+            start += drops * f64::from(size).powi(2);
+            let mut area = f64::from(size).powi(2);
+            let (falls, step) = parts(0.0, base, 1000);
+            for (i, below) in falls.enumerate() {
+                let t = air + 273.15 - 0.0098 * (base - f64::from(below));
+                let d = area.sqrt();
+                let speed = f64::from(virga::drop_speed(d as f32));
+                let heat = (2.5e6 / (461.5 * t) - 1.0) * 2.5e6 * 1000.0 / (0.024 * t);
+                let vapour = 1000.0 * 461.5 * t / (2.21e-5 * (t / 273.15).powf(1.94) * saturated(t - 273.15));
+                let x = 0.857 * (speed * d * 1e-3 / 1.5e-5).sqrt();
+                let wind = if x < 1.4 { 1.0 + 0.108 * x * x } else { 0.78 + 0.308 * x };
+                // Radius² in m² is a quarter of the diameter² in mm² × 1e-6
+                area -= 4e6 * 2.0 * wind * dry * f64::from(below) / base / ((heat + vapour) * speed) * step;
+                if area <= 0.0 {
+                    break;
+                }
+                if i == 499 {
+                    half += drops * area;
+                }
+                if i == 999 {
+                    ground += drops * area;
+                }
+            }
+        }
+        for (got, want) in shaft.left.into_iter().zip([ground / start, half / start]) {
+            assert!(
+                (f64::from(got) - want).abs() < 0.005,
+                "{median} mm, {air}, {dew}: {got}, not {want}"
+            );
+        }
     }
 }
 
@@ -175,6 +245,37 @@ fn the_column_of_fog_sums_its_density() {
             .sum();
         let column = f64::from(layer.column(Meters((up * top) as f32)));
         assert!((column / sum - 1.0).abs() < 1e-4, "{up}: {column}, not {sum}");
+    }
+}
+
+/// The depth of fog is the sum of its density along the ray, between two horizontal distances.
+#[test]
+#[expect(clippy::cast_possible_truncation, reason = "the function takes f32")]
+fn the_depth_of_fog_sums_along_the_ray() {
+    let layer = fog::layer(Share::new(0.6));
+    let (top, density) = (f64::from(layer.top.0), f64::from(layer.density));
+    for elevation in [-30.0, 0.0, 6.0, 15.0, 45.0, 80.0, 89.0_f64] {
+        let (up, across) = elevation.to_radians().sin_cos();
+        for (from, to) in [(0.0, 30.0), (10.0, 800.0)] {
+            let (along, step) = parts(from / across, to / across, 100_000);
+            let sum: f64 = along
+                .map(|s| (1.0 - f64::from(s) * up / top) / f64::from(fog::TAPER))
+                .map(|share| density * share.clamp(0.0, 1.0) * step)
+                .sum();
+            let depth = f64::from(layer.depth((up / across) as f32, Meters(from as f32), Meters(to as f32)));
+            assert!(
+                (depth - sum).abs() < 1e-3 * sum.max(0.01),
+                "{elevation}°, {from} m: {depth}, not {sum}"
+            );
+        }
+    }
+    // Straight up through the whole layer: its column
+    for slope in [1e7, f32::MAX, f32::INFINITY] {
+        for to in [300.0, f32::INFINITY] {
+            let zenith = layer.depth(slope, Meters(0.0), Meters(to));
+            assert!((zenith / layer.column(layer.top) - 1.0).abs() < 1e-5, "{slope}, {to} m: {zenith}");
+            assert!(layer.depth(slope, Meters(100.0), Meters(to)).abs() < 1e-6);
+        }
     }
 }
 

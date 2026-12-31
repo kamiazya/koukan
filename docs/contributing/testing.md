@@ -34,7 +34,7 @@ differs by part:
   that the tests read too, so a change of such a value goes unnoticed.
 - Schools of fish: every fish of a school turns along an arc (`motion::turning::check`), at every step of 34 runs of a minute.
 - Some formulas of the sky, the water and the wind, against laws and published values: ripples and wind waves (`tests/waves.rs`), where
-  rainbows are brightest (`tests/sky.rs`), and vortices, haze, fog, humidity, falling drops, the lit part of the moon, the
+  rainbows are brightest (`tests/sky.rs`), and vortices, haze, fog, humidity, falling drops, rain that evaporates, the lit part of the moon, the
   calendar, faint stars, the current of a pond, the spread of gusts, heat shimmer in a calm and the rays of a mirage
   (`tests/laws.rs`).
 - The other formulas of `koukan-nature` (sky, water, wind, season, plants, motion): values of a few
