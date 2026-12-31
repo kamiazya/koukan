@@ -122,7 +122,7 @@ fn a_day_has_a_sunrise_only_if_the_sun_rises() {
                 .filter(|&m| up[usize::from(m)] != up[usize::from(m) - 1])
                 .collect();
             if turns.is_empty() {
-                assert_eq!((day.rise, day.set), (None, None), "{latitude}, day {date}");
+                assert_eq!((day.rise, day.set), (None, None), "day {date}");
                 if up[0] {
                     up_all_day += 1;
                 } else {
@@ -131,11 +131,11 @@ fn a_day_has_a_sunrise_only_if_the_sun_rises() {
                 continue;
             }
             // Two crossings within 5 minutes could be missed. No day here has them
-            assert!(turns.windows(2).all(|w| w[1] - w[0] > 5), "{latitude}, day {date}");
+            assert!(turns.windows(2).all(|w| w[1] - w[0] > 5), "day {date}");
             let rise = turns.iter().find(|&&m| up[usize::from(m)]);
             let set = turns.iter().find(|&&m| !up[usize::from(m)]);
             for (got, want) in [(day.rise, rise), (day.set, set)] {
-                assert_eq!(got.is_some(), want.is_some(), "{latitude}, day {date}");
+                assert_eq!(got.is_some(), want.is_some(), "day {date}");
                 if let (Some(got), Some(&want)) = (got, want) {
                     worst = worst.max((got - (f32::from(want) - 0.5)).abs());
                 }
