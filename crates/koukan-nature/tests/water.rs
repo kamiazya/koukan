@@ -231,3 +231,74 @@ fn a_surface_left_alone_comes_to_rest() {
         assert!(now.iter().any(|h| *h != 0.0), "{name}: the plain step came to rest");
     }
 }
+
+/// The number of steps that `advance(dt)` takes.
+fn steps_of(g: &mut GridWater, dt: f32) -> u32 {
+    g.advance(Seconds(dt));
+    g.take_plan().runs.iter().map(|r| r.1).sum()
+}
+
+/// From 4 to 1000 frames a second, and for frames that take turns to be short and long, a minute has its 3600 steps, give
+/// or take one. The steps are counted in the plan for a GPU. After a pause of 100 s, about 0.25 s is made up.
+#[test]
+fn a_minute_has_as_many_steps_at_any_frame_rate() {
+    let grid = || {
+        let mut g = GridWater::new(1.0);
+        g.defer(true);
+        g
+    };
+    for rate in [
+        4.0, 4.1, 5.0, 24.0, 30.0, 50.0, 59.94, 60.0, 72.0, 90.0, 120.0, 144.0, 240.0, 1000.0_f32,
+    ] {
+        let (mut g, mut time, mut steps) = (grid(), 0.0_f64, 0);
+        while time < 60.0 - 1e-3 {
+            steps += steps_of(&mut g, 1.0 / rate);
+            time += f64::from(1.0 / rate);
+        }
+        let expected = time / f64::from(STEP);
+        assert!(
+            (f64::from(steps) - expected).abs() <= 1.01,
+            "{rate}: {steps} for {expected}"
+        );
+    }
+    let (mut g, mut steps) = (grid(), 0);
+    for _ in 0..600 {
+        steps += steps_of(&mut g, 0.003) + steps_of(&mut g, 0.097);
+    }
+    assert!((3599..=3601).contains(&steps), "{steps}");
+    let paused = steps_of(&mut grid(), 100.0);
+    assert!((15..=16).contains(&paused), "{paused}");
+}
+
+/// Eight frames of half a step, four of a step and one of four steps give the same bits.
+#[test]
+fn long_and_short_frames_give_the_same_surface() {
+    let mut grids = [0.5, 1.0, 4.0].map(|steps| (steps, GridWater::new(1.0)));
+    for (_, g) in &mut grids {
+        g.poke(0.1, 0.2, 0.01);
+    }
+    for round in 0..75 {
+        let [half, one, four] = grids.each_mut().map(|(steps, g)| {
+            let mut done = 0.0;
+            while done < 4.0 {
+                g.advance(Seconds(STEP * *steps));
+                done += *steps;
+            }
+            (0..N2).map(|k| g.height(k % N, k / N).to_bits()).collect::<Vec<_>>()
+        });
+        assert!(half == one && one == four, "round {round}");
+    }
+}
+
+/// A time that is not finite or not above 0 is as if the call had not been made: the steps after it are the same.
+#[test]
+fn a_time_that_says_nothing_changes_nothing() {
+    for dt in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -1.0, -0.0, 0.0] {
+        let mut g = GridWater::new(1.0);
+        g.defer(true);
+        assert_eq!(steps_of(&mut g, STEP * 0.75), 0);
+        assert_eq!(steps_of(&mut g, dt), 0, "{dt}");
+        assert_eq!(steps_of(&mut g, STEP * 0.5), 1, "{dt}");
+        assert_eq!(steps_of(&mut g, STEP), 1, "{dt}");
+    }
+}
