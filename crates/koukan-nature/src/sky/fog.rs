@@ -117,7 +117,8 @@ impl Fog {
     /// positive, straight up is infinite), from the start of the fog `from` (m) to `to` (m, infinite for the
     /// sky). Both are horizontal distances, and the extinction is summed along the ray, which is longer. Level
     /// and downward rays are taken to stay in the dense part below the taper, which assumes that the eye is far
-    /// lower than the fog top. For such rays an infinite `to` gives an infinite depth.
+    /// lower than the fog top. For such rays an infinite `to` gives an infinite depth. The layer is flat and the
+    /// same everywhere, so the curve of the Earth is left out.
     #[must_use]
     pub fn depth(self, slope: f32, from: Meters, to: Meters) -> f32 {
         let (from, to) = (from.0, to.0);

@@ -16,6 +16,9 @@
 //!   `rainbow::drop_size`) from 0.1 mm up. Finer drops are cloud droplets rather than rain, and the
 //!   exponential form would give too many of them. Light is blocked in proportion to the cross-section
 //!   (D²).
+//! - Left out: drops that collide or break up, and wind. Drops fall as fast as in the air at the ground. In the
+//!   thinner air below a high cloud they are faster (about 7% at 1.9 km and 11% at 3 km), so a little more rain
+//!   is left than given here.
 
 use crate::sky::clouds;
 use koukan_util::units::{Celsius, Degrees, Share};
@@ -58,7 +61,10 @@ fn vapor_pressure(c: f32) -> f32 {
 const MAGNUS: (f32, f32, f32) = (610.94, 17.625, 243.04);
 
 /// Fall speed (m/s) of a drop of diameter `d` (mm) in air at the ground: Atlas et al. (1973) for raindrops, Beard (1976)
-/// for drops finer than 0.53 mm, where the two meet, and Stokes for drops finer than 0.02 mm. A negative `d` counts as 0.
+/// for drops finer than 0.53 mm, where the two meet, and Stokes for drops finer than 0.02 mm. A `d` that is negative or not a number counts as 0.
+///
+/// From 0.5 to 5 mm it is within 2.5% of the measurements of Gunn and Kinzer (1949). Finer drops, down to 0.01 mm, are
+/// compared with the drag of a sphere, which carries their weight within 6% at this speed. Drops above 5 mm are not compared.
 #[must_use]
 pub fn drop_speed(d: f32) -> f32 {
     let d = d.max(0.0);
