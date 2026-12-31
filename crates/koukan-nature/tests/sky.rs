@@ -173,10 +173,10 @@ fn ozone_dims_the_light_on_a_cloud_as_measured() {
 #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss, reason = "small")]
 fn rainbows_are_where_mie_theory_puts_them() {
     let bows = [
-        (0.3, [41.58, 41.19, 40.59], [51.74, 52.46, 53.54], limit("bow-secondary")),
-        (0.5, [41.81, 41.39, 40.76], [51.35, 52.12, 53.26], 0.35),
-        (1.0, [42.01, 41.57, 40.92], [51.02, 51.80, 52.99], 0.2),
-        (2.0, [42.14, 41.69, 41.02], [50.79, 51.60, 52.81], 0.1),
+        (0.3, [41.58, 41.19, 40.59], [51.74, 52.46, 53.54], limit("bow-secondary-0.3")),
+        (0.5, [41.81, 41.39, 40.76], [51.35, 52.12, 53.26], limit("bow-secondary-0.5")),
+        (1.0, [42.01, 41.57, 40.92], [51.02, 51.80, 52.99], limit("bow-secondary-1")),
+        (2.0, [42.14, 41.69, 41.02], [50.79, 51.60, 52.81], limit("bow-secondary-2")),
     ];
     for (drop, primary, secondary, known) in bows {
         let rows = glow_table(drop);

@@ -14,6 +14,7 @@ differs by part:
 - The Rayleigh coefficient, the paint height of a stroke and the stable pigment reflectance: the
   same formula over the real numbers.
 - The sky has [a page with its limits](../reference/accuracy.md), and the tests take them from there.
+  A larger number on that page is a weaker test: say so in the pull request, and why.
 - The sun, the moon and the turn of the stars: places and times from another program, PyEphem, for 2026 to 2030 (`tests/almanac.rs`).
 - The WGSL that has a Rust counterpart: the GPU against the CPU.
 - The passes of the feature `gpu` of `koukan-nature`, on the GPU: the water grid against the CPU; the light that waves

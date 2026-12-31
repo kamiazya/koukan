@@ -1,5 +1,5 @@
-//! The limits of `docs/reference/accuracy.md`. The tests take them from there, so that the page cannot promise less or
-//! more than they check.
+//! The limits of `docs/reference/accuracy.md`. The tests take them from there, so that a
+//! number is not written twice. A larger number there is a weaker test.
 
 const PAGE: &str = include_str!("../../../../docs/reference/accuracy.md");
 
