@@ -4,7 +4,7 @@
 
 use koukan_nature::motion::{
     body::Fish,
-    clock::{FRAME, FRAME_LIMIT, PAUSE_LIMIT, Stepping, Timer, beat, ease, ease_over},
+    clock::{FRAME, FRAME_LIMIT, PAUSE_LIMIT, Stepping, Timer, beat, ease, ease_over, per_frame, spread},
     diel::RESTING,
     mind::{Accelerate, All, First, Mind, Steer, Want},
     parts::{
@@ -159,9 +159,8 @@ fn a_held_fish_does_not_turn_on_the_spot() {
 #[should_panic(expected = "the fish turned on the spot (the small one)")]
 fn a_turn_on_the_spot_is_reported() {
     use koukan_nature::motion::turning::observe;
-    let what = || "the small one".to_owned();
-    observe(&what, track(3.0, 0.1, 0.0), track(3.1, 0.1, 0.02), Seconds(0.1));
-    observe(&what, track(3.0, 0.1, 0.0), track(4.0, 0.1, 0.0), Seconds(0.1));
+    observe(&|| "one on an arc".to_owned(), track(3.0, 0.1, 0.0), track(3.1, 0.1, 0.02), Seconds(0.1));
+    observe(&|| "the small one".to_owned(), track(3.0, 0.1, 0.0), track(4.0, 0.1, 0.0), Seconds(0.1));
 }
 
 /// Frames are cut after a pause, and divided into equal steps.
@@ -212,6 +211,19 @@ fn timers_easing_and_tail_beats() {
     ease_over(&mut a, 3.0, Seconds(0.5), Seconds(9.0));
     ease(&mut b, 3.0, 2.0, Seconds(9.0));
     assert!((a - 3.0).abs() < 1e-6 && (b - 3.0).abs() < 1e-6);
+
+    // No time, no movement; a frame of 1/30 s moves by just `k`, also when its length is slightly rounded
+    for k in [0.1_f32, 0.35, 0.8] {
+        assert!(per_frame(k, Seconds(0.0)).abs() < 1e-9);
+        for dt in [1.0 / 30.0, 0.033_32, 0.033_35] {
+            assert_eq!(per_frame(k, Seconds(dt)).to_bits(), k.to_bits());
+        }
+    }
+    let (mut rng, mut same) = (Rng::new(9), Rng::new(9));
+    for _ in 0..100 {
+        let want = 15.0 + 25.0 * same.next_f32();
+        assert!((spread(&mut rng, 15.0, 25.0) - want).abs() < 1e-5);
+    }
 
     // 3 body lengths at 1.2 beats each
     let mut phase = 0.0;
@@ -552,7 +564,8 @@ fn a_large_group_splits() {
     assert!(now.contains(&30) && now[2] >= 10 && now[2] <= 15 && now[3] == 0, "{now:?}");
 }
 
-/// Awake, a school stays in its region, also in a current. At rest it goes to its shelter, or to the bottom.
+/// Awake, a school stays in its region, also in a current: the urge back inward grows with the excess, so a fish may pass
+/// the edge by a little. At rest it goes to its shelter, or to the bottom.
 #[test]
 fn where_a_school_stays() {
     let mean = |school: &School| {
