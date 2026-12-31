@@ -92,20 +92,31 @@ fn zeros_and_extremes_of_the_bessel_function() {
     }
 }
 
-/// The lit part of the rows of the moon covers the lit fraction of the disc. The waxing moon is lit on the right.
+/// The moon is a sphere, lit where its surface faces the sun. The sun stands behind a new moon and moves to the right.
 #[test]
-fn the_rows_of_the_moon_cover_the_lit_fraction() {
-    for age in [0.0, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9] {
-        let (rows, step) = parts(-1.0, 1.0, 10_000);
-        let lit = rows
-            .map(|z| moon_shape::lit(age, z))
-            .map(|(left, right)| f64::from(right - left));
-        let share = lit.sum::<f64>() * step / PI;
+fn the_moon_is_a_sphere_lit_by_the_sun() {
+    for age in [0.0, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9_f32] {
+        let (right, towards_us) = (TAU * f64::from(age)).sin_cos();
+        let mut area = 0.0;
+        let (rows, height) = parts(-1.0, 1.0, 400);
+        for z in rows {
+            let (from, to) = moon_shape::lit(age, z);
+            let half = 1.0 - f64::from(z).powi(2);
+            let (across, width) = parts(-half.sqrt(), half.sqrt(), 400);
+            for x in across {
+                let depth = (half - f64::from(x).powi(2)).max(0.0).sqrt();
+                let faces_the_sun = f64::from(x) * right - depth * towards_us > 0.0;
+                if (x - from).abs() > 1e-4 && (x - to).abs() > 1e-4 {
+                    assert_eq!(faces_the_sun, from < x && x < to, "{age}: {x}, {z}");
+                }
+                if faces_the_sun {
+                    area += width * height;
+                }
+            }
+        }
         let fraction = f64::from(moon_shape::illumination(age));
-        assert!((share - fraction).abs() < 1e-4, "{age}: {share}, not {fraction}");
+        assert!((area / PI - fraction).abs() < 0.003, "{age}: {}, not {fraction}", area / PI);
     }
-    assert!(moon_shape::lit(0.1, 0.0).0 > 0.5, "a thin waxing moon");
-    assert!(moon_shape::lit(0.9, 0.0).1 < -0.5, "a thin waning moon");
 }
 
 /// Every day from 1600 to 2400, counted one by one by the rules of the Gregorian calendar.
