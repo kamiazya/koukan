@@ -7,6 +7,9 @@ use koukan_nature::sky::rainbow::{GLOW_FROM, GLOW_STEP, glow_table};
 use koukan_nature::sky::{Place, Rgb, air_mass, almanac, clouds, rayleigh_band, rayleigh_nm, sun, white_balance};
 use koukan_util::units::{Degrees, EpochMillis, Km, Millis};
 
+mod limits;
+use limits::limit;
+
 const BANDS: u32 = 10;
 /// u = 2^-24, the unit roundoff of binary32 with round to nearest.
 const U: f64 = 1.0 / 16_777_216.0;
@@ -78,7 +81,7 @@ fn every_visible_wavelength_is_within_the_measured_error() {
         let r = real(f64::from(nm));
         max_rel = max_rel.max((f64::from(rayleigh_nm(nm)) - r).abs() / r);
     }
-    assert!(max_rel <= 7.9534 * U, "{} u", max_rel / U);
+    assert!(max_rel <= limit("rayleigh") * U, "{} u", max_rel / U);
     assert!(max_rel > 7.9 * U, "the measured maximum moved: {} u", max_rel / U);
 }
 
@@ -170,14 +173,14 @@ fn ozone_dims_the_light_on_a_cloud_as_measured() {
 #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss, reason = "small")]
 fn rainbows_are_where_mie_theory_puts_them() {
     let bows = [
-        (0.3, [41.58, 41.19, 40.59], [51.74, 52.46, 53.54], 0.5),
+        (0.3, [41.58, 41.19, 40.59], [51.74, 52.46, 53.54], limit("bow-secondary")),
         (0.5, [41.81, 41.39, 40.76], [51.35, 52.12, 53.26], 0.35),
         (1.0, [42.01, 41.57, 40.92], [51.02, 51.80, 52.99], 0.2),
         (2.0, [42.14, 41.69, 41.02], [50.79, 51.60, 52.81], 0.1),
     ];
     for (drop, primary, secondary, known) in bows {
         let rows = glow_table(drop);
-        for (expected, tolerance) in [(primary, 0.15), (secondary, known)] {
+        for (expected, tolerance) in [(primary, limit("bow-primary")), (secondary, known)] {
             for (c, angle) in expected.into_iter().enumerate() {
                 let at = |i: usize| rows[i][c];
                 let first = ((angle - 3.0 - GLOW_FROM) / GLOW_STEP) as usize;
@@ -185,7 +188,7 @@ fn rainbows_are_where_mie_theory_puts_them() {
                 // The peak of the parabola through the brightest row and its neighbours
                 let (left, mid, right) = (at(top - 1), at(top), at(top + 1));
                 let peak = GLOW_FROM + GLOW_STEP * (top as f32 + 0.5 * (left - right) / (left - 2.0 * mid + right));
-                assert!((peak - angle).abs() < tolerance, "{drop} mm, colour {c}: {peak}, not {angle}");
+                assert!(f64::from((peak - angle).abs()) < tolerance, "{drop} mm, colour {c}: {peak}, not {angle}");
             }
         }
     }

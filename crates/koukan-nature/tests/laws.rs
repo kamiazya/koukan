@@ -10,6 +10,9 @@ use koukan_nature::{
 use koukan_util::units::{Celsius, Km, Meters, MetersPerSecond, Seconds, Share};
 use std::f64::consts::{PI, TAU};
 
+mod limits;
+use limits::limit;
+
 /// The midpoints of `n` equal parts of `from` to `to`, and the length of a part.
 #[expect(clippy::cast_possible_truncation, reason = "the functions take f32")]
 fn parts(from: f64, to: f64, n: u32) -> (impl Iterator<Item = f32>, f64) {
@@ -67,7 +70,7 @@ fn humidity_of_steam_tables() {
         for (dew, now) in table.into_iter().filter(|(dew, _)| *dew <= air) {
             for humidity in [aerial::humidity, virga::relative_humidity] {
                 let got = humidity(Celsius(air), Celsius(dew)).get();
-                assert!((got - now / most).abs() < 0.001, "{air}, {dew}: {got}, not {}", now / most);
+                assert!(f64::from((got - now / most).abs()) < limit("humidity"), "{air}, {dew}: {got}, not {}", now / most);
             }
         }
     }
@@ -78,7 +81,7 @@ fn humidity_of_steam_tables() {
 fn drops_from_half_a_millimetre_fall_as_fast_as_measured() {
     for (d, speed) in [(0.5, 2.06), (1.0, 4.03), (2.0, 6.49), (3.0, 8.06), (4.0, 8.83), (5.0, 9.09)] {
         let got = virga::drop_speed(d);
-        assert!((got / speed - 1.0).abs() < 0.025, "{d} mm: {got}, not {speed}");
+        assert!(f64::from((got / speed - 1.0).abs()) < limit("fall") / 100.0, "{d} mm: {got}, not {speed}");
     }
 }
 
@@ -97,7 +100,7 @@ fn fine_drops_fall_at_the_speed_where_drag_carries_them() {
         let drag = 3.0 * PI * 1.8e-5 * size * speed * (1.0 + 0.15 * reynolds.powf(0.687));
         let weight = PI / 6.0 * size.powi(3) * (1000.0 - 1.2) * 9.81;
         if d <= 0.5 {
-            assert!((drag / weight - 1.0).abs() < 0.06, "{d} mm: {}", drag / weight);
+            assert!((drag / weight - 1.0).abs() < limit("fall-fine") / 100.0, "{d} mm: {}", drag / weight);
         }
     }
 }
@@ -146,7 +149,7 @@ fn rain_evaporates_in_air_that_cools_upwards() {
         }
         for (got, want) in shaft.left.into_iter().zip([ground / start, half / start]) {
             assert!(
-                (f64::from(got) - want).abs() < 0.005,
+                (f64::from(got) - want).abs() < limit("rain-left"),
                 "{median} mm, {air}, {dew}: {got}, not {want}"
             );
         }
@@ -264,7 +267,7 @@ fn the_depth_of_fog_sums_along_the_ray() {
                 .sum();
             let depth = f64::from(layer.depth((up / across) as f32, Meters(from as f32), Meters(to as f32)));
             assert!(
-                (depth - sum).abs() < 1e-3 * sum.max(0.01),
+                (depth - sum).abs() < limit("fog") / 100.0 * sum.max(0.01),
                 "{elevation}°, {from} m: {depth}, not {sum}"
             );
         }
