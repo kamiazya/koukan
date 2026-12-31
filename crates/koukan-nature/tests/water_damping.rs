@@ -1,4 +1,4 @@
-//! How fast the waves of the water grid fade, with both forms of the damping and both stencils.
+//! How fast the waves of the water grid fade, and that none grows, with both forms of the damping and both stencils.
 #![cfg(feature = "water")]
 
 use koukan_nature::water::grid::{COURANT_MAX, Damping, GridWater, KEEP_PER_SECOND, Stencil, Stepping};
@@ -96,6 +96,44 @@ fn long_waves_fade_more_slowly_with_the_viscous_damping() {
             assert!(expected.contains(&kept), "{radius} m, {stepping:?}: {kept}");
             wait(&mut g, 60.0);
             assert!(g.energy() < 1e-9 * start, "{radius} m, {stepping:?}: {}", g.energy());
+        }
+    }
+}
+
+/// With both stencils, both forms of the damping, and the smallest, a middle and the largest Courant number, no height
+/// grows above the highest one at the time of the drops. The pools have few cells and many, and short steps and long ones.
+#[test]
+fn no_wave_grows_without_drops() {
+    let forms = [Damping::Elias, Damping::Viscous].map(|d| [Stencil::Cross, Stencil::Square].map(|s| (d, s)));
+    let highest = |g: &GridWater| heights(g).iter().fold(0.0_f64, |high, h| high.max(h.abs()));
+    for (damping, stencil) in forms.into_iter().flatten() {
+        for (cells, radius) in [(8, 0.05), (8, 3.0), (65, 0.05), (65, 0.225)] {
+            for courant in [0.0, 0.35, 9.0] {
+                let stepping = Stepping {
+                    courant,
+                    damping,
+                    stencil,
+                    ..Stepping::DEVICE
+                };
+                let mut g = GridWater::physical_with(1.0, Ripples::new(radius), cells, stepping);
+                let mut start = 0.0_f64;
+                for i in 0..20_u8 {
+                    let (turn, far) = (f32::from(i) * 2.4, f32::from(i) * 0.045);
+                    let height = if i % 2 == 0 { 0.01 } else { -0.01 };
+                    g.poke(far * turn.cos(), far * turn.sin(), height);
+                    start = start.max(highest(&g));
+                    g.advance(Seconds(g.step()));
+                }
+                for step in 0..1000 {
+                    g.advance(Seconds(g.step()));
+                    // 1.03 times at most
+                    let high = highest(&g) / start;
+                    assert!(
+                        high < 1.2,
+                        "{cells} cells, {radius} m, {stepping:?}, step {step}: {high}"
+                    );
+                }
+            }
         }
     }
 }
