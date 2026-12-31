@@ -17,9 +17,9 @@ use koukan_nature::{
 };
 use koukan_util::units::{Degrees, EpochMillis, Meters, MetersPerSecond, Seconds, Share};
 
-/// Day of year of a day in September to December (not a leap year).
+/// Day of year of a day in August to December (not a leap year).
 fn day(month: usize, day: i32) -> i32 {
-    [0, 243, 273, 304, 334][month - 8] + day
+    [212, 243, 273, 304, 334][month - 8] + day
 }
 
 /// Every day counts by how much it is above the base, from February 1 to August 31.
@@ -186,7 +186,10 @@ fn the_last_light_is_the_reddest() {
             assert!(last.r / last.b > before.r / before.b, "{height} {up}");
             assert!(last.r / last.g > before.r / before.g, "{height} {up}");
         }
-        // The disc of the sun is 0.53° wide. When its middle sets half of the light is gone, then all of it
+        // The disc of the sun is 0.53° wide, so the last light comes when its lower edge touches the horizon. The light then
+        // fades until the upper edge is gone
+        let touching = clouds::sunlight(Degrees(edge + 0.265), height);
+        assert!((last.r / touching.r - 1.0).abs() < 0.02 && (last.b / touching.b - 1.0).abs() < 0.04, "{height}");
         let mut brightest = last.r;
         for up in [0.1, 0.0, -0.1, -0.2] {
             let light = clouds::sunlight(Degrees(edge + up), height).r;
@@ -246,6 +249,11 @@ fn light_through_fog_and_cloud() {
                 assert!(is(veil::direct(&weather(cloud, 0.0, falling, layers)), broken));
                 assert!(is(veil::above_fog(&weather(cloud, 0.0, falling, layers)), broken));
             }
+        }
+        // Halfway to hidden by the cloud of rain and snow
+        for falling in [1, 2] {
+            assert!(is(veil::direct(&weather(0.7, 0.0, falling, layers)), 0.5));
+            assert!(is(veil::above_fog(&weather(0.7, 0.0, falling, layers)), 0.5));
         }
         // Halfway into the layer without gaps
         assert!(is(veil::direct(&weather(0.975, 0.0, 0, layers)), 0.5));

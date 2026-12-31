@@ -207,6 +207,7 @@ fn work_is_queued_for_a_gpu() {
     let again = grid.take_plan();
     assert!(again.keep_changed);
     assert_eq!(again.pokes.len(), 1);
+    assert!(grid.height_at(0.0, 0.0).abs() < 1e-9 && grid.height_at(0.1, 0.2).abs() < 1e-9);
     grid.defer(false);
     assert!(!grid.deferred());
 }
@@ -218,7 +219,7 @@ fn motion_repeats_after_the_period() {
     assert!((looping::rate(0.123, 1.0) - 0.123).abs() < 1e-9);
     looping::set_period(Some(10.0));
     assert_eq!(looping::period(), Some(10.0));
-    for (rate, cycle, want) in [(0.123, 1.0, 0.1), (0.16, 1.0, 0.2), (0.04, 1.0, 0.0), (-0.123, 1.0, -0.1), (1.5, 6.0, 1.8)] {
+    for (rate, cycle, want) in [(0.123, 1.0, 0.1), (0.16, 1.0, 0.2), (0.04, 1.0, 0.0), (-0.123, 1.0, -0.1), (1.6, 6.0, 1.8)] {
         assert!((looping::rate(rate, cycle) - want).abs() < 1e-6, "{rate} {cycle}");
     }
     for cycle in [0.0, -1.0] {
