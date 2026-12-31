@@ -1,7 +1,7 @@
 //! The Elias step of the water grid: the recorded vectors, and `GridWater` against the step.
 #![cfg(feature = "water")]
 
-use koukan_nature::water::grid::{Cover, GridWater, N, STEP, elias_step};
+use koukan_nature::water::grid::{Cover, GridWater, N, STEP, Stepping, elias_step};
 use koukan_nature::water::ripple::Ripples;
 use koukan_util::units::Seconds;
 
@@ -230,4 +230,35 @@ fn a_surface_left_alone_comes_to_rest() {
         assert!(read(&g).iter().all(|h| *h == 0.0), "{name}: moving again");
         assert!(now.iter().any(|h| *h != 0.0), "{name}: the plain step came to rest");
     }
+}
+
+/// One poke that is not a number must not reach the heights: a NaN there spreads to the whole surface.
+#[test]
+fn a_poke_that_is_not_finite_changes_nothing() {
+    let bad = [f32::NAN, f32::INFINITY, f32::NEG_INFINITY];
+    let pokes = bad
+        .iter()
+        .flat_map(|&v| [[v, 0.0, 0.01], [0.0, v, 0.01], [0.0, 0.0, v]]);
+    let mut g = GridWater::new(1.0);
+    g.poke(0.1, 0.0, 0.01);
+    let before = g.clone();
+    let mut queued = GridWater::new(1.0);
+    queued.defer(true);
+    for [x, z, height] in pokes {
+        g.poke(x, z, height);
+        queued.poke(x, z, height);
+    }
+    for (i, j) in (0..g.side()).flat_map(|j| (0..g.side()).map(move |i| (i, j))) {
+        assert_eq!(g.height(i, j).to_bits(), before.height(i, j).to_bits(), "{i} {j}");
+    }
+    assert!(queued.take_plan().pokes.is_empty());
+
+    // A finite height that a wide poke raises above the largest `f32`
+    let wide = Stepping {
+        poke_width: 1.0,
+        ..Stepping::DEVICE
+    };
+    let mut g = GridWater::physical_with(1.0, Ripples::new(1.0), 64, wide);
+    g.poke(0.0, 0.0, f32::MAX);
+    assert_eq!(g.energy().to_bits(), 0.0_f32.to_bits());
 }
