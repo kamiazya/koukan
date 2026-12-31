@@ -4,6 +4,9 @@
 use koukan_nature::sky::{Place, almanac, moon, sidereal, sun};
 use koukan_util::units::{EpochMillis, Millis};
 
+mod limits;
+use limits::limit;
+
 /// The lines that start with `kind`, as numbers.
 fn lines(kind: &str) -> Vec<Vec<f64>> {
     let all = include_str!("almanac-reference.txt")
@@ -46,7 +49,7 @@ fn largest(kind: &str, position: impl Fn(Place, EpochMillis, &[f64]) -> (f64, f6
     errors.fold(0.0, f64::max)
 }
 
-// Each limit below is given in the documentation. The first value in a comment is the largest error found
+// Each limit is that of `docs/reference/accuracy.md`. The first value in a comment is the largest error found
 // here; the second is the one found over 20,000 random places and times. For sunrise and sunset both are from here.
 
 #[test]
@@ -57,7 +60,7 @@ fn new_and_full_moon_are_within_45_minutes() {
         assert_eq!(lines.len(), 62);
         for f in lines {
             let late = (moon::age(at(f[0])) - phase + 0.5).rem_euclid(1.0) - 0.5;
-            assert!((late * MONTH).abs() < 45.0, "{kind} {f:?}: {} minutes", late * MONTH);
+            assert!((late * MONTH).abs() < limit("moon-phase"), "{kind} {f:?}: {} minutes", late * MONTH);
         }
     }
 }
@@ -70,7 +73,7 @@ fn the_sun_is_where_it_should_be() {
             sun::azimuth(place, at).0.to_degrees() + 180.0,
         )
     });
-    assert!(error < 0.02, "{error}"); // 0.0092, 0.012
+    assert!(error < limit("sun"), "{error}"); // 0.0092, 0.012
 }
 
 #[test]
@@ -81,7 +84,7 @@ fn the_moon_is_within_3_and_a_half_degrees() {
             moon::azimuth(place, at).0.to_degrees() + 180.0,
         )
     });
-    assert!(error < 3.5, "{error}"); // 2.7, 3.1
+    assert!(error < limit("moon"), "{error}"); // 2.7, 3.1
 }
 
 /// `sidereal` places a star of the J2000 catalogues.
@@ -96,7 +99,7 @@ fn the_stars_are_within_a_third_of_a_degree() {
         let up = declination.sin() * latitude.sin() + declination.cos() * latitude.cos() * turn.cos();
         (up.asin().to_degrees(), east.atan2(north).to_degrees())
     });
-    assert!(error < 0.33, "{error}"); // 0.25, 0.25
+    assert!(error < limit("stars"), "{error}"); // 0.25, 0.25
 }
 
 /// Within 6 seconds up to 60 degrees north and south, and within 12 seconds up to 65.
@@ -123,7 +126,9 @@ fn sunrise_and_sunset_are_within_seconds() {
             *worst = worst.max(late);
         }
     }
-    assert!(low < 6.0 && high < 12.0, "{low}, {high} seconds"); // 4.3, 4.6
+    // 4.3, 4.6
+    assert!(f64::from(low) < limit("sunrise"), "{low} seconds");
+    assert!(f64::from(high) < limit("sunrise-high"), "{high} seconds");
 }
 
 /// Each day of 2026 at places up to the poles, against the sun of each minute. A day on which the sun does not cross the

@@ -29,6 +29,7 @@ cpu_controls=(
     "almanac-moon-age|$N/sky.rs|s/297.850_19/298.350_19/|koukan-nature|almanac|new_and_full_moon_are_within_45_minutes"
     "values-night-glow|$N/sky/atmosphere.rs|s/NIGHT_ZENITH \* (AIRGLOW_SHARE/0.0 * (AIRGLOW_SHARE/|koukan-nature|values|the_recorded_values_hold"
     "almanac-sun|$N/sky.rs|s/280.460 + /280.500 + /|koukan-nature|almanac|a_day_has_a_sunrise_only_if_the_sun_rises sunrise_and_sunset_are_within_seconds the_sun_is_where_it_should_be"
+    "accuracy-limit|docs/reference/accuracy.md|s/0.02 degrees/0.005 degrees/|koukan-nature|almanac|the_sun_is_where_it_should_be"
     "almanac-horizon|$N/sky/almanac.rs|s/Degrees64(-0.833)/Degrees64(-0.85)/|koukan-nature|almanac|sunrise_and_sunset_are_within_seconds"
     "almanac-moon|$N/sky.rs|s/218.316/220.316/|koukan-nature|almanac|the_moon_is_within_3_and_a_half_degrees"
     "almanac-stars|$N/sky.rs|s/280.16 + /279.96 + /|koukan-nature|almanac|the_stars_are_within_a_third_of_a_degree"
@@ -190,7 +191,7 @@ logs=target/negative/logs
 export CARGO_TARGET_DIR="$PWD/target/negative/build"
 rm -rf "$copy" "$logs"
 mkdir -p "$copy" "$logs"
-cp -r Cargo.toml Cargo.lock crates test-vectors "$copy/"
+cp -r Cargo.toml Cargo.lock crates docs test-vectors "$copy/"
 
 failed=0
 miss() {

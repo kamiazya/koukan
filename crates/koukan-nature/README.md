@@ -43,6 +43,7 @@ assert!((sun::bearing(tokyo, noon).degrees().0 - 180.0).abs() < 30.0);
 ```
 
 [How exact this is, and how to check it or a sunrise yourself](../../docs/how-to-guides/check-the-sun.md).
+[Other numbers of the sky](../../docs/reference/accuracy.md).
 
 ### Sky: color of the clear sky
 
