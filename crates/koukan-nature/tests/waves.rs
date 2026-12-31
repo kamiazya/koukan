@@ -5,7 +5,7 @@ use koukan_nature::water::{
     ripple::{group_speed, omega, phase_speed},
     wind_sea::fetch_limited,
 };
-use koukan_util::units::{Meters, MetersPerSecond};
+use koukan_util::units::{Meters, MetersPerSecond, Seconds};
 use std::f64::consts::TAU;
 
 /// Wavelengths from 1 mm to 100 m, 1% apart.
@@ -65,6 +65,23 @@ fn a_wind_sea() {
         near(4.0 * variance.sqrt(), height);
         for w in &sea.waves {
             near(w.speed.0.powi(2), 9.81 * w.length.0 / std::f32::consts::TAU);
+        }
+    }
+}
+
+/// The phase grows by 2π in the time that a wave takes to move by its length. A day later it is still the phase that the
+/// time and the angular frequency give, here in `f64`.
+#[test]
+#[expect(clippy::cast_possible_truncation, reason = "the phase is returned as f32")]
+fn the_phase_of_a_wave() {
+    let sea = fetch_limited(MetersPerSecond(8.0), Meters(2e3));
+    for wave in &sea.waves {
+        let omega = TAU * f64::from(wave.speed.0) / f64::from(wave.length.0);
+        for seconds in [0.0_f32, 0.3, 7.5, 86_400.0] {
+            let want = (omega * f64::from(seconds) + f64::from(wave.phase)).rem_euclid(TAU);
+            let off = (f64::from(wave.phase_at(Seconds(seconds))) - want).rem_euclid(TAU);
+            let off = off.min(TAU - off) as f32;
+            assert!(off < 1e-5 + 1e-6 * seconds, "{wave:?} {seconds}: {off}");
         }
     }
 }
