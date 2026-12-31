@@ -3,8 +3,8 @@
 #![cfg(feature = "sky")]
 
 use koukan_nature::sky::atmosphere::Atmosphere;
-use koukan_nature::sky::{Place, Rgb, almanac, rayleigh_band, rayleigh_nm, sun, white_balance};
-use koukan_util::units::{EpochMillis, Km, Millis};
+use koukan_nature::sky::{Place, Rgb, air_mass, almanac, clouds, rayleigh_band, rayleigh_nm, sun, white_balance};
+use koukan_util::units::{Degrees, EpochMillis, Km, Millis};
 
 const BANDS: u32 = 10;
 /// u = 2^-24, the unit roundoff of binary32 with round to nearest.
@@ -142,4 +142,20 @@ fn the_balance_makes_daylight_white_and_leaves_other_tints() {
     // Not clamped: twice the end is not the end
     let (end, beyond) = (white_balance::apply(white, 1.0), white_balance::apply(white, 2.0));
     assert!(beyond.b < end.b * 0.5, "{end:?} {beyond:?}");
+}
+
+/// Above nearly all air and haze, ozone alone dims the light. Its optical depth is then the logarithm of the light over
+/// the extra air mass. The expected depths were multiplied by hand: 300 Dobson units are 8.061e22 molecules per square
+/// metre, and the cross sections at 680, 550 and 440 nm are 1.209e-25, 3.5e-25 and 1.582e-26 m² (Serdyuchenko et al. 2014,
+/// from the table of Bruneton 2017).
+#[test]
+fn ozone_dims_the_light_on_a_cloud_as_measured() {
+    let height = 200_000.0;
+    let seen = Degrees(5.0);
+    let light = clouds::sunlight(seen - Degrees(clouds::dip(height)), height).to_array();
+    let extra = air_mass(seen) - 1.0;
+    for (light, depth) in light.into_iter().zip([0.009_746, 0.028_21, 0.001_275]) {
+        let got = -light.ln() / extra;
+        assert!((got - depth).abs() < 1e-5, "{got} for {depth}");
+    }
 }
