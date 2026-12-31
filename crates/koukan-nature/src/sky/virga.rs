@@ -58,9 +58,10 @@ fn vapor_pressure(c: f32) -> f32 {
 const MAGNUS: (f32, f32, f32) = (610.94, 17.625, 243.04);
 
 /// Fall speed (m/s) of a drop of diameter `d` (mm) in air at the ground: Atlas et al. (1973) for raindrops, Beard (1976)
-/// for drops finer than 0.53 mm, where the two meet, and Stokes for drops finer than 0.02 mm.
+/// for drops finer than 0.53 mm, where the two meet, and Stokes for drops finer than 0.02 mm. A negative `d` counts as 0.
 #[must_use]
 pub fn drop_speed(d: f32) -> f32 {
+    let d = d.max(0.0);
     if d < BEARD_FROM {
         let r = d * 0.5e-3;
         return 2.0 / 9.0 * WATER_DENSITY * GRAVITY * r * r / AIR_VISCOSITY;
@@ -160,7 +161,7 @@ fn fallen(d0: f32, base: f32, air: f32, humidity: Share) -> [f32; 2] {
 
 /// The curtain of rain with the median volume diameter `d0` (mm) that falls from the cloud base through air
 /// with the temperature `air` and dew point `dew` at the ground (°C). The base is that of cumulus
-/// (`clouds::convection`). It adds up 32 drop sizes. With many more, the shares would differ by up to about 0.04.
+/// (`clouds::convection`). It adds up 32 drop sizes. With many more, the shares would differ by up to about 0.06.
 #[must_use]
 pub fn shaft(d0: f32, air: Option<Celsius>, dew: Option<Celsius>) -> Shaft {
     let Some((air, dew)) = air.zip(dew).filter(|(a, d)| a.is_finite() && d.is_finite()) else {

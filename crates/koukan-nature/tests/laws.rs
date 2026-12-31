@@ -270,8 +270,13 @@ fn the_depth_of_fog_sums_along_the_ray() {
         }
     }
     // Straight up through the whole layer: its column
-    let zenith = layer.depth(1e7, Meters(0.0), Meters(f32::INFINITY));
-    assert!((zenith / layer.column(layer.top) - 1.0).abs() < 1e-5, "{zenith}");
+    for slope in [1e7, f32::MAX, f32::INFINITY] {
+        for to in [300.0, f32::INFINITY] {
+            let zenith = layer.depth(slope, Meters(0.0), Meters(to));
+            assert!((zenith / layer.column(layer.top) - 1.0).abs() < 1e-5, "{slope}, {to} m: {zenith}");
+            assert!(layer.depth(slope, Meters(100.0), Meters(to)).abs() < 1e-6);
+        }
+    }
 }
 
 /// Under a dark sky of 21.8 magnitudes per square arcsecond, the faintest star is of about magnitude 6.5. The sky of a

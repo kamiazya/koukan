@@ -56,7 +56,7 @@ cpu_controls=(
     "law-shimmer|$N/sky/shimmer.rs|s/6.1 \* z \/ obukhov).powf(-2.0/6.1 * z \/ obukhov).powf(-1.0/|koukan-nature|laws|heat_shimmer_of_free_convection"
     "law-mirage|$N/sky/mirage.rs|s/78e-6 \* PRESSURE \/ (t \* t) \* (gradient/70e-6 * PRESSURE \/ (t * t) * (gradient/|koukan-nature|laws|rays_turn_back_above_warm_ground"
     "law-fog|$N/sky/fog.rs|s/(2.0 \* TAPER \* h)/(TAPER * h)/|koukan-nature|laws|the_column_of_fog_sums_its_density the_depth_of_fog_sums_along_the_ray"
-    "law-fog-ray|$N/sky/fog.rs|s/level \* slope.hypot(1.0)/level/|koukan-nature|laws|the_depth_of_fog_sums_along_the_ray"
+    "law-fog-ray|$N/sky/fog.rs|s/ \* slope.recip().hypot(1.0)/ \/ slope/|koukan-nature|laws|the_depth_of_fog_sums_along_the_ray"
     "law-fall|$N/sky/virga.rs|s/(9.65, 10.3, 0.6)/(9.65, 10.3, 0.7)/|koukan-nature|laws|drops_from_half_a_millimetre_fall_as_fast_as_measured"
     "law-fall-fine|$N/sky/virga.rs|s/    0.992_696,/    0.95,/|koukan-nature|laws|drops_from_half_a_millimetre_fall_as_fast_as_measured fine_drops_fall_at_the_speed_where_drag_carries_them"
     "law-rain-air|$N/sky/virga.rs|s/273.15 - LAPSE/273.15 + LAPSE/|koukan-nature|laws|rain_evaporates_in_air_that_cools_upwards"
