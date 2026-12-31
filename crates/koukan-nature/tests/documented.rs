@@ -227,28 +227,27 @@ fn an_empty_diary_has_no_snow() {
     assert_eq!(none, Snowpack::default());
 }
 
-/// Snow older than the time to keep does not count.
+/// In winter, when snow stays. Snow older than the time to keep does not count.
 #[test]
 fn the_snowpack_starts_with_the_diary() {
+    let january = EpochMillis(1_768_435_200_000); // 2026-01-15 00:00 UTC
     let snow = |days: i64| {
         Entry::builder()
-            .at_millis(START - days * DAY)
+            .at_millis(january - days * DAY)
             .weather(SkyWeather::Snow)
             .rain_mm(5.0)
             .air(Celsius(-3.0))
             .build()
     };
-    let at = |d: &Diary| diary::snowpack_at(d, START, Some(TOKYO), Millis::ZERO);
+    let at = |d: &Diary| diary::snowpack_at(d, january, Some(TOKYO), Millis::ZERO);
+    let since =
+        |d: &Diary, from| diary::advance(d, Snowpack::default(), from, january, Some(TOKYO), Millis::ZERO);
     let recent = Diary::new(vec![snow(1)]);
     assert_ne!(at(&recent), Snowpack::default());
-    let from = recent.start().unwrap();
-    assert_eq!(
-        at(&recent),
-        diary::advance(&recent, Snowpack::default(), from, START, Some(TOKYO), Millis::ZERO)
-    );
+    assert_eq!(at(&recent), since(&recent, recent.start().unwrap()));
     let old = Diary::new(vec![snow(8), snow(1)]);
-    let since = START - diary::KEEP_MILLIS;
-    assert_eq!(at(&old), diary::advance(&old, Snowpack::default(), since, START, Some(TOKYO), Millis::ZERO));
+    assert_eq!(at(&old), since(&old, january - diary::KEEP_MILLIS));
+    assert_ne!(at(&old), since(&old, old.start().unwrap()));
 }
 
 /// 1 for 36 hours from local midnight of the first day, and 0 from 72 hours.
