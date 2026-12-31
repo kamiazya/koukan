@@ -581,9 +581,11 @@ pub fn last_light(height: f32) -> crate::sky::Rgb {
 ///
 /// The air mass (Kasten and Young) is taken at the solar elevation `sun_elevation` (degrees) plus the dip of the
 /// horizon at the cloud. The light is attenuated by Rayleigh scattering (red 680, green 550, blue 440 nm, τ =
-/// 0.0089 λ^−4.05), aerosols (τ = 0.1 (λ/0.55)^−1.3) and ozone absorption, with λ in µm. Only the air above the
-/// cloud counts: the Rayleigh part thins with a scale height of 8 km and the aerosol part with 1.2 km; the ozone
-/// part does not depend on height. A lower sun loses more blue and goes from gold to orange to red.
+/// 0.0089 λ^−4.05), aerosols (τ = 0.1 (λ/0.55)^−1.3) and ozone absorption, with λ in µm. The ozone is 300 Dobson
+/// units with the cross sections measured by Serdyuchenko et al. (2014), read at the three wavelengths, as in
+/// [`atmosphere`](crate::sky::atmosphere). Only the air above the cloud counts: the Rayleigh part thins with a scale
+/// height of 8 km and the aerosol part with 1.2 km; the ozone part does not depend on height, because the ozone layer
+/// is above the clouds. A lower sun loses more blue and goes from gold to orange to red.
 #[must_use]
 pub fn sunlight(sun_elevation: Degrees, height: f32) -> crate::sky::Rgb {
     use crate::sky::math::smoothstep;
@@ -601,7 +603,11 @@ pub fn sunlight(sun_elevation: Degrees, height: f32) -> crate::sky::Rgb {
 /// (degrees).
 const RAYLEIGH: [f32; 3] = [0.042, 0.100, 0.246];
 const AEROSOL: [f32; 3] = [0.076, 0.100, 0.134];
-const OZONE: [f32; 3] = [0.021, 0.032, 0.001];
+const OZONE: [f32; 3] = [
+    crate::sky::atmosphere::ozone_depth(680.0),
+    crate::sky::atmosphere::ozone_depth(550.0),
+    crate::sky::atmosphere::ozone_depth(440.0),
+];
 const RAYLEIGH_SCALE: f32 = 8000.0;
 const AEROSOL_SCALE: f32 = crate::sky::atmosphere::HAZE_HEIGHT;
 pub const SUN_RADIUS: Degrees = Degrees(0.27);
