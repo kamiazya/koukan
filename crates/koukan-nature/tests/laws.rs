@@ -71,9 +71,10 @@ fn humidity_of_steam_tables() {
     }
 }
 
-/// The speeds of falling drops (m/s) that Gunn and Kinzer (1949) measured, by diameter (mm).
+/// The speeds of falling drops (m/s) that Gunn and Kinzer (1949) measured, by diameter (mm). Only from 0.5 mm: finer drops
+/// come out slower than measured, by about 30% at 0.1 and 0.2 mm.
 #[test]
-fn drops_fall_as_fast_as_measured() {
+fn drops_from_half_a_millimetre_fall_as_fast_as_measured() {
     for (d, speed) in [(0.5, 2.06), (1.0, 4.03), (2.0, 6.49), (3.0, 8.06), (4.0, 8.83), (5.0, 9.09)] {
         let got = virga::drop_speed(d);
         assert!((got / speed - 1.0).abs() < 0.025, "{d} mm: {got}, not {speed}");
@@ -163,9 +164,12 @@ fn the_column_of_fog_sums_its_density() {
     }
 }
 
-/// The faintest star of a sky, and the sky of a faintest star, undo each other.
+/// Under a dark sky of 21.8 magnitudes per square arcsecond, the faintest star is of about magnitude 6.5. The sky of a
+/// faintest star undoes the faintest star of a sky.
 #[test]
 fn the_faintest_star_and_its_sky() {
+    let dark = stars::naked_eye_limit(21.8);
+    assert!((dark - 6.5).abs() < 0.1, "{dark}");
     for sky in [16.0, 18.0, 20.0, 21.8] {
         let back = stars::sky_of_limit(stars::naked_eye_limit(sky));
         assert!((back - sky).abs() < 1e-3, "{sky}: {back}");

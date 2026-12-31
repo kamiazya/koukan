@@ -51,7 +51,7 @@ cpu_controls=(
     "law-phase|$N/sky/aerial.rs|s/c.clamp(-1.0, 1.0)).powf(1.5)/c.clamp(-1.0, 1.0)).powf(1.4)/|koukan-nature|laws|the_phase_function_of_haze_averages_to_one"
     "law-moon|$N/sky/moon_shape.rs|s/let edge = w \*/let edge = w * w */|koukan-nature|laws|the_rows_of_the_moon_cover_the_lit_fraction"
     "law-fog|$N/sky/fog.rs|s/(2.0 \* TAPER \* h)/(TAPER * h)/|koukan-nature|laws|the_column_of_fog_sums_its_density"
-    "law-fall|$N/sky/virga.rs|s/(9.65, 10.3, 0.6)/(9.65, 10.3, 0.7)/|koukan-nature|laws|drops_fall_as_fast_as_measured"
+    "law-fall|$N/sky/virga.rs|s/(9.65, 10.3, 0.6)/(9.65, 10.3, 0.7)/|koukan-nature|laws|drops_from_half_a_millimetre_fall_as_fast_as_measured"
     "values-season|$N/season/foliage.rs|s/COLD_SUM: f32 = 60.0/COLD_SUM: f32 = 60.1/|koukan-nature|values|the_recorded_values_hold"
     "values-sky|$N/sky/shimmer.rs|s/HAURWITZ: f32 = 1098.0/HAURWITZ: f32 = 1099.0/|koukan-nature|values|the_recorded_values_hold"
     "values-wind|$N/wind/profile.rs|s/ROUGHNESS: Meters = Meters(0.05)/ROUGHNESS: Meters = Meters(0.051)/|koukan-nature|values|the_recorded_values_hold"

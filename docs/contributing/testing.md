@@ -21,7 +21,9 @@ differs by part:
 - Of the sky in WESL, on the GPU: the Earth's shadow and the Belt of Venus, how the air dims stars, the place in a corona and
   the lit part of the moon, how rain dims light, the rows of the rainbow, and a few constants against the Rust; the reflection of water against the laws of Fresnel, from above and below; and that
   each star of the map is one of the catalogue.
-- The other WGSL and WESL of `koukan-nature` (among them the clear sky, clouds, rain, and what stars look like): only that
+- The distance to a layer of clouds, the path through ozone, the light through a cloud and four directions of the clear sky,
+  on the GPU: values and formulas from outside the shaders.
+- The other WGSL and WESL of `koukan-nature` (among them the shapes of clouds, rain, and what stars look like): only that
   every module links and passes naga's validation.
 - The WESL of `koukan-art`: that every module links and passes naga's validation. The brush, marks, colour
   and pigment mixing of `koukan_art::wgsl` are the same files, compared with the Rust as above.
@@ -31,6 +33,9 @@ differs by part:
   for its strokes). Many limits are named constants
   that the tests read too, so a change of such a value goes unnoticed.
 - Schools of fish: every fish of a school turns along an arc (`motion::turning::check`), at every step of 34 runs of a minute.
+- Some formulas of the sky and the water, against laws and published values: ripples and wind waves (`tests/waves.rs`), where
+  rainbows are brightest (`tests/sky.rs`), and vortices, haze, fog, humidity, falling drops, the lit part of the moon, the
+  calendar and faint stars (`tests/laws.rs`). Each test says what range it covers.
 - The other formulas of `koukan-nature` (sky, water, wind, season, plants, motion): values of a few
   inputs per formula recorded from the code itself (`tests/values.txt`). They show that a value
   changed, not that it is right, and formulas and inputs outside that file can change unnoticed.
@@ -47,7 +52,7 @@ The recorded values are fixed data: a change of a formula that changes them must
 record new ones.
 
 The two `neg-` steps check the tests themselves: `negative-controls.sh` lists small wrong changes
-to the formulas (73 on the CPU, 52 on the GPU), makes each in a copy, runs one named test file (CPU) or
+to the formulas, makes each in a copy, runs one named test file (CPU) or
 one named test (GPU), and requires the expected failure. When you add a formula, add such a line.
 
 The `cpu` step runs the tests with all features, and those of each crate of `public-crates.txt` without features, which
