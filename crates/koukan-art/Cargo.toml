@@ -26,7 +26,7 @@ wesl = ["dep:wesl-core"]
 kasane.workspace = true
 koukan-util = { path = "../koukan-util", features = ["units"], optional = true }
 # The matrices of the white balance, and the projection of koukan_art::pace
-glam = { version = "0.33", optional = true }
+glam = { version = "0.34", optional = true }
 # Builders with named fields (a macro used at build time only; nothing is left at run time)
 bon = { version = "3.10.3", optional = true }
 # The record of the measured speeds (koukan_art::pace)
