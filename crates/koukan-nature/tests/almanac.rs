@@ -47,7 +47,7 @@ fn largest(kind: &str, position: impl Fn(Place, EpochMillis, &[f64]) -> (f64, f6
 }
 
 // Each limit below is given in the documentation. The first value in a comment is the largest error found
-// here; the second is the one found over 20,000 random places and times.
+// here; the second is the one found over 20,000 random places and times. For sunrise and sunset both are from here.
 
 #[test]
 fn new_and_full_moon_are_within_45_minutes() {
@@ -97,6 +97,33 @@ fn the_stars_are_within_a_third_of_a_degree() {
         (up.asin().to_degrees(), east.atan2(north).to_degrees())
     });
     assert!(error < 0.33, "{error}"); // 0.25, 0.25
+}
+
+/// Within 6 seconds up to 60 degrees north and south, and within 12 seconds up to 65.
+#[test]
+fn sunrise_and_sunset_are_within_seconds() {
+    let (mut low, mut high) = (0.0_f32, 0.0_f32);
+    for kind in ["rise", "set"] {
+        let lines = lines(kind);
+        assert_eq!(lines.len(), 32);
+        for f in lines {
+            let place = Place {
+                latitude: f[1],
+                longitude: f[2],
+            };
+            // The day begins 12 hours earlier
+            let day = almanac::day(place, at(f[0] - 43_200.0));
+            let got = if kind == "rise" { day.rise } else { day.set };
+            let late = (got.unwrap() - 720.0).abs() * 60.0;
+            let worst = if place.latitude.abs() <= 60.0 {
+                &mut low
+            } else {
+                &mut high
+            };
+            *worst = worst.max(late);
+        }
+    }
+    assert!(low < 6.0 && high < 12.0, "{low}, {high} seconds"); // 4.3, 4.6
 }
 
 /// Each day of 2026 at places up to the poles, against the sun of each minute. A day on which the sun does not cross the
