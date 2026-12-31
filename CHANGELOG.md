@@ -5,6 +5,8 @@ Changes that a user of the crates has to act on, newest first. The crates have n
 
 ## December 2026
 
+- **kasane is a newer commit**, `a97badb0eb1af13b699bbddc31cb86200024bf13`. If your program depends on kasane too, take this
+  commit as well: with another one, kasane is built into the program twice. No value of koukan changes.
 - **Low sunlight is redder.** `sky::clouds::sunlight` had more ozone in red (0.021) than the table that the clear sky uses.
   It now reads that table (0.0097). `last_light`, `sky::aerial::light`, `airlight` and `sky::rays` change with it. Red is
   1.2 times as strong on a cloud at 4 km with the sun at the horizon, and about 1.5 times just before the cloud enters the
