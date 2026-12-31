@@ -9,7 +9,7 @@ use koukan_nature::water::{
     vortex::{lamb_oseen, strength_for},
 };
 use koukan_util::units::Seconds;
-use std::f32::consts::TAU;
+use std::f32::consts::{PI, TAU};
 
 /// Still water, where only the wind moves the surface.
 fn pond(meter: f32) -> Flow {
@@ -96,9 +96,9 @@ fn eddies_leave_a_rock_from_both_sides_in_turn() {
 }
 
 /// The eddies behind a rock, followed one by one apart from the code, with the constants of its documentation: each starts
-/// at the edge behind the rock, `SPREAD` widths beside its middle, and is carried at `CARRY` times the flow around the rock.
-/// On its outer side it turns with the flow. The side of the first eddy, the smooth growth and the linear fading are those
-/// of the source.
+/// `SPREAD` widths beside the middle, and is carried at `CARRY` times the flow around the rock. On its outer side it turns
+/// with the flow. The start at the edge behind the rock, the side of the first eddy, the smooth growth and the linear
+/// fading are those of the source.
 #[test]
 fn eddies_are_carried_and_fade() {
     let (width, speed, ahead) = (0.4_f32, 0.05_f32, [0.6_f32, 0.8_f32]);
@@ -303,6 +303,39 @@ fn an_eddy_of_the_street() {
     }
 }
 
+/// Behind a narrow rock, several eddies live at once. Each still turns the water at its middle, until its life ends.
+#[test]
+fn the_eddies_of_a_narrow_rock() {
+    let speed = STREAM.surface_speed();
+    let wake = Wake {
+        at: [0.4, 0.2],
+        width: 0.1,
+        carry: 0.8,
+        core: 0.01,
+        spin: 0.4,
+        life: 3.0,
+    };
+    let every = 0.5 * wake.width / (0.2 * speed);
+    let now = 10.2 * every;
+    let mut living = 0;
+    for (nth, side) in (0..=10_u8).rev().zip([1.0_f32, -1.0].into_iter().cycle()) {
+        let age = now - f32::from(nth) * every;
+        if age > wake.life {
+            break;
+        }
+        living += 1;
+        let share = age.min(1.0).powi(2) * (3.0 - 2.0 * age.min(1.0)) * (1.0 - age / wake.life);
+        let want = side * share * strength_for(wake.core, wake.spin, speed) / (PI * wake.core * wake.core);
+        let at = (
+            wake.at[0] + wake.carry * speed * age,
+            wake.at[1] + side * 0.3 * wake.width,
+        );
+        let (_, spin) = wake.flow(&STREAM, at, now);
+        assert!((spin / want - 1.0).abs() < 0.01, "{nth}: {spin}, not {want}");
+    }
+    assert!(living > 3, "{living}");
+}
+
 /// How streets of eddies change the way of a leaf and of a bubble on the surface. The random part of the way is the same
 /// with and without them. A leaf turns at half the vorticity, and follows the flow with the lag of the source, 0.4 s. A
 /// bubble follows it at once, but only at the surface.
@@ -392,23 +425,31 @@ fn a_floating_leaf_moves_with_the_surface() {
     assert!(across.abs() < 0.01 * want, "{across}");
 }
 
-/// A sunken leaf stays on the bed, slower than the surface, and does not enter a stone.
+/// A sunken leaf stays on the bed, slower than the surface, and does not enter a stone. It slides around the edge: it never
+/// jumps, and passes stones on both sides.
 #[test]
 fn a_sunken_leaf_slides_around_stones() {
     let bed = |x: f32, _: f32| -0.2 + 0.01 * x;
     let stones = [([1.5, 0.5], 0.15), ([2.4, 0.4], 0.2)];
-    let (mut touched, mut passed) = (0, 0);
+    let (mut touched, mut passed, mut sides) = (0, 0, [0; 2]);
     for seed in 0..40 {
         let from = start(seed, -0.2);
+        let mut before = from.at;
         let mut leaf = Drifter::new(Kind::Sunk, &STREAM, from);
         let waters = Waters::builder().channel(&STREAM).wakes(&[]).floor(&bed).stones(&stones).build();
         for i in 1..=300_u16 {
             let now = from.born + 0.1 * f32::from(i);
             let pose = leaf.pose(&waters, now).unwrap();
+            let moved = (pose.at[0] - before[0]).hypot(pose.at[2] - before[2]);
+            assert!(moved < 0.1 * 1.5 * STREAM.surface_speed(), "{seed}: jumps {moved} m");
+            before = pose.at;
             for ([x, z], r) in stones {
                 let d = (pose.at[0] - x).hypot(pose.at[2] - z);
                 assert!(d > r - 1e-4, "{seed}: {d} in a stone of {r}");
-                touched += i32::from(d < r + 1e-4);
+                if d < r + 1e-4 {
+                    touched += 1;
+                    sides[usize::from(pose.at[2] > z)] += 1;
+                }
             }
             let above = pose.at[1] - bed(pose.at[0], pose.at[2]);
             assert!((0.0..0.1).contains(&above), "{seed}: {above} above the bed");
@@ -420,6 +461,7 @@ fn a_sunken_leaf_slides_around_stones() {
         passed += i32::from(gone > 2.0);
     }
     assert!(touched > 0 && passed > 30, "{touched} {passed}");
+    assert!(sides.iter().all(|n| *n > 0), "{sides:?}");
 }
 
 /// A sunken leaf rests, starts to move when turbulence speeds up the flow, and tumbles along slightly above the bed. At rest
