@@ -130,7 +130,8 @@ const WATER_N: [f32; 3] = [1.3312, 1.3345, 1.3393];
 /// Blur from the solar disc (degrees): a disc of radius 0.267° projected onto one direction.
 const SUN_SPREAD: f32 = 0.13;
 /// Airy width of the bow (rad): coefficient × (wavelength / drop diameter)^(2/3). The peak shifts by the
-/// same amount from the geometric-optics angle towards the bright side.
+/// same amount from the geometric-optics angle towards the bright side. In Airy's theory the peak alone shifts by 0.80
+/// (primary) and 1.44 (secondary), but the blur moves it too: 0.5 for both is closer for the finished primary.
 const AIRY_K: f32 = 0.5;
 /// Number of rays entering a drop, and the fine bins (degrees) that collect the geometric-optics
 /// brightness.
@@ -152,7 +153,10 @@ const FINE_BINS: usize = 1800;
 /// - Of the extinction efficiency of 2, half is diffraction (forwards) and half is geometric scattering:
 ///   the phase function is P = 0.5 × (ray weight / solid angle), and the radiance is E (1 − e^(−τ)) P.
 /// - The result is blurred by the solar disc and by the Airy width for the drop size (smaller drops give
-///   broader, paler bows that shift inwards for the primary).
+///   broader, paler bows that shift inwards for the primary). The width is an approximation that suits the primary: its
+///   brightest part is within 0.15° of Mie theory for drops of 0.3 to 2 mm. The secondary comes out too narrow, about
+///   half as wide as it should be on its dark side for drops of 0.5 mm. Its brightest part is then too close to the
+///   primary, by up to 0.5° for drops of 0.3 mm, 0.3° for 0.5 mm and 0.2° for 1 mm. Smaller drops were not compared.
 ///
 /// The drop diameter is clamped to 0.1 to 6 mm, and a value that is not finite is treated as 1 mm. The last
 /// table is cached, because building one takes about 120,000 rays.

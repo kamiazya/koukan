@@ -46,6 +46,7 @@ cpu_controls=(
     "water-square|$N/water/grid.rs|s/2.0 - 20.0 \/ 6.0 \* c2/2.0 - 4.0 * c2/|koukan-nature|water_damping|long_waves_fade_more_slowly_with_the_viscous_damping"
     "wave-group|$N/water/ripple.rs|s/GRAVITY + 3.0 \*/GRAVITY + 2.0 */|koukan-nature|waves|groups_move_at_the_slope_of_the_frequency the_slowest_wave"
     "wave-sea|$N/water/wind_sea.rs|s/powf(-0.33)/powf(-0.3)/|koukan-nature|waves|a_wind_sea"
+    "rainbow-side|$N/sky/rainbow.rs|s/if k == 1 { -airy }/if k == 1 { airy }/|koukan-nature|sky|rainbows_are_where_mie_theory_puts_them"
     "values-season|$N/season/foliage.rs|s/COLD_SUM: f32 = 60.0/COLD_SUM: f32 = 60.1/|koukan-nature|values|the_recorded_values_hold"
     "values-sky|$N/sky/shimmer.rs|s/HAURWITZ: f32 = 1098.0/HAURWITZ: f32 = 1099.0/|koukan-nature|values|the_recorded_values_hold"
     "values-wind|$N/wind/profile.rs|s/ROUGHNESS: Meters = Meters(0.05)/ROUGHNESS: Meters = Meters(0.051)/|koukan-nature|values|the_recorded_values_hold"
