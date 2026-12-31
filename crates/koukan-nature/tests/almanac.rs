@@ -177,3 +177,17 @@ fn a_day_has_a_sunrise_only_if_the_sun_rises() {
     assert!(worst < 1.0, "{worst} minutes"); // 0.65
     assert!(up_all_day > 700 && down_all_day > 600, "{up_all_day}, {down_all_day}");
 }
+
+/// A list of days has each day once, 24 hours apart.
+#[test]
+fn a_list_of_days_has_each_day() {
+    let place = Place {
+        latitude: 51.48,
+        longitude: 0.0,
+    };
+    let first = EpochMillis(1_773_964_800_000); // 2026-03-20 00:00 UTC
+    let want: Vec<_> = (0..3).map(|i| almanac::day(place, first + i * Millis::DAY)).collect();
+    assert_eq!(almanac::days(place, first, 3), want);
+    // The days get longer in March, so a day that is repeated or left out would show
+    assert!(want[0].set < want[1].set && want[1].set < want[2].set);
+}

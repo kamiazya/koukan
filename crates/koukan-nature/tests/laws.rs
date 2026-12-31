@@ -2,12 +2,12 @@
 #![cfg(all(feature = "sky", feature = "water", feature = "wind"))]
 
 use koukan_nature::{
-    sky::{aerial, almanac::civil, corona::bessel_j1, fog, mirage, moon_shape, shimmer, stars, virga},
+    sky::{aerial, almanac::civil, corona::bessel_j1, fog, mirage, moon_shape, rainbow, shimmer, stars, virga},
     water::current::{Current, SURFACE},
     water::vortex::{LAMB_PEAK, LAMB_PEAK_SHARE, lamb_oseen},
     wind::Gusts,
 };
-use koukan_util::units::{Celsius, Km, Meters, MetersPerSecond, Seconds, Share};
+use koukan_util::units::{Celsius, ClockTime, Degrees, Km, Meters, MetersPerSecond, Seconds, Share};
 use std::f64::consts::{PI, TAU};
 
 mod limits;
@@ -82,6 +82,30 @@ fn drops_from_half_a_millimetre_fall_as_fast_as_measured() {
     for (d, speed) in [(0.5, 2.06), (1.0, 4.03), (2.0, 6.49), (3.0, 8.06), (4.0, 8.83), (5.0, 9.09)] {
         let got = virga::drop_speed(d);
         assert!(f64::from((got / speed - 1.0).abs()) < limit("fall") / 100.0, "{d} mm: {got}, not {speed}");
+    }
+}
+
+/// Without a size there is no speed. The finest drops follow Stokes: the speed grows with the square of the diameter.
+#[test]
+fn the_finest_drops_follow_stokes() {
+    for none in [0.0, -1.0, f32::NAN] {
+        assert!(virga::drop_speed(none).abs() < f32::MIN_POSITIVE, "{none} mm");
+    }
+    let ratio = virga::drop_speed(0.018) / virga::drop_speed(0.009);
+    assert!((ratio - 4.0).abs() < 1e-3, "{ratio}");
+}
+
+/// The drops of a rainbow give the curtain of rain. Without a rainbow the intensity does: 10 mm/h at full strength, and
+/// the least that counts as rain, 0.05 mm/h, at none.
+#[test]
+fn the_curtain_of_rain_takes_the_drops_of_the_rainbow_or_of_the_rain() {
+    let (air, dew) = (Some(Celsius(25.0)), Some(Celsius(10.0)));
+    assert_eq!(virga::of(1.5, Share::FULL, air, dew), virga::shaft(1.5, air, dew));
+    for (rain, mm) in [(Share::FULL, 10.0), (Share::NONE, 0.05)] {
+        for no_rainbow in [0.0, -1.0] {
+            let want = virga::shaft(rainbow::drop_size(mm), air, dew);
+            assert_eq!(virga::of(no_rainbow, rain, air, dew), want, "{mm} mm/h");
+        }
     }
 }
 
@@ -233,6 +257,66 @@ fn contrast_at_the_visibility() {
     }
     let left = (-fog::layer(Share::FULL).density * fog::SEEN_M.1.0).exp();
     assert!((left - 0.05).abs() < 5e-4, "fog: {left}");
+}
+
+/// Fog forms on a clear, calm night that has cooled enough, in its season and without rain, from midnight until the sun
+/// warms the ground. One condition that is not met prevents it, and one half met halves it.
+#[test]
+fn what_radiation_fog_needs() {
+    let good = fog::Night::builder()
+        .foggy(false)
+        .cooled(Celsius(13.0))
+        .in_season(true)
+        .rain(false)
+        .clock(ClockTime::hm(3, 0))
+        .sun_elevation(Degrees(-30.0))
+        .wind(MetersPerSecond(1.0))
+        .cloud(Share::NONE)
+        .build();
+    let strength = |change: &dyn Fn(&mut fog::Night)| {
+        let mut night = good;
+        change(&mut night);
+        fog::radiation(&night).get()
+    };
+    assert!((strength(&|_| ()) - 1.0).abs() < 1e-6);
+    let prevents: [&dyn Fn(&mut fog::Night); 8] = [
+        &|n| n.cooled = None,
+        &|n| n.cooled = Some(Celsius(8.0)),
+        &|n| n.in_season = false,
+        &|n| n.rain = true,
+        &|n| n.clock = ClockTime::hm(21, 0),
+        &|n| n.sun_elevation = Degrees(14.0),
+        &|n| n.wind = MetersPerSecond(4.0),
+        &|n| n.cloud = Share::new(0.6),
+    ];
+    for (i, change) in prevents.iter().enumerate() {
+        assert!(strength(change) < 1e-6, "condition {i}");
+        // Whatever the rest, reported fog is fog
+        let reported = strength(&|n| {
+            change(n);
+            n.foggy = true;
+        });
+        assert!((reported - 1.0).abs() < 1e-6, "condition {i}");
+    }
+    let halves: [&dyn Fn(&mut fog::Night); 4] = [
+        &|n| n.cooled = Some(Celsius(10.5)),
+        &|n| n.sun_elevation = Degrees(9.0),
+        &|n| n.wind = MetersPerSecond(3.0),
+        &|n| n.cloud = Share::new(0.45),
+    ];
+    for (i, change) in halves.iter().enumerate() {
+        assert!((strength(change) - 0.5).abs() < 1e-5, "condition {i}");
+    }
+}
+
+/// Fog of full strength is 140 m thick, and no fog hides nothing, however far one looks.
+#[test]
+fn the_ends_of_the_strength_of_fog() {
+    assert!((fog::layer(Share::FULL).top.0 - 140.0).abs() < 1e-3);
+    let none = fog::layer(Share::NONE);
+    for slope in [0.0, 1.0] {
+        assert!(none.depth(slope, Meters(0.0), Meters(f32::INFINITY)).abs() < f32::MIN_POSITIVE);
+    }
 }
 
 /// The column of a fog layer is the sum of its density, which is even up to the taper and falls linearly to 0 at the top.
