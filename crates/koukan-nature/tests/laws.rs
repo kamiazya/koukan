@@ -1,11 +1,13 @@
-//! Formulas of the sky and the water against laws, and against values that are widely published.
-#![cfg(all(feature = "sky", feature = "water"))]
+//! Formulas of the sky, the water and the wind against laws, and against values that are widely published.
+#![cfg(all(feature = "sky", feature = "water", feature = "wind"))]
 
 use koukan_nature::{
-    sky::{aerial, almanac::civil, corona::bessel_j1, fog, moon_shape, stars, virga},
+    sky::{aerial, almanac::civil, corona::bessel_j1, fog, mirage, moon_shape, shimmer, stars, virga},
+    water::current::{Current, SURFACE},
     water::vortex::{LAMB_PEAK, LAMB_PEAK_SHARE, lamb_oseen},
+    wind::Gusts,
 };
-use koukan_util::units::{Celsius, Km, Meters, Share};
+use koukan_util::units::{Celsius, Km, Meters, MetersPerSecond, Seconds, Share};
 use std::f64::consts::{PI, TAU};
 
 /// The midpoints of `n` equal parts of `from` to `to`, and the length of a part.
@@ -92,7 +94,8 @@ fn zeros_and_extremes_of_the_bessel_function() {
     }
 }
 
-/// The moon is a sphere, lit where its surface faces the sun. The sun stands behind a new moon and moves to the right.
+/// The moon is a sphere, lit where its surface faces the sun. Seen from the northern hemisphere, the sun stands behind a new
+/// moon and moves to the right.
 #[test]
 fn the_moon_is_a_sphere_lit_by_the_sun() {
     for age in [0.0, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9_f32] {
@@ -184,5 +187,100 @@ fn the_faintest_star_and_its_sky() {
     for sky in [16.0, 18.0, 20.0, 21.8] {
         let back = stars::sky_of_limit(stars::naked_eye_limit(sky));
         assert!((back - sky).abs() < 1e-3, "{sky}: {back}");
+    }
+}
+
+/// No water crosses the shore of a pond, and what comes in at the inlet leaves a circle around it.
+#[test]
+fn the_current_of_a_pond_stays_inside() {
+    let (inlet, flow, depth) = ([1.0, 0.4], 0.002, 0.5);
+    let pond = Current::new(2.0, (inlet, 2.5), flow, depth, 1.0).without_jet();
+    let around = |centre: [f32; 2], radius: f32| {
+        let (angles, step) = parts(0.0, TAU, 720);
+        angles
+            .map(move |a| {
+                let (sin, cos) = a.sin_cos();
+                let [x, z] = pond.at(centre[0] + radius * cos, centre[1] + radius * sin);
+                (a, f64::from(x * cos + z * sin), f64::from(radius) * step)
+            })
+            .collect::<Vec<_>>()
+    };
+    let fastest = f64::from(pond.at(0.0, 0.0)[0].hypot(pond.at(0.0, 0.0)[1]));
+    for (a, outward, _) in around([0.0, 0.0], 2.0) {
+        // Near the outlet, the water leaves
+        if (a - 2.5).abs() > 0.2 {
+            assert!(outward.abs() < 0.005 * fastest, "{a}: {outward}, {fastest} in the middle");
+        }
+    }
+    let leaves: f64 = around(inlet, 0.5).iter().map(|(_, outward, arc)| outward * arc).sum();
+    let enters = f64::from(flow / depth * SURFACE);
+    assert!((leaves / enters - 1.0).abs() < 1e-3, "{leaves}, not {enters}");
+}
+
+/// Over a long time, gusts have the mean 0 and the standard deviation 1, and the two directions do not follow each other.
+#[test]
+fn gusts_have_the_stated_spread() {
+    for (seed, mean, height) in [(1, 3.0, 2.0), (7, 10.0, 10.0), (42, 0.8, 30.0)] {
+        let n = 40_000;
+        let at = |t: f32, part| {
+            f64::from(Gusts::new(seed).unit(MetersPerSecond(mean), Meters(height), Seconds(t), part))
+        };
+        let (mut sum, mut square, mut product) = (0.0, 0.0, 0.0);
+        for t in parts(0.0, 74_000.0, n).0 {
+            let (along, across) = (at(t, 0), at(t, 1));
+            sum += along;
+            square += along * along;
+            product += along * across;
+        }
+        let n = f64::from(n);
+        assert!((sum / n).abs() < 0.02, "{seed}: mean {}", sum / n);
+        assert!((square / n - 1.0).abs() < 0.03, "{seed}: variance {}", square / n);
+        assert!((product / n).abs() < 0.03, "{seed}: covariance {}", product / n);
+    }
+}
+
+/// In a calm, only convection stirs the air (free convection): the fluctuations do not depend on the wind, fall with the
+/// height to the power −4/3 and grow with the heat to the power 4/3.
+#[test]
+fn heat_shimmer_of_free_convection() {
+    let at = |z, flux, roughness| f64::from(shimmer::cn2(z, flux, MetersPerSecond(0.0), Celsius(25.0), roughness));
+    let base = at(20.0, 200.0, 0.05);
+    // A rougher ground has a stronger friction velocity for the same wind
+    for (value, times) in [
+        (at(20.0, 200.0, 0.1), 1.0),
+        (at(160.0, 200.0, 0.05), 1.0 / 16.0),
+        (at(20.0, 400.0, 0.05), 2.0_f64.powf(4.0 / 3.0)),
+    ] {
+        assert!((value / base / times - 1.0).abs() < 0.002, "{}, not {times}", value / base);
+    }
+}
+
+/// A ray towards warm ground turns back before it reaches it if it is flatter than a critical angle. In air in level layers
+/// this angle follows from the refractive index at the eye and at the ground alone (Snell's law), with the curvature of
+/// the Earth added.
+#[test]
+fn rays_turn_back_above_warm_ground() {
+    let index = |kelvin: f64, z: f64| 78e-6 * 1013.0 * (1.0 - 0.0342 * z / kelvin) / kelvin;
+    let (eye, far) = (1.5, 3000.0);
+    for (contrast, celsius) in [(3.0, 10.0), (6.0, 25.0), (12.0, 30.0_f32)] {
+        let layer = mirage::Layer::builder()
+            .contrast(contrast)
+            .heat_roughness(0.002)
+            .canopy(0.0)
+            .celsius(Celsius(celsius))
+            .build();
+        // The profile is logarithmic, from the ground at the roughness length to the air at 2 m
+        let kelvin = |z: f64| {
+            let share = (z / 0.002).ln() / (2.0_f64 / 0.002).ln();
+            f64::from(celsius) + 273.15 + f64::from(contrast) * (1.0 - share)
+        };
+        let difference = index(kelvin(eye), eye) - index(kelvin(0.002), 0.0);
+        let critical = (2.0 * (difference + eye / 6.371e6)).sqrt().to_degrees();
+        let seen = mirage::mirage(&layer, shimmer::Sight { eye: 1.5, far: 3000.0 });
+        for (i, apparent) in mirage::APPARENT.into_iter().enumerate() {
+            // The ground nearer than the wall is seen below the foot of the wall
+            let ground = f64::from(seen.source(i)) < (-eye / far).atan().to_degrees() * 1.2;
+            assert_eq!(ground, f64::from(-apparent) > critical, "{contrast} K, {apparent}°: critical {critical}");
+        }
     }
 }

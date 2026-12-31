@@ -33,9 +33,10 @@ differs by part:
   for its strokes). Many limits are named constants
   that the tests read too, so a change of such a value goes unnoticed.
 - Schools of fish: every fish of a school turns along an arc (`motion::turning::check`), at every step of 34 runs of a minute.
-- Some formulas of the sky and the water, against laws and published values: ripples and wind waves (`tests/waves.rs`), where
+- Some formulas of the sky, the water and the wind, against laws and published values: ripples and wind waves (`tests/waves.rs`), where
   rainbows are brightest (`tests/sky.rs`), and vortices, haze, fog, humidity, falling drops, the lit part of the moon, the
-  calendar and faint stars (`tests/laws.rs`).
+  calendar, faint stars, the current of a pond, the spread of gusts, heat shimmer in a calm and the rays of a mirage
+  (`tests/laws.rs`).
 - The other formulas of `koukan-nature` (sky, water, wind, season, plants, motion): values of a few
   inputs per formula recorded from the code itself (`tests/values.txt`). They show that a value
   changed, not that it is right, and formulas and inputs outside that file can change unnoticed.
