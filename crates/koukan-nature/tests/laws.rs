@@ -217,7 +217,8 @@ fn the_current_of_a_pond_stays_inside() {
     assert!((leaves / enters - 1.0).abs() < 1e-3, "{leaves}, not {enters}");
 }
 
-/// Over a long time, gusts have the mean 0 and the standard deviation 1, and the two directions do not follow each other.
+/// Over a long time, gusts have, as their description says, the mean 0 and the standard deviation 1, and the two directions
+/// do not follow each other.
 #[test]
 fn gusts_have_the_stated_spread() {
     for (seed, mean, height) in [(1, 3.0, 2.0), (7, 10.0, 10.0), (42, 0.8, 30.0)] {
@@ -239,8 +240,8 @@ fn gusts_have_the_stated_spread() {
     }
 }
 
-/// In a calm, only convection stirs the air (free convection): the fluctuations do not depend on the wind, fall with the
-/// height to the power −4/3 and grow with the heat to the power 4/3.
+/// In a calm, only convection stirs the air (free convection): the fluctuations do not depend on the friction of the wind,
+/// fall with the height to the power −4/3 and grow with the heat to the power 4/3.
 #[test]
 fn heat_shimmer_of_free_convection() {
     let at = |z, flux, roughness| f64::from(shimmer::cn2(z, flux, MetersPerSecond(0.0), Celsius(25.0), roughness));
@@ -257,30 +258,43 @@ fn heat_shimmer_of_free_convection() {
 
 /// A ray towards warm ground turns back before it reaches it if it is flatter than a critical angle. In air in level layers
 /// this angle follows from the refractive index at the eye and at the ground alone (Snell's law), with the curvature of
-/// the Earth added.
+/// the Earth added. The warmth of the ground is chosen so that the critical angle is 2% above or below that of the ray.
 #[test]
+#[expect(clippy::cast_possible_truncation, reason = "the layer takes f32")]
 fn rays_turn_back_above_warm_ground() {
-    let index = |kelvin: f64, z: f64| 78e-6 * 1013.0 * (1.0 - 0.0342 * z / kelvin) / kelvin;
-    let (eye, far) = (1.5, 3000.0);
-    for (contrast, celsius) in [(3.0, 10.0), (6.0, 25.0), (12.0, 30.0_f32)] {
-        let layer = mirage::Layer::builder()
-            .contrast(contrast)
-            .heat_roughness(0.002)
-            .canopy(0.0)
-            .celsius(Celsius(celsius))
-            .build();
-        // The profile is logarithmic, from the ground at the roughness length to the air at 2 m
-        let kelvin = |z: f64| {
-            let share = (z / 0.002).ln() / (2.0_f64 / 0.002).ln();
-            f64::from(celsius) + 273.15 + f64::from(contrast) * (1.0 - share)
-        };
-        let difference = index(kelvin(eye), eye) - index(kelvin(0.002), 0.0);
-        let critical = (2.0 * (difference + eye / 6.371e6)).sqrt().to_degrees();
-        let seen = mirage::mirage(&layer, shimmer::Sight { eye: 1.5, far: 3000.0 });
-        for (i, apparent) in mirage::APPARENT.into_iter().enumerate() {
-            // The ground nearer than the wall is seen below the foot of the wall
-            let ground = f64::from(seen.source(i)) < (-eye / far).atan().to_degrees() * 1.2;
-            assert_eq!(ground, f64::from(-apparent) > critical, "{contrast} K, {apparent}°: critical {critical}");
+    let (eye, far, ground, celsius) = (1.5, 3000.0, 0.15, 25.0);
+    let (heat_roughness, displacement, air) = (0.002, 0.1, 298.15);
+    let index = |kelvin: f64, z: f64| 78e-6 * 1013.0 * (1.0 - 0.0342 * z / air) / kelvin;
+    // The profile is logarithmic, from the ground at the roughness length to the air at 2 m
+    let kelvin = |contrast: f64, z: f64| {
+        air + contrast * (1.0 - ((z - displacement) / heat_roughness).ln() / (2.0 / heat_roughness).ln())
+    };
+    let critical = |contrast: f64| {
+        let difference = index(kelvin(contrast, eye), eye) - index(kelvin(contrast, ground), ground);
+        (2.0 * (difference + (eye - ground) / 6.371e6)).sqrt().to_degrees()
+    };
+    // In standard air, the ground nearer than the wall is seen below the foot of the wall
+    let bend = 1.0 / 6.371e6 - 78e-6 * 1013.0 / (air * air) * (0.0342 - 0.0065);
+    let foot = ((ground - eye) / far - bend * far / 2.0).atan().to_degrees();
+    for (i, apparent) in mirage::APPARENT.into_iter().enumerate() {
+        let angle = -f64::from(apparent);
+        if !(0.08..0.22).contains(&angle) {
+            continue;
+        }
+        for (times, turns_back) in [(1.02, true), (0.98, false)] {
+            let (mut low, mut high) = (0.0, 100.0);
+            for _ in 0..50 {
+                let middle = f64::midpoint(low, high);
+                (low, high) = if critical(middle) < angle * times { (middle, high) } else { (low, middle) };
+            }
+            let layer = mirage::Layer::builder()
+                .contrast(low as f32)
+                .heat_roughness(heat_roughness as f32)
+                .canopy(ground as f32)
+                .celsius(Celsius(celsius))
+                .build();
+            let seen = mirage::mirage(&layer, shimmer::Sight { eye: eye as f32, far: far as f32 });
+            assert_eq!(f64::from(seen.source(i)) > foot, turns_back, "{apparent}°, {low} K");
         }
     }
 }
