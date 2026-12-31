@@ -316,7 +316,7 @@ fn the_eddies_of_a_narrow_rock() {
         life: 3.0,
     };
     let every = 0.5 * wake.width / (0.2 * speed);
-    let now = 10.2 * every;
+    let now = 10.4 * every;
     let mut living = 0;
     for (nth, side) in (0..=10_u8).rev().zip([1.0_f32, -1.0].into_iter().cycle()) {
         let age = now - f32::from(nth) * every;
