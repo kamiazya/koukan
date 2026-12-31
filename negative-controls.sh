@@ -108,6 +108,7 @@ W=crates/koukan-nature/src/water/gpu
 WAVES=light_on_the_sea_floor_is_that_of_its_waves
 ENTERS=light_enters_the_water_by_the_laws_of_snell_and_fresnel
 SKY=the_sky_agrees_with_the_library
+LAWS=the_sky_follows_its_laws
 
 # name | file | sed expression | the test that must fail | the text its failure must contain
 gpu_controls=(
@@ -154,6 +155,11 @@ gpu_controls=(
     "gpu-star-dimmed|$K/stars.wgsl|s/0.50572/0.51572/|$SKY|the sky differs: [\"dimmed stars\"]"
     "gpu-star-grid|$K/stars.wgsl|s/atan2(eq.y, eq.x)/atan2(-eq.y, eq.x)/|$SKY|the sky differs: [\"way back of stars\"]"
     "gpu-star-dir|$K/stars.wgsl|s/let polar = p.y/let polar = 0.999 * p.y/|$SKY|the sky differs: [\"places of stars\", \"way back of stars\"]"
+    "gpu-shell-root|$K/shell.wgsl|s/h \* (2.0 \* EARTH_KM + h)/h * 2.0 * EARTH_KM/|$LAWS|the sky differs: [\"cloud layer\", \"pattern of the cloud layer\"]"
+    "gpu-shell-slant|$K/shell.wgsl|s/(b + t) \/ (EARTH_KM + h)/(b + t) \/ EARTH_KM/|$LAWS|the sky differs: [\"pattern of the cloud layer\"]"
+    "gpu-ozone-shell|$K/ozone.wgsl|s/SHELL: f32 = 0.99656/SHELL: f32 = 0.9969/|$LAWS|the sky differs: [\"ozone\"]"
+    "gpu-cloud-through|$K/cloud_light.wgsl|s/2.0 \/ 3.0 - mu/2.0 \/ 3.0 + mu/|$LAWS|the sky differs: [\"light through a cloud\"]"
+    "gpu-clear-coefficient|$K/clear.wgsl|s/0.1206 \* t/0.1306 * t/|the_clear_sky_is_that_of_preetham|the clear sky differs"
     "gpu-corona-place|$K/corona.wgsl|s/LAMBDA: f32 = 0.55/LAMBDA: f32 = 0.56/|$SKY|the sky differs: [\"corona\"]"
     "gpu-mirror-fast|$K/reflection.wgsl|s/(c \* (g - c) + 1.0)/(c * (g - c) + 1.01)/|$SKY|the sky differs: [\"water mirror\", \"water mirror, flat\"]"
     "gpu-mirror-total|$K/reflection.wgsl|s/if sin_t2 >= 1.0/if sin_t2 >= 9.0/|$SKY|light leaves the water at a flat angle"
