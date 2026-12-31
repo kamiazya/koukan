@@ -42,9 +42,9 @@ for i in range(64):
     place = ephem.Observer()
     place.pressure, place.horizon = 0, "-0.833"
     # Half at the latitudes with the largest errors
-    latitude = round(random.uniform(-60, 60), 2) if i % 4 < 2 else (-65, -60, 60, 65)[i // 4 % 4]
-    longitude = round(random.uniform(-180, 180), 2)
-    place.lat, place.lon = str(latitude), str(longitude)
+    north = round(random.uniform(-60, 60), 2) if i % 4 < 2 else (-65, -60, 60, 65)[i // 4 % 4]
+    east = round(random.uniform(-180, 180), 2)
+    place.lat, place.lon = str(north), str(east)
     place.date = START + random.random() * (END - START - 2)
     following = (place.next_rising, place.next_setting)[i % 2]
-    print(("rise", "set")[i % 2], seconds(following(ephem.Sun(), use_center=True)), latitude, longitude)
+    print(("rise", "set")[i % 2], seconds(following(ephem.Sun(), use_center=True)), north, east)
