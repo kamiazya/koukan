@@ -44,6 +44,8 @@ cpu_controls=(
     "water-courant|$N/water/grid.rs|s/let c2 = self.courant2;/let c2 = self.courant2 * 1.1;/|koukan-nature|water_damping|a_swinging_wave_fades_alike_in_every_form long_waves_fade_more_slowly_with_the_viscous_damping no_wave_grows_without_drops"
     "ease-rate|$N/motion/clock.rs|s/1.0 - (1.0 - k).powf(frames)/k * frames/|koukan-nature|clock|easing_is_the_same_at_any_frame_rate"
     "water-square|$N/water/grid.rs|s/2.0 - 20.0 \/ 6.0 \* c2/2.0 - 4.0 * c2/|koukan-nature|water_damping|long_waves_fade_more_slowly_with_the_viscous_damping"
+    "wave-group|$N/water/ripple.rs|s/GRAVITY + 3.0 \*/GRAVITY + 2.0 */|koukan-nature|waves|groups_move_at_the_slope_of_the_frequency the_slowest_wave"
+    "wave-sea|$N/water/wind_sea.rs|s/powf(-0.33)/powf(-0.3)/|koukan-nature|waves|a_wind_sea"
     "values-season|$N/season/foliage.rs|s/COLD_SUM: f32 = 60.0/COLD_SUM: f32 = 60.1/|koukan-nature|values|the_recorded_values_hold"
     "values-sky|$N/sky/shimmer.rs|s/HAURWITZ: f32 = 1098.0/HAURWITZ: f32 = 1099.0/|koukan-nature|values|the_recorded_values_hold"
     "values-wind|$N/wind/profile.rs|s/ROUGHNESS: Meters = Meters(0.05)/ROUGHNESS: Meters = Meters(0.051)/|koukan-nature|values|the_recorded_values_hold"
