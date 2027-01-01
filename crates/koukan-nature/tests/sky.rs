@@ -164,32 +164,52 @@ fn ozone_dims_the_light_on_a_cloud_as_measured() {
     }
 }
 
-/// Angles from the antisolar point (degrees) of the brightest red, green and blue of the two bows, by drop diameter (mm).
-/// Computed apart from this crate with Mie theory, which has neither rays nor the approximation of Airy, from the wavelengths
-/// and refractive indices of the table: averaged over drops within 6% of each diameter, and blurred by the solar disc.
-/// The last number is the tolerance for the secondary bow, whose peak is known to move too little with small drops: see
-/// `glow_table`.
+/// The brightest red, green and blue of the two bows by drop diameter (mm): the angle from the antisolar point (degrees), the
+/// light, and for the secondary bow how far towards the dark side the light falls to half (degrees). Computed apart from this
+/// crate with Mie theory, which has neither rays nor the approximation of Airy, from the wavelengths and refractive indices
+/// of the table, for the same spread of 161 sizes, and blurred by the solar disc.
 #[test]
 #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss, reason = "small")]
 fn rainbows_are_where_mie_theory_puts_them() {
-    let bows = [
-        (0.3, [41.58, 41.19, 40.59], [51.74, 52.46, 53.54], limit("bow-secondary-0.3")),
-        (0.5, [41.81, 41.39, 40.76], [51.35, 52.12, 53.26], limit("bow-secondary-0.5")),
-        (1.0, [42.01, 41.57, 40.92], [51.02, 51.80, 52.99], limit("bow-secondary-1")),
-        (2.0, [42.14, 41.69, 41.02], [50.79, 51.60, 52.81], limit("bow-secondary-2")),
+    let primary = [
+        (0.3, [(41.68, 0.2024), (41.27, 0.2142), (40.66, 0.2329)]),
+        (0.5, [(41.87, 0.2315), (41.45, 0.2452), (40.81, 0.2630)]),
+        (1.0, [(42.05, 0.2684), (41.61, 0.2797), (40.95, 0.2938)]),
+        (2.0, [(42.16, 0.2882), (41.70, 0.2943), (41.02, 0.3014)]),
     ];
-    for (drop, primary, secondary, known) in bows {
+    let secondary = [
+        [(51.50, 0.0287, 1.247), (52.31, 0.0292, 1.161), (53.45, 0.0309, 0.985)],
+        [(51.26, 0.0339, 0.923), (52.02, 0.0342, 0.801), (53.18, 0.0359, 0.690)],
+        [(50.94, 0.0399, 0.563), (51.75, 0.0417, 0.508), (52.94, 0.0428, 0.447)],
+        [(50.75, 0.0472, 0.376), (51.58, 0.0478, 0.346), (52.77, 0.0486, 0.300)],
+    ];
+    let near = |got: f32, want: f32, part: f64| f64::from((got / want - 1.0).abs()) < part;
+    for ((drop, first), second) in primary.into_iter().zip(secondary) {
         let rows = glow_table(drop);
-        for (expected, tolerance) in [(primary, limit("bow-primary")), (secondary, known)] {
-            for (c, angle) in expected.into_iter().enumerate() {
-                let at = |i: usize| rows[i][c];
-                let first = ((angle - 3.0 - GLOW_FROM) / GLOW_STEP) as usize;
-                let top = (first..first + 24).max_by(|a, b| at(*a).total_cmp(&at(*b))).unwrap();
-                // The peak of the parabola through the brightest row and its neighbours
+        for c in 0..3 {
+            let at = |i: usize| rows[i][c];
+            // Row, angle and light of the peak of the parabola through the brightest row and its neighbours
+            let peak = |angle: f32| {
+                let from = ((angle - 3.0 - GLOW_FROM) / GLOW_STEP) as usize;
+                let top = (from..from + 24).max_by(|a, b| at(*a).total_cmp(&at(*b))).unwrap();
                 let (left, mid, right) = (at(top - 1), at(top), at(top + 1));
-                let peak = GLOW_FROM + GLOW_STEP * (top as f32 + 0.5 * (left - right) / (left - 2.0 * mid + right));
-                assert!(f64::from((peak - angle).abs()) < tolerance, "{drop} mm, colour {c}: {peak}, not {angle}");
-            }
+                let off = 0.5 * (left - right) / (left - 2.0 * mid + right);
+                let angle = GLOW_FROM + GLOW_STEP * (top as f32 + off);
+                (top, angle, mid - 0.25 * (left - right) * off)
+            };
+            let (angle, light) = first[c];
+            let (_, got, seen) = peak(angle);
+            assert!(f64::from((got - angle).abs()) < limit("bow-primary"), "{drop} mm, {c}: {got}, not {angle}");
+            assert!(near(seen, light, limit("bow-light")), "{drop} mm, {c}: {seen}, not {light}");
+
+            let (angle, light, width) = second[c];
+            let (top, got, seen) = peak(angle);
+            assert!(f64::from((got - angle).abs()) < limit("bow-secondary"), "{drop} mm, {c}: {got}, not {angle}");
+            assert!(near(seen, light, limit("bow-light")), "{drop} mm, {c}: {seen}, not {light}");
+            let dark = (0..top).rev().find(|i| at(*i) < 0.5 * seen).unwrap();
+            let half = dark as f32 + (0.5 * seen - at(dark)) / (at(dark + 1) - at(dark));
+            let fall = got - GLOW_FROM - GLOW_STEP * half;
+            assert!(near(fall, width, limit("bow-secondary-width")), "{drop} mm, {c}: {fall}, not {width}");
         }
     }
 }

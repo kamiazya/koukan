@@ -31,5 +31,5 @@ fn every_row_names_a_test_that_uses_its_limit() {
         );
         checked += 1;
     }
-    assert_eq!(checked, 17, "rows with a test");
+    assert_eq!(checked, 16, "rows with a test");
 }
