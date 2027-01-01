@@ -129,10 +129,14 @@ const WAVELENGTHS: [f32; 3] = [0.65, 0.55, 0.45];
 const WATER_N: [f32; 3] = [1.3312, 1.3345, 1.3393];
 /// Blur from the solar disc (degrees): a disc of radius 0.267° projected onto one direction.
 const SUN_SPREAD: f32 = 0.13;
-/// Airy width of the bow (rad): coefficient × (wavelength / drop diameter)^(2/3). The peak shifts by the
-/// same amount from the geometric-optics angle towards the bright side. In Airy's theory the peak alone shifts by 0.80
-/// (primary) and 1.44 (secondary), but the blur moves it too: 0.5 for both is closer for the finished primary.
-const AIRY_K: f32 = 0.5;
+/// How the diameters of the drops are spread: the number of drops per step of the logarithm of the diameter is a normal
+/// distribution with this deviation around `drop_mm`. About two drops in three are within 25% of it. It is a choice, not a
+/// measured rain. It is added up in [`SIZES`] steps out to 2.5 deviations, by the area of the drops. Drops of one size
+/// would draw dark and bright stripes beside the bow that rain seldom shows.
+const SIZE_SPREAD: f64 = 0.25;
+const SIZES: u16 = 21;
+/// How far the blur reaches to each side, in steps of [`FINE`] (8 degrees).
+const REACH: u16 = 160;
 /// Number of rays entering a drop, and the fine bins (degrees) that collect the geometric-optics
 /// brightness.
 const RAYS: u16 = 20_000;
@@ -152,11 +156,18 @@ const FINE_BINS: usize = 1800;
 ///   the rain.
 /// - Of the extinction efficiency of 2, half is diffraction (forwards) and half is geometric scattering:
 ///   the phase function is P = 0.5 × (ray weight / solid angle), and the radiance is E (1 − e^(−τ)) P.
-/// - The result is blurred by the solar disc and by the Airy width for the drop size (smaller drops give
-///   broader, paler bows that shift inwards for the primary). The width is an approximation that suits the primary: its
-///   brightest part is within 0.15° of Mie theory for drops of 0.3 to 2 mm. The secondary comes out too narrow, about
-///   half as wide as it should be on its dark side for drops of 0.5 mm. Its brightest part is then too close to the
-///   primary, by up to 0.5° for drops of 0.3 mm, 0.3° for 0.5 mm and 0.2° for 1 mm. Smaller drops were not compared.
+/// - The result is blurred by the solar disc, and by the Airy function for the drop size: with that blur, the brightness of
+///   rays near the edge of a bow becomes that of Airy's theory. Its width follows from the wavelength, the drop and the
+///   refractive index alone. Smaller drops give broader, paler bows that shift inwards for the primary and outwards for the
+///   secondary. The diameters are spread around `drop_mm`, by about 25%. `drop_mm` is the median by number. The median by
+///   volume, which [`drop_size`] gives, is about 1.2 times that for this spread: passed here unchanged, it draws the bow of
+///   slightly larger drops.
+///
+/// Against Mie theory for drops of 0.3 to 2 mm, spread in the same way, the brightest part of either bow is within 0.15°,
+/// its light within 10%, and the dark side of the secondary bow is up to 15% too narrow. Light reflected from the outside of
+/// the drops, which is left out, is part of that. With smaller drops the secondary bow is further off: its red lies about
+/// 0.5° too far out for drops of 0.1 mm. Larger drops were not compared. They are flattened, and their bows differ from
+/// these.
 ///
 /// The drop diameter is clamped to 0.1 to 6 mm, and a value that is not finite is treated as 1 mm. The last
 /// table is cached, because building one takes about 120,000 rays.
@@ -183,21 +194,88 @@ pub fn glow_table(drop_mm: f32) -> [[f32; 4]; GLOW_ROWS] {
 fn glow_rows(drop: f32) -> [[f32; 4]; GLOW_ROWS] {
     let mut rows = [[0.0; 4]; GLOW_ROWS];
     for (c, (&lambda, &n)) in WAVELENGTHS.iter().zip(&WATER_N).enumerate() {
-        let airy = (AIRY_K * (lambda * 1e-3 / drop).powf(2.0 / 3.0)).to_degrees();
-        let blur = SUN_SPREAD.hypot(airy);
         for k in 1..=2 {
             let fine = scattered(n, k);
-            // The primary bow is brighter on the inside (smaller angles) and the secondary on the outside.
-            // The Airy peak shifts towards that side
-            let shift = if k == 1 { -airy } else { airy };
-            let mut at = GLOW_FROM - shift;
+            let kernel = spread_of_sizes(f64::from(lambda) * 1e-3, f64::from(n), k, f64::from(drop));
+            let mut at = GLOW_FROM;
             for out in &mut rows {
-                out[c] += blurred(&fine, at, blur);
+                out[c] += blurred(&fine, at, &kernel);
                 at += GLOW_STEP;
             }
         }
     }
     rows
+}
+
+/// Share of the light that the blur moves by each angle, for drops spread around the diameter `drop` (mm), a `wavelength`
+/// (mm), the refractive index `water` and `k` reflections. The first angle is 0.5 - [`REACH`] steps of [`FINE`].
+fn spread_of_sizes(wavelength: f64, water: f64, k: i32, drop: f64) -> Vec<f64> {
+    // The bright side is at smaller angles for the primary bow and at larger ones for the secondary
+    let bright = if k == 1 { -1.0 } else { 1.0 };
+    let angles = || (0..2 * REACH).map(|i| (f64::from(i) + 0.5 - f64::from(REACH)) * f64::from(FINE));
+    let mut all = vec![0.0; usize::from(2 * REACH)];
+    let mut area = 0.0;
+    for i in 0..SIZES {
+        let z = 5.0 * f64::from(i) / f64::from(SIZES - 1) - 2.5;
+        let size = drop * (SIZE_SPREAD * z).exp();
+        let share = (-0.5 * z * z).exp() * size * size;
+        let width = airy_width(wavelength / size, water, k);
+        let one: Vec<f64> = angles().map(|a| airy_blur(-bright * a, width)).collect();
+        let sum: f64 = one.iter().sum();
+        for (a, o) in all.iter_mut().zip(&one) {
+            *a += share * o / sum;
+        }
+        area += share;
+    }
+    for a in &mut all {
+        *a /= area;
+    }
+    all
+}
+
+/// Width of the Airy blur (degrees) for the ratio `lambda` of wavelength to drop diameter. Near the edge of a bow the
+/// deviation of a ray is that of the edge plus h (b - b0)^2, where b is the distance from the axis in radii; the width is
+/// (h / 4)^(1/3) (lambda / pi)^(2/3).
+fn airy_width(lambda: f64, water: f64, k: i32) -> f64 {
+    let (n2, p) = (water * water, f64::from(k + 1));
+    let across = (n2 - 1.0) / (p * p - 1.0); // 1 - b0^2
+    let b0 = (1.0 - across).sqrt();
+    let h = b0 * (across.powf(-1.5) - p * (n2 - 1.0 + across).powf(-1.5));
+    (0.25 * h).cbrt().to_degrees() * (lambda / std::f64::consts::PI).powf(2.0 / 3.0)
+}
+
+/// The Airy function of `angle / width`, blurred by the solar disc. `angle` is towards the dark side, both in degrees.
+/// With q = [`SUN_SPREAD`] / width and x = angle / width, it is exp(q^2 x / 2 + q^6 / 12) Ai(x + q^4 / 4).
+fn airy_blur(angle: f64, width: f64) -> f64 {
+    let (x, q2) = (angle / width, (f64::from(SUN_SPREAD) / width).powi(2));
+    airy(0.5 * q2 * x + q2.powi(3) / 12.0, x + 0.25 * q2 * q2)
+}
+
+/// exp(`power`) Ai(`x`) with the Airy function Ai, within 3e-5 of exp(`power`): the power series up to 5 from 0, and the first
+/// three terms for large arguments beyond. The factor is in the exponent because it can be far beyond the largest `f64`
+/// where Ai is as far below the smallest.
+fn airy(power: f64, x: f64) -> f64 {
+    const C: [f64; 2] = [5.0 / 72.0, 385.0 / 10_368.0];
+    let root = x.abs().sqrt();
+    let zeta = 2.0 / 3.0 * x.abs() * root;
+    let most = (std::f64::consts::PI * root).sqrt().recip();
+    if x > 5.0 {
+        0.5 * most * (power - zeta).exp() * (1.0 - C[0] / zeta + C[1] / (zeta * zeta))
+    } else if x < -5.0 {
+        let (sin, cos) = (zeta + std::f64::consts::FRAC_PI_4).sin_cos();
+        power.exp() * most * (sin * (1.0 - C[1] / (zeta * zeta)) - cos * C[0] / zeta)
+    } else {
+        // Ai(0) f - (-Ai'(0)) g with f = 1 + x^3/(2*3) + ... and g = x + x^4/(3*4) + ...
+        let (mut f, mut g) = (0.355_028_053_887_817_2, 0.258_819_403_792_806_8 * x);
+        let (mut sum, mut m) = (f - g, 3.0);
+        while m < 90.0 {
+            f *= x * x * x / (m * (m - 1.0));
+            g *= x * x * x / (m * (m + 1.0));
+            sum += f - g;
+            m += 3.0;
+        }
+        power.exp() * sum
+    }
 }
 
 /// Light scattered by a water sphere of refractive index `water` after `k` internal reflections, relative
@@ -256,18 +334,17 @@ fn fresnel(i: f32, r: f32) -> (f32, f32) {
     (if s.is_finite() { s } else { 0.0 }, if p.is_finite() { p } else { 0.0 })
 }
 
-/// Brightness of the fine bins around the angle `at` (degrees), smoothed with a Gaussian of width `blur`
-/// (degrees).
-fn blurred(fine: &[f32], at: f32, blur: f32) -> f32 {
-    let (mut sum, mut weights) = (0.0, 0.0);
-    let from = bin_of((at - 3.0 * blur).max(0.0)).unwrap_or(0);
-    let to = bin_of(at + 3.0 * blur).unwrap_or(FINE_BINS - 1);
-    for (b, v) in fine.iter().enumerate().take(to + 1).skip(from) {
-        let alpha = (f32::from(u16::try_from(b).unwrap_or(u16::MAX)) + 0.5) * FINE;
-        let d = (alpha - at) / blur;
-        let w = (-0.5 * d * d).exp();
-        sum += w * v;
-        weights += w;
-    }
-    sum / f32::max(weights, 1e-9)
+/// Brightness of the fine bins around the angle `at` (degrees, a multiple of [`FINE`]), blurred by `kernel`
+/// ([`spread_of_sizes`]).
+#[expect(clippy::cast_possible_truncation, reason = "a brightness of f32, summed in f64")]
+fn blurred(fine: &[f32], at: f32, kernel: &[f64]) -> f32 {
+    let first = bin_of(at + 0.5 * FINE).unwrap_or(0).saturating_sub(usize::from(REACH));
+    // Light that the blur moves by an angle a to `at` comes from `at` - a
+    let sum: f64 = fine
+        .iter()
+        .skip(first)
+        .zip(kernel.iter().rev())
+        .map(|(v, w)| f64::from(*v) * w)
+        .sum();
+    sum as f32
 }
