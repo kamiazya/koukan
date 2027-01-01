@@ -48,6 +48,8 @@ cpu_controls=(
     "wave-group|$N/water/ripple.rs|s/GRAVITY + 3.0 \*/GRAVITY + 2.0 */|koukan-nature|waves|groups_move_at_the_slope_of_the_frequency the_slowest_wave"
     "wave-sea|$N/water/wind_sea.rs|s/powf(-0.33)/powf(-0.3)/|koukan-nature|waves|a_wind_sea"
     "wave-phase|$N/water/wind_sea.rs|s/(omega \* within + self.phase)/(omega * within)/|koukan-nature|waves|the_phase_of_a_wave"
+    "flow-eddy|$N/water/flow.rs|s/strength: side \* strength_for/strength: 0.9 * side * strength_for/|koukan-nature|flow|eddies_are_carried_and_fade"
+    "drift-turn|$N/water/drift.rs|s/self.yaw += (0.5 \* vorticity/self.yaw += (0.6 * vorticity/|koukan-nature|flow|eddies_move_and_turn_what_floats"
     "rainbow-side|$N/sky/rainbow.rs|s/if k == 1 { -1.0 } else { 1.0 }/1.0/|koukan-nature|sky|rainbows_are_where_mie_theory_puts_them"
     "rainbow-width|$N/sky/rainbow.rs|s/(0.25 \* h).cbrt()/(0.12 * h).cbrt()/|koukan-nature|sky|rainbows_are_where_mie_theory_puts_them"
     "law-vortex|$N/water/vortex.rs|s/swirl \* dz, -swirl/swirl * dz, swirl/|koukan-nature|laws|the_fastest_ring_of_a_vortex the_flow_of_a_vortex"
