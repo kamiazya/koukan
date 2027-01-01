@@ -159,12 +159,15 @@ const FINE_BINS: usize = 1800;
 /// - The result is blurred by the solar disc, and by the Airy function for the drop size: with that blur, the brightness of
 ///   rays near the edge of a bow becomes that of Airy's theory. Its width follows from the wavelength, the drop and the
 ///   refractive index alone. Smaller drops give broader, paler bows that shift inwards for the primary and outwards for the
-///   secondary. The diameters are spread around `drop_mm`, by about 25%.
+///   secondary. The diameters are spread around `drop_mm`, by about 25%. `drop_mm` is the median by number. The median by
+///   volume, which [`drop_size`] gives, is about 1.2 times that for this spread: passed here unchanged, it draws the bow of
+///   slightly larger drops.
 ///
 /// Against Mie theory for drops of 0.3 to 2 mm, spread in the same way, the brightest part of either bow is within 0.15°,
 /// its light within 10%, and the dark side of the secondary bow is up to 15% too narrow. Light reflected from the outside of
-/// the drops, which is left out, is part of that. With smaller drops the secondary bow is further off: its red by about 0.5°
-/// for drops of 0.1 mm. Larger drops were not compared. They are flattened, and their bows differ from these.
+/// the drops, which is left out, is part of that. With smaller drops the secondary bow is further off: its red lies about
+/// 0.5° too far out for drops of 0.1 mm. Larger drops were not compared. They are flattened, and their bows differ from
+/// these.
 ///
 /// The drop diameter is clamped to 0.1 to 6 mm, and a value that is not finite is treated as 1 mm. The last
 /// table is cached, because building one takes about 120,000 rays.

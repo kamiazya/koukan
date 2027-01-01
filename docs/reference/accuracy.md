@@ -72,12 +72,13 @@ larger than that of the table.
 ### Rainbows
 
 - Drops are taken to be spheres. Large drops are flattened.
-- The diameters are spread by about 25% around the one that you give. That is a choice; it was not compared with real rain.
+- The diameters are spread by about 25% around the one that you give, the median by number. That is a choice; it was not
+  compared with real rain, whose sizes are spread more widely.
 - Light reflected from the outside of the drops is left out. It is part of what Mie theory gives.
 - The width of the primary rainbow has no limit. The rows are 0.25 degrees apart, which is about as much as the width with
   large drops.
-- With drops below 0.3 mm the secondary rainbow is further off: its red by about 0.5 degrees for drops of 0.1 mm, which was
-  measured once. Drops above 2 mm were not compared.
+- With drops below 0.3 mm the secondary rainbow is further off. For drops of 0.1 mm its red lies about 0.5 degrees too far
+  out, which was measured once. Drops above 2 mm were not compared.
 
 ### Fog
 
