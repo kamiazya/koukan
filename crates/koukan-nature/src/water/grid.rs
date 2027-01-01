@@ -353,7 +353,8 @@ impl GridWater {
 
     /// Raises the surface around (x, z) by a Gaussian bump of the given `height`. The rim is not moved. If a
     /// minimum width applies ([`Stepping`]), the bump is made higher by the same ratio as it is wider, which
-    /// keeps its slope.
+    /// keeps its slope. Does nothing if an argument, or the height after that, is not finite: one such cell would
+    /// spread over the whole surface and never settle.
     pub fn poke(&mut self, x: f32, z: f32, height: f32) {
         let c = self.cell();
         let own = SPREAD * c;
@@ -362,6 +363,9 @@ impl GridWater {
         } else {
             (own, SPREAD * 3.0 * c, height)
         };
+        if !(x.is_finite() && z.is_finite() && height.is_finite()) {
+            return;
+        }
         if let Some(plan) = &mut self.plan {
             if plan.pokes.len() >= PLAN_POKES {
                 plan.overflow();
