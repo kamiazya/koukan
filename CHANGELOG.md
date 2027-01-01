@@ -3,6 +3,12 @@
 Changes that a user of the crates has to act on, newest first. The crates have no releases, so an entry names commits. The
 [releases](https://github.com/kamiazya/koukan/releases) have the notes for the Kotlin files.
 
+## January 2027
+
+- **Eddies behind rocks turn more slowly.** `water::vortex::strength_for` gave a vortex whose fastest water was 12% faster
+  than its description says. Its result is now 0.893 times the old one, and with it the eddies of `water::flow` and
+  `water::drift`. To keep the old eddies of `drift`, multiply `spin` by 1.12.
+
 ## December 2026
 
 - **Rain below a cloud lasts longer.** `sky::virga::shaft` and `of` took the air to get warmer upwards instead of colder,
