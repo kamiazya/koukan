@@ -54,7 +54,7 @@ If your own numbers differ, look for these first:
 | | How exact | How this is known |
 |---|---|---|
 | Place of the sun, 2026 to 2030 | Within 0.02 degrees | **Tested** against another program, [PyEphem](https://rhodesmill.org/pyephem/), at 32 places and times, which are in this repository. The largest difference is about 0.009 degrees. Over 20,000 others it was 0.012 |
-| Sunrise and sunset for -0.833 degrees, 2026 to 2030 | Within 6 seconds from 60 degrees south to 60 north, within 12 seconds up to 65 | **Measured** against PyEphem: every day at 60 and 65 degrees north and south, where the largest differences were 5.2 and 10.3 seconds, and 18,000 random places and days. No test repeats it, but you can repeat [the first part](#sunrise-and-sunset) |
+| Sunrise and sunset for -0.833 degrees, 2026 to 2030 | Within 6 seconds from 60 degrees south to 60 north, within 12 seconds up to 65 | **Tested** against PyEphem at 64 sunrises and sunsets, which are in this repository; the largest difference is 4.6 seconds. **Measured** once: every day at 60 and 65 degrees north and south, where the largest differences were 5.2 and 10.3 seconds, and 18,000 random places and days. You can repeat [the first part](#sunrise-and-sunset) |
 
 There is no proof, since it would not help: the formula leaves out small terms, so what is of interest is the distance from the
 real sun, and only a comparison shows that.
@@ -91,6 +91,12 @@ separated by spaces, and `#` starts a comment. The lines of the sun are:
 
 ```text
 sun <seconds since 1970, UTC> <latitude> <longitude> <elevation> <bearing>
+```
+
+The same file has 32 sunrises and 32 sunsets, with the time to the second:
+
+```text
+rise|set <seconds since 1970, UTC> <latitude> <longitude>
 ```
 
 These values do not come from koukan, so they can show that a formula is wrong. An error of less than about 0.02 degrees

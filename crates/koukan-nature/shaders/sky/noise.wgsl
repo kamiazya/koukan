@@ -4,7 +4,8 @@ import package::shell::{DOME_NOISE_VAR};
 // Pseudo-random number, at least 0 and below 1, for the cell with integer coordinates [p]. It mixes
 // integers, because hashes based on sin lose precision for large arguments on some GPUs and then
 // show the grid. The mixing steps and constants are those of `pcg2d` (Jarzynski and Olano, "Hash
-// Functions for GPU Rendering", Journal of Computer Graphics Techniques 9(3), 2020).
+// Functions for GPU Rendering", Journal of Computer Graphics Techniques 9(3), 2020), except for the
+// first step: each coordinate is multiplied by a constant of its own, and nothing is added.
 public fn dome_hash(p: vec2<f32>) -> f32 {
     var v = bitcast<vec2<u32>>(vec2<i32>(p)) * vec2(1664525u, 1013904223u);
     v.x += v.y * 1664525u;

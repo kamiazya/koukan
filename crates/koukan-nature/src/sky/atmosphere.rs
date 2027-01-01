@@ -53,9 +53,11 @@ const RAYLEIGH_HEIGHT: f32 = 8.0;
 /// Wavelength dependence of aerosol extinction (Ångström exponent α in (λ / 550 nm)^−α; the same 1.3 as
 /// `aerial::AEROSOL_TINT`).
 const ANGSTROM: f32 = 1.3;
-/// Number density at the peak of the ozone layer (1/m³; 300 DU over an equivalent thickness of 15 km), and the
+/// Molecules of ozone above one square metre (300 DU, a usual amount; the real one varies with place and season).
+const OZONE_COLUMN: f32 = 300.0 * 2.687e20;
+/// Number density at the peak of the ozone layer (1/m³; the column over an equivalent thickness of 15 km), and the
 /// center and half width of the layer (km).
-const OZONE_DENSITY: f32 = 300.0 * 2.687e20 / 15_000.0;
+const OZONE_DENSITY: f32 = OZONE_COLUMN / 15_000.0;
 const OZONE_CENTER: f32 = 25.0;
 const OZONE_HALF: f32 = 15.0;
 /// Stratospheric aerosol (the Junge layer of fine sulfuric acid droplets): centered at 20 km with a standard
@@ -334,6 +336,11 @@ pub fn rayleigh_band(k: u32) -> f32 {
 
 /// [`rayleigh_nm`] and [`rayleigh_band`] in WGSL, as one module without imports.
 pub const RAYLEIGH_WGSL: &str = include_str!("../../shaders/plain/rayleigh.wgsl");
+
+/// Optical depth of the whole ozone layer for light from straight above at the wavelength `nm`.
+pub(super) const fn ozone_depth(nm: f32) -> f32 {
+    table_at(&OZONE_CROSS, nm) * OZONE_COLUMN
+}
 
 /// Absorption coefficient at the peak of the ozone layer (1/km, per band).
 fn ozone_absorb() -> C3 {

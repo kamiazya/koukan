@@ -10,13 +10,15 @@
 //!   Temperature follows the dry adiabatic lapse rate of 9.8 K/km.
 //! - Evaporation of one drop: Rogers and Yau (1989), `r dr/dt = f (S − 1) / (F_k + F_d)`, with the
 //!   resistances to heat conduction `F_k` and vapour diffusion `F_d`, and the ventilation factor f for a
-//!   falling drop (Pruppacher and Klett: `0.78 + 0.308 Sc^(1/3) Re^(1/2)`). Fall speeds follow Atlas et al.
-//!   (1973), and Stokes for drops finer than 0.1 mm. A 0.2 mm drop falls about 100 m in air of 90% humidity
-//!   before it is gone.
+//!   falling drop (Pruppacher and Klett: `0.78 + 0.308 Sc^(1/3) Re^(1/2)`). Fall speeds are those of
+//!   [`drop_speed`]. A 0.2 mm drop falls about 130 m in air of 20 °C and 90% humidity before it is gone.
 //! - Drop sizes: the exponential Marshall–Palmer distribution (median volume diameter D0,
 //!   `rainbow::drop_size`) from 0.1 mm up. Finer drops are cloud droplets rather than rain, and the
 //!   exponential form would give too many of them. Light is blocked in proportion to the cross-section
 //!   (D²).
+//! - Left out: drops that collide or break up, and wind. Drops fall as fast as in the air at the ground. In the
+//!   thinner air below a high cloud they are faster (about 7% at 1.9 km and 11% at 3 km), so a little more rain
+//!   is left than given here.
 
 use crate::sky::clouds;
 use koukan_util::units::{Celsius, Degrees, Share};
@@ -58,18 +60,46 @@ fn vapor_pressure(c: f32) -> f32 {
 
 const MAGNUS: (f32, f32, f32) = (610.94, 17.625, 243.04);
 
-/// Fall speed (m/s) of a raindrop of diameter `d` (mm): Atlas et al. (1973), and Stokes for fine drops (up
-/// to 0.19 m/s, reached at 0.08 mm).
+/// Fall speed (m/s) of a drop of diameter `d` (mm) in air at the ground: Atlas et al. (1973) for raindrops, Beard (1976)
+/// for drops finer than 0.53 mm, where the two meet, and Stokes for drops finer than 0.02 mm. A `d` that is negative or not a number counts as 0.
+///
+/// From 0.5 to 5 mm it is within 2.5% of the measurements of Gunn and Kinzer (1949). Finer drops, down to 0.01 mm, are
+/// compared with the drag of a sphere, which carries their weight within 6% at this speed. Drops above 5 mm are not compared.
 #[must_use]
 pub fn drop_speed(d: f32) -> f32 {
-    let atlas = FALL.0 - FALL.1 * (-FALL.2 * d).exp();
-    let r = d * 0.5e-3;
-    let stokes = 2.0 / 9.0 * WATER_DENSITY * GRAVITY * r * r / AIR_VISCOSITY;
-    atlas.max(stokes.min(STOKES_MOST))
+    let d = d.max(0.0);
+    if d < BEARD_FROM {
+        let r = d * 0.5e-3;
+        return 2.0 / 9.0 * WATER_DENSITY * GRAVITY * r * r / AIR_VISCOSITY;
+    }
+    if d < BEARD_TO {
+        let size = d * 1e-3;
+        // Davies number (drag coefficient × Reynolds number²), which the weight of the drop gives without its speed
+        let air_density = AIR_VISCOSITY / AIR_KINEMATIC;
+        let davies = 4.0 / 3.0 * GRAVITY * (WATER_DENSITY - air_density) * air_density * size.powi(3)
+            / (AIR_VISCOSITY * AIR_VISCOSITY);
+        let x = davies.ln();
+        let reynolds = BEARD.iter().rev().fold(0.0, |sum, c| sum * x + c).exp();
+        return reynolds * AIR_KINEMATIC / size;
+    }
+    FALL.0 - FALL.1 * (-FALL.2 * d).exp()
 }
 
 const FALL: (f32, f32, f32) = (9.65, 10.3, 0.6);
-const STOKES_MOST: f32 = 0.19;
+/// Beard (1976), Table 1, for drops of 0.019 to 1.07 mm: the logarithm of the Reynolds number as a polynomial of that of
+/// the Davies number.
+const BEARD: [f32; 7] = [
+    -3.18657,
+    0.992_696,
+    -0.001_531_93,
+    -0.000_987_059,
+    -0.000_578_878,
+    0.000_085_517_6,
+    -0.000_003_278_15,
+];
+/// Range of diameters (mm) in which [`BEARD`] is used.
+const BEARD_FROM: f32 = 0.02;
+const BEARD_TO: f32 = 0.53;
 const WATER_DENSITY: f32 = 1000.0;
 const GRAVITY: f32 = 9.81;
 const AIR_VISCOSITY: f32 = 1.8e-5;
@@ -117,7 +147,7 @@ fn fallen(d0: f32, base: f32, air: f32, humidity: Share) -> [f32; 2] {
     for k in 0..STEPS {
         let h = base - (to_f32(k) + 0.5) * ds;
         let deficit = humidity.rest().get() * (1.0 - h / base);
-        let t = air + 273.15 + LAPSE * h;
+        let t = air + 273.15 - LAPSE * h;
         let d = r2.max(0.0).sqrt() * 2e3;
         let v = drop_speed(d);
         // r dr/dt = f (S − 1) / F → d(r²)/ds = 2 f (S − 1) / (F v)
@@ -137,7 +167,7 @@ fn fallen(d0: f32, base: f32, air: f32, humidity: Share) -> [f32; 2] {
 
 /// The curtain of rain with the median volume diameter `d0` (mm) that falls from the cloud base through air
 /// with the temperature `air` and dew point `dew` at the ground (°C). The base is that of cumulus
-/// (`clouds::convection`).
+/// (`clouds::convection`). It adds up 32 drop sizes. With many more, the shares would differ by up to about 0.06.
 #[must_use]
 pub fn shaft(d0: f32, air: Option<Celsius>, dew: Option<Celsius>) -> Shaft {
     let Some((air, dew)) = air.zip(dew).filter(|(a, d)| a.is_finite() && d.is_finite()) else {

@@ -71,14 +71,16 @@ fn the_recorded_vectors_hold() {
     assert_eq!(counts, [210; 6]);
 }
 
-/// The f32 tails on every value of `u >> 8`: exact, in range, and `signed = 2 unit - 1`.
+/// An `f32` is exactly the top 24 bits of the next word over 2^24, so below 1, and `signed` is exactly 2 of it less 1.
+/// Tried on 2^24 words of the generator, not on every value.
 #[test]
-fn every_f32_tail_is_exact() {
-    for v in 0u32..(1 << 24) {
-        #[expect(clippy::cast_precision_loss, reason = "v < 2^24 is exact")]
-        let unit = v as f32 / 16_777_216.0;
-        assert!((0.0..1.0).contains(&unit));
-        assert_eq!(f64::from(unit * 2.0 - 1.0), 2.0 * f64::from(unit) - 1.0, "{v}");
+fn an_f32_is_the_top_bits_exactly() {
+    let mut r = Rng::new(3);
+    for _ in 0..1 << 24 {
+        let (mut unit, mut signed) = (r.clone(), r.clone());
+        let want = f64::from(r.next_u32() >> 8) / 16_777_216.0;
+        assert_eq!(f64::from(unit.next_f32()), want);
+        assert_eq!(f64::from(signed.signed()), 2.0 * want - 1.0);
     }
 }
 

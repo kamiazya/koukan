@@ -35,3 +35,16 @@ for i in range(96):
     body = (ephem.Sun(place), ephem.Moon(place), star)[i % 3]
     line = f"{('sun', 'moon', 'star')[i % 3]} {time} {latitude} {longitude} {math.degrees(body.alt):.4f} {math.degrees(body.az):.4f}"
     print(line + (f" {ascension:.4f} {declination:.4f}" if i % 3 == 2 else ""))
+
+print("# rise|set TIME LATITUDE LONGITUDE, where the centre of the sun passes -0.833 degrees, without refraction")
+random.seed(2)
+for i in range(64):
+    place = ephem.Observer()
+    place.pressure, place.horizon = 0, "-0.833"
+    # Half at the latitudes with the largest errors
+    north = round(random.uniform(-60, 60), 2) if i % 4 < 2 else (-65, -60, 60, 65)[i // 4 % 4]
+    east = round(random.uniform(-180, 180), 2)
+    place.lat, place.lon = str(north), str(east)
+    place.date = START + random.random() * (END - START - 2)
+    following = (place.next_rising, place.next_setting)[i % 2]
+    print(("rise", "set")[i % 2], seconds(following(ephem.Sun(), use_center=True)), north, east)

@@ -93,7 +93,10 @@ pub enum Damping {
     /// finer steps, long waves lag more and the centre keeps oscillating.
     Elias,
     /// Resistance proportional to velocity (a finite difference of `h_tt + 2γ h_t = c² ∇² h`). As in Elias's
-    /// form, the amplitude falls by the square root of [`KEEP_PER_SECOND`] each second.
+    /// form, the amplitude of a wave that swings falls by the square root of [`KEEP_PER_SECOND`] each second. A wave
+    /// longer than about 7 times the distance waves travel in a second (1.2 m at 0.18 m/s) does not swing here. It
+    /// sinks back more slowly: in a pool of 1 m radius, once the shorter waves are gone, about 68% (64 cells per
+    /// side) to 79% (128) of the energy is left after each second, not 16%.
     Viscous,
 }
 const SHORTEST_CELLS: f32 = 4.0;

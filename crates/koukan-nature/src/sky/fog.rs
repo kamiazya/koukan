@@ -114,18 +114,22 @@ impl Fog {
     }
 
     /// Optical depth for an eye at ground level looking along an elevation whose tangent is `slope` (up is
-    /// positive), from the start of the fog `from` (m) to `to` (m, infinite for the sky). Level and
-    /// downward rays are taken to stay in the dense part below the taper, which assumes that the eye is far
-    /// lower than the fog top. For such rays an infinite `to` gives an infinite depth.
+    /// positive, straight up is infinite), from the start of the fog `from` (m) to `to` (m, infinite for the
+    /// sky). Both are horizontal distances, and the extinction is summed along the ray, which is longer. Level
+    /// and downward rays are taken to stay in the dense part below the taper, which assumes that the eye is far
+    /// lower than the fog top. For such rays an infinite `to` gives an infinite depth. The layer is flat and the
+    /// same everywhere, so the curve of the Earth is left out.
     #[must_use]
     pub fn depth(self, slope: f32, from: Meters, to: Meters) -> f32 {
         let (from, to) = (from.0, to.0);
         if self.density <= 0.0 || to <= from {
             return 0.0;
         }
+        // Straight up, the slope is infinite, and 0 × ∞ is not a number
+        let slope = slope.clamp(f32::MIN, f32::MAX);
         if slope <= 1e-6 {
-            return self.density * (to - from);
+            return self.density * (to - from) * slope.hypot(1.0);
         }
-        (self.column(Meters(to * slope)) - self.column(Meters(from * slope))) / slope
+        (self.column(Meters(to * slope)) - self.column(Meters(from * slope))) * slope.recip().hypot(1.0)
     }
 }

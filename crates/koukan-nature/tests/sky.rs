@@ -3,8 +3,12 @@
 #![cfg(feature = "sky")]
 
 use koukan_nature::sky::atmosphere::Atmosphere;
-use koukan_nature::sky::{Place, Rgb, almanac, rayleigh_band, rayleigh_nm, sun, white_balance};
-use koukan_util::units::{EpochMillis, Km, Millis};
+use koukan_nature::sky::rainbow::{GLOW_FROM, GLOW_STEP, glow_table};
+use koukan_nature::sky::{Place, Rgb, air_mass, almanac, clouds, rayleigh_band, rayleigh_nm, sun, white_balance};
+use koukan_util::units::{Degrees, EpochMillis, Km, Millis};
+
+mod limits;
+use limits::limit;
 
 const BANDS: u32 = 10;
 /// u = 2^-24, the unit roundoff of binary32 with round to nearest.
@@ -77,7 +81,7 @@ fn every_visible_wavelength_is_within_the_measured_error() {
         let r = real(f64::from(nm));
         max_rel = max_rel.max((f64::from(rayleigh_nm(nm)) - r).abs() / r);
     }
-    assert!(max_rel <= 7.9534 * U, "{} u", max_rel / U);
+    assert!(max_rel <= limit("rayleigh") * U, "{} u", max_rel / U);
     assert!(max_rel > 7.9 * U, "the measured maximum moved: {} u", max_rel / U);
 }
 
@@ -142,4 +146,50 @@ fn the_balance_makes_daylight_white_and_leaves_other_tints() {
     // Not clamped: twice the end is not the end
     let (end, beyond) = (white_balance::apply(white, 1.0), white_balance::apply(white, 2.0));
     assert!(beyond.b < end.b * 0.5, "{end:?} {beyond:?}");
+}
+
+/// Above nearly all air and haze, ozone alone dims the light. Its optical depth is then the logarithm of the light over
+/// the extra air mass. The expected depths were multiplied by hand: 300 Dobson units are 8.061e22 molecules per square
+/// metre, and the cross sections at 680, 550 and 440 nm are 1.209e-25, 3.5e-25 and 1.582e-26 m² (Serdyuchenko et al. 2014,
+/// from the table of Bruneton 2017).
+#[test]
+fn ozone_dims_the_light_on_a_cloud_as_measured() {
+    let height = 200_000.0;
+    let seen = Degrees(5.0);
+    let light = clouds::sunlight(seen - Degrees(clouds::dip(height)), height).to_array();
+    let extra = air_mass(seen) - 1.0;
+    for (light, depth) in light.into_iter().zip([0.009_746, 0.028_21, 0.001_275]) {
+        let got = -light.ln() / extra;
+        assert!((got - depth).abs() < 1e-5, "{got} for {depth}");
+    }
+}
+
+/// Angles from the antisolar point (degrees) of the brightest red, green and blue of the two bows, by drop diameter (mm).
+/// Computed apart from this crate with Mie theory, which has neither rays nor the approximation of Airy, from the wavelengths
+/// and refractive indices of the table: averaged over drops within 6% of each diameter, and blurred by the solar disc.
+/// The last number is the tolerance for the secondary bow, whose peak is known to move too little with small drops: see
+/// `glow_table`.
+#[test]
+#[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss, reason = "small")]
+fn rainbows_are_where_mie_theory_puts_them() {
+    let bows = [
+        (0.3, [41.58, 41.19, 40.59], [51.74, 52.46, 53.54], limit("bow-secondary-0.3")),
+        (0.5, [41.81, 41.39, 40.76], [51.35, 52.12, 53.26], limit("bow-secondary-0.5")),
+        (1.0, [42.01, 41.57, 40.92], [51.02, 51.80, 52.99], limit("bow-secondary-1")),
+        (2.0, [42.14, 41.69, 41.02], [50.79, 51.60, 52.81], limit("bow-secondary-2")),
+    ];
+    for (drop, primary, secondary, known) in bows {
+        let rows = glow_table(drop);
+        for (expected, tolerance) in [(primary, limit("bow-primary")), (secondary, known)] {
+            for (c, angle) in expected.into_iter().enumerate() {
+                let at = |i: usize| rows[i][c];
+                let first = ((angle - 3.0 - GLOW_FROM) / GLOW_STEP) as usize;
+                let top = (first..first + 24).max_by(|a, b| at(*a).total_cmp(&at(*b))).unwrap();
+                // The peak of the parabola through the brightest row and its neighbours
+                let (left, mid, right) = (at(top - 1), at(top), at(top + 1));
+                let peak = GLOW_FROM + GLOW_STEP * (top as f32 + 0.5 * (left - right) / (left - 2.0 * mid + right));
+                assert!(f64::from((peak - angle).abs()) < tolerance, "{drop} mm, colour {c}: {peak}, not {angle}");
+            }
+        }
+    }
 }
