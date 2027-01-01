@@ -44,6 +44,7 @@ cpu_controls=(
     "water-viscous|$N/water/grid.rs|s/(1.0 - g, 1.0/(1.0 - 1.1 * g, 1.0/|koukan-nature|water_damping|a_swinging_wave_fades_alike_in_every_form long_waves_fade_more_slowly_with_the_viscous_damping no_wave_grows_without_drops"
     "water-courant|$N/water/grid.rs|s/let c2 = self.courant2;/let c2 = self.courant2 * 1.1;/|koukan-nature|water_damping|a_swinging_wave_fades_alike_in_every_form long_waves_fade_more_slowly_with_the_viscous_damping no_wave_grows_without_drops"
     "ease-rate|$N/motion/clock.rs|s/1.0 - (1.0 - k).powf(frames)/k * frames/|koukan-nature|clock|easing_is_the_same_at_any_frame_rate"
+    "school-join|$N/motion/school.rs|s/^const JOIN: usize = 3;/const JOIN: usize = 2;/|koukan-nature|motion|a_fish_joins_the_group_around_it"
     "water-square|$N/water/grid.rs|s/2.0 - 20.0 \/ 6.0 \* c2/2.0 - 4.0 * c2/|koukan-nature|water_damping|long_waves_fade_more_slowly_with_the_viscous_damping"
     "wave-group|$N/water/ripple.rs|s/GRAVITY + 3.0 \*/GRAVITY + 2.0 */|koukan-nature|waves|groups_move_at_the_slope_of_the_frequency the_slowest_wave"
     "wave-sea|$N/water/wind_sea.rs|s/powf(-0.33)/powf(-0.3)/|koukan-nature|waves|a_wind_sea"
