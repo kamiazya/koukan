@@ -76,7 +76,8 @@ larger than that of the table.
 - Light reflected from the outside of the drops is left out. It is part of what Mie theory gives.
 - The width of the primary rainbow has no limit. The rows are 0.25 degrees apart, which is about as much as the width with
   large drops.
-- Drops below 0.3 mm and above 2 mm were not compared.
+- With drops below 0.3 mm the secondary rainbow is further off: its red by about 0.5 degrees for drops of 0.1 mm, which was
+  measured once. Drops above 2 mm were not compared.
 
 ### Fog
 

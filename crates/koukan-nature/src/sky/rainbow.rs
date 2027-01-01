@@ -163,8 +163,8 @@ const FINE_BINS: usize = 1800;
 ///
 /// Against Mie theory for drops of 0.3 to 2 mm, spread in the same way, the brightest part of either bow is within 0.15°,
 /// its light within 10%, and the dark side of the secondary bow is up to 15% too narrow. Light reflected from the outside of
-/// the drops, which is left out, is part of that. Drops of other sizes were not compared. Large drops are flattened, and the
-/// bows of real ones differ from these.
+/// the drops, which is left out, is part of that. With smaller drops the secondary bow is further off: its red by about 0.5°
+/// for drops of 0.1 mm. Larger drops were not compared. They are flattened, and their bows differ from these.
 ///
 /// The drop diameter is clamped to 0.1 to 6 mm, and a value that is not finite is treated as 1 mm. The last
 /// table is cached, because building one takes about 120,000 rays.
