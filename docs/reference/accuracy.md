@@ -35,11 +35,10 @@ All results include the rounding of the computer. What else is in the difference
 | `moon-phase` | New and full moon, from `moon::age` | 2026 to 2030, all 124 | 45 minutes | PyEphem | Model | Every value: `almanac.rs` `new_and_full_moon_are_within_45_minutes` |
 | `stars` | Turn of the stars, `sidereal` | 2026 to 2030, for the places of the year 2000 | 0.33 degrees | PyEphem | Model | Samples: `almanac.rs` `the_stars_are_within_a_third_of_a_degree` |
 | `rayleigh` | `rayleigh_nm` | 360 to 830 nm | 7.9534 × 2⁻²⁴ of the value | Its own formula, in `f64` | Only rounding | Every value: `sky.rs` `every_visible_wavelength_is_within_the_measured_error` |
-| `bow-primary` | Angle at which the primary rainbow is brightest, `glow_table` | Drops of 0.3, 0.5, 1 and 2 mm | 0.15 degrees | Mie theory, calculated apart from koukan | Model, method | Samples: `sky.rs` `rainbows_are_where_mie_theory_puts_them` |
-| `bow-secondary-0.3` | The same for the secondary rainbow | Drops of 0.3 mm | 0.5 degrees | The same | Model, method | Samples: `sky.rs` `rainbows_are_where_mie_theory_puts_them` |
-| `bow-secondary-0.5` | The same | Drops of 0.5 mm | 0.35 degrees | The same | Model, method | Samples: `sky.rs` `rainbows_are_where_mie_theory_puts_them` |
-| `bow-secondary-1` | The same | Drops of 1 mm | 0.2 degrees | The same | Model, method | Samples: `sky.rs` `rainbows_are_where_mie_theory_puts_them` |
-| `bow-secondary-2` | The same | Drops of 2 mm | 0.1 degrees | The same | Model, method | Samples: `sky.rs` `rainbows_are_where_mie_theory_puts_them` |
+| `bow-primary` | Angle at which the primary rainbow is brightest, `glow_table` | Drops of 0.3, 0.5, 1 and 2 mm | 0.15 degrees | Mie theory, calculated apart from koukan, for the same spread of sizes | Model, method | Samples: `sky.rs` `rainbows_are_where_mie_theory_puts_them` |
+| `bow-secondary` | The same for the secondary rainbow | The same | 0.15 degrees | The same | Model, method | Samples: `sky.rs` `rainbows_are_where_mie_theory_puts_them` |
+| `bow-light` | Light of the brightest part of either rainbow | The same | 0.1 of it | The same | Model, method | Samples: `sky.rs` `rainbows_are_where_mie_theory_puts_them` |
+| `bow-secondary-width` | Angle on the dark side of the secondary rainbow over which its light falls to half | The same | 0.15 of it | The same | Model, method | Samples: `sky.rs` `rainbows_are_where_mie_theory_puts_them` |
 | `bessel` | `corona::bessel_j1` | 0 to 1000 | 0.0000013 | J₁ in `f64` | Method (a polynomial) | Once, with every `f32` of the range, on x86-64 Linux |
 | `humidity` | `virga::relative_humidity`, `aerial::humidity` | 0 to 30 °C, every 10 °C | 0.001 of 1 | Steam tables | Model | Samples: `laws.rs` `humidity_of_steam_tables` |
 | `fall` | `virga::drop_speed` | Drops of 0.5 to 5 mm | 2.5 % | Measurements of Gunn and Kinzer (1949), [see below](#rain) | Model | Samples: `laws.rs` `drops_from_half_a_millimetre_fall_as_fast_as_measured` |
@@ -72,10 +71,12 @@ larger than that of the table.
 
 ### Rainbows
 
-- Drops are taken to be spheres of one size. Large drops are flattened, and real rain has many sizes.
-- Only the angle of the brightest part has a limit. The secondary rainbow is too narrow for small drops: about half as wide
-  as it should be on its dark side for drops of 0.5 mm.
-- Drops below 0.3 mm were not compared.
+- Drops are taken to be spheres. Large drops are flattened.
+- The diameters are spread by about 25% around the one that you give. That is a choice; it was not compared with real rain.
+- Light reflected from the outside of the drops is left out. It is part of what Mie theory gives.
+- The width of the primary rainbow has no limit. The rows are 0.25 degrees apart, which is about as much as the width with
+  large drops.
+- Drops below 0.3 mm and above 2 mm were not compared.
 
 ### Fog
 

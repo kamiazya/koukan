@@ -3,6 +3,13 @@
 Changes that a user of the crates has to act on, newest first. The crates have no releases, so an entry names commits. The
 [releases](https://github.com/kamiazya/koukan/releases) have the notes for the Kotlin files.
 
+## January 2027
+
+- **The secondary rainbow is wider and lies further out, and the primary is brighter.** `sky::rainbow::glow_table` blurs the
+  rays with the Airy function in place of one Gaussian for both bows, and spreads the diameters of the drops by about 25%
+  around `drop_mm`. For drops of 0.5 mm the green of the primary is 1.35 times as bright at its peak and the secondary 1.1
+  times. The rows and their angles are the same. Record pictures with a rainbow again.
+
 ## December 2026
 
 - **Rain below a cloud lasts longer.** `sky::virga::shaft` and `of` took the air to get warmer upwards instead of colder,
