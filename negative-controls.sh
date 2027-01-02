@@ -25,6 +25,7 @@ cpu_controls=(
     "rng-f32-shift|$U/rng.rs|s/next_u32() >> 8)/next_u32() >> 7)/|koukan-util|rng|an_f32_is_the_top_bits_exactly numbers_are_spread_evenly"
     "sky-k|$N/sky/atmosphere.rs|/^const RAYLEIGH_K/s/62/63/|koukan-nature|sky|atmosphere_rounds_the_fourth_power_once every_visible_wavelength_is_within_the_measured_error the_recorded_bands_hold"
     "sky-nm-thousand|$N/sky/atmosphere.rs|/^pub fn rayleigh_nm/,/^}/s/1000.0/999.0/|koukan-nature|sky|atmosphere_rounds_the_fourth_power_once every_visible_wavelength_is_within_the_measured_error the_recorded_bands_hold"
+    "sky-light-heights|$N/sky/atmosphere.rs|s/^const MULTI_HEIGHTS: usize = 12/const MULTI_HEIGHTS: usize = 6/|koukan-nature|sky|the_light_of_the_sky_is_close_to_its_formulas"
     "sky-ozone|$N/sky/clouds.rs|s/ozone_depth(680.0)/ozone_depth(640.0)/|koukan-nature|sky|ozone_dims_the_light_on_a_cloud_as_measured"
     "almanac-moon-age|$N/sky.rs|s/297.850_19/298.350_19/|koukan-nature|almanac|new_and_full_moon_are_within_45_minutes"
     "values-night-glow|$N/sky/atmosphere.rs|s/NIGHT_ZENITH \* (AIRGLOW_SHARE/0.0 * (AIRGLOW_SHARE/|koukan-nature|values|the_recorded_values_hold"

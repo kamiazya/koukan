@@ -213,3 +213,25 @@ fn rainbows_are_where_mie_theory_puts_them() {
         }
     }
 }
+
+/// `tests/sky-light-reference.txt`: the luminance of the sky from the same model of the air, integrated without tables and
+/// with finer steps by `sky-light-reference.py`. The test shows how much the tables and the steps change the sky.
+#[test]
+fn the_light_of_the_sky_is_close_to_its_formulas() {
+    let (mut air, mut visibility, mut n) = (Atmosphere::new(Km(20.0)), 20.0, 0);
+    for line in include_str!("sky-light-reference.txt").lines().filter(|line| !line.starts_with('#')) {
+        let f: Vec<f32> = line.split(' ').map(|x| x.parse().unwrap()).collect();
+        let [km, sun, elevation, azimuth, light] = f[..] else {
+            panic!("{line}")
+        };
+        if km > visibility {
+            (air, visibility) = (Atmosphere::new(Km(km)), km);
+        }
+        let Rgb { r, g, b } = air.radiance(Degrees(elevation), Degrees(azimuth), Degrees(sun));
+        let got = kasane::f32::LinearRgb { r, g, b }.luminance().0;
+        let off = f64::from((got / light - 1.0).abs());
+        assert!(off <= limit("sky-light") / 100.0, "{line}: {got}, off by {off}");
+        n += 1;
+    }
+    assert_eq!(n, 84);
+}
