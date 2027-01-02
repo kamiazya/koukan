@@ -481,31 +481,29 @@ impl Atmosphere {
     fn multiple_table(&self) -> Vec<C3> {
         let mut out = Vec::with_capacity(MULTI_MU * MULTI_R);
         for j in 0..MULTI_R {
+            let r = GROUND_RADIUS + (TOP_RADIUS - GROUND_RADIUS) * fraction(j, MULTI_R).max(1e-4);
+            // Directions that cover the sphere evenly (equal steps in the cosine of the zenith angle and in azimuth).
+            let rays: [Ray; MULTI_DIRS] =
+                std::array::from_fn(|a| self.ray(r, 1.0 - 2.0 * (real(a) + 0.5) / real(MULTI_DIRS)));
             for i in 0..MULTI_MU {
-                let mu_s = -1.0 + 2.0 * fraction(i, MULTI_MU);
-                let r = GROUND_RADIUS + (TOP_RADIUS - GROUND_RADIUS) * fraction(j, MULTI_R).max(1e-4);
-                out.push(self.multiple_at(r, mu_s));
+                out.push(self.multiple_at(r, -1.0 + 2.0 * fraction(i, MULTI_MU), &rays));
             }
         }
         out
     }
 
-    fn multiple_at(&self, r: f32, mu_s: f32) -> C3 {
+    fn multiple_at(&self, r: f32, mu_s: f32, rays: &[Ray]) -> C3 {
         let mut light = [0.0; BANDS];
         let mut share = [0.0; BANDS];
-        for a in 0..MULTI_DIRS {
+        for ray in rays {
             for b in 0..MULTI_DIRS {
-                // Directions that cover the sphere evenly (equal steps in the cosine of the zenith angle and in
-                // azimuth).
-                let mu = 1.0 - 2.0 * (real(a) + 0.5) / real(MULTI_DIRS);
                 let phi = std::f32::consts::TAU * (real(b) + 0.5) / real(MULTI_DIRS);
-                let sin_t = (1.0 - mu * mu).sqrt();
+                let sin_t = (1.0 - ray.mu * ray.mu).sqrt();
                 // The sun direction is (sin θs, 0, cos θs), and the view direction is (sin θ cos φ, sin θ sin φ,
                 // cos θ).
-                let nu = sin_t * phi.cos() * (1.0 - mu_s * mu_s).sqrt() + mu * mu_s;
-                let (l, f) = self.march_iso(r, mu, mu_s, nu);
-                light = add(light, l);
-                share = add(share, f);
+                let nu = sin_t * phi.cos() * (1.0 - mu_s * mu_s).sqrt() + ray.mu * mu_s;
+                light = add(light, self.light_along(r, ray, mu_s, nu));
+                share = add(share, ray.share);
             }
         }
         let inv = 1.0 / real(MULTI_DIRS * MULTI_DIRS);
@@ -513,39 +511,47 @@ impl Atmosphere {
         std::array::from_fn(|k| l2[k] / (1.0 - f[k]).max(1e-3))
     }
 
-    /// Light scattered once with an isotropic phase function (1 / 4π), and the scattered share. Used by the
-    /// multiple-scattering table.
-    fn march_iso(&self, r: f32, mu: f32, mu_s: f32, nu: f32) -> (C3, C3) {
+    /// The air along a ray from the radius `r`. It is the same for every direction of the sun, so the
+    /// multiple-scattering table calculates it once for all of them.
+    fn ray(&self, r: f32, mu: f32) -> Ray {
         let ground = hits_ground(r, mu);
         let length = if ground { to_ground(r, mu) } else { to_top(r, mu) };
         let dt = length / real(MULTI_STEPS);
         let mut through = [1.0; BANDS];
-        let mut light = [0.0; BANDS];
         let mut share = [0.0; BANDS];
-        let iso = 1.0 / (4.0 * std::f32::consts::PI);
-        for k in 0..MULTI_STEPS {
+        let steps = std::array::from_fn(|k| {
             let t = (real(k) + 0.5) * dt;
-            let (ri, mu_si) = along(r, mu, mu_s, nu, t);
-            let air = self.medium(ri - GROUND_RADIUS);
+            let air = self.medium(along(r, mu, 0.0, 0.0, t).0 - GROUND_RADIUS);
             let scatter = add(air.rayleigh, air.aerosol);
-            let sun = self.sun_at(ri, mu_si);
             let step = air.extinct.map(|e| (-e * dt).exp());
             // Weight from integrating within one step: (1 − e^(−σt Δ)) / σt.
             let weight: C3 = std::array::from_fn(|c| (1.0 - step[c]) / air.extinct[c].max(1e-12));
-            light = add(light, mul(mul(through, weight), scale(mul(scatter, sun), iso)));
-            share = add(share, mul(mul(through, weight), scatter));
+            let seen = mul(through, weight);
+            share = add(share, mul(seen, scatter));
             through = mul(through, step);
+            RayStep { t, seen, scatter }
+        });
+        Ray { mu, length, ground, steps, through, share }
+    }
+
+    /// Light scattered once along `ray` with an isotropic phase function (1 / 4π). `r` is the radius where it starts.
+    fn light_along(&self, r: f32, ray: &Ray, mu_s: f32, nu: f32) -> C3 {
+        let mut light = [0.0; BANDS];
+        let iso = 1.0 / (4.0 * std::f32::consts::PI);
+        for step in &ray.steps {
+            let (ri, mu_si) = along(r, ray.mu, mu_s, nu, step.t);
+            light = add(light, mul(step.seen, scale(mul(step.scatter, self.sun_at(ri, mu_si)), iso)));
         }
-        if ground {
-            let (rg, mu_sg) = along(r, mu, mu_s, nu, length);
+        if ray.ground {
+            let (rg, mu_sg) = along(r, ray.mu, mu_s, nu, ray.length);
             let lit = self.sun_at(rg, mu_sg);
             let cos = mu_sg.max(0.0);
             light = add(
                 light,
-                mul(through, scale(lit, cos * GROUND_ALBEDO / std::f32::consts::PI)),
+                mul(ray.through, scale(lit, cos * GROUND_ALBEDO / std::f32::consts::PI)),
             );
         }
-        (light, share)
+        light
     }
 
     fn multiple(&self, r: f32, mu_s: f32) -> C3 {
@@ -840,6 +846,27 @@ fn mie_phase(nu: f32) -> f32 {
 /// Height above the ground (km) after a path `t` from radius `r` in direction `mu`.
 fn height_along(r: f32, mu: f32, t: f32) -> f32 {
     (t * t + 2.0 * r * mu * t + r * r).sqrt() - GROUND_RADIUS
+}
+
+/// A ray of the multiple-scattering table, without what depends on the sun.
+struct Ray {
+    /// Cosine of the angle from the zenith.
+    mu: f32,
+    length: f32,
+    ground: bool,
+    steps: [RayStep; MULTI_STEPS],
+    /// The share of light that passes the whole ray.
+    through: C3,
+    /// The share that is scattered along it.
+    share: C3,
+}
+
+struct RayStep {
+    /// Path to the middle of the step.
+    t: f32,
+    /// The path that counts: the integral of the transmittance within the step.
+    seen: C3,
+    scatter: C3,
 }
 
 /// Radius after a path `t`, and the sun direction there (formulas of Bruneton 2017).
