@@ -82,18 +82,20 @@ const SUN_RADIUS: f32 = 0.27;
 /// elevation). The sky table spans 0 to 360° of azimuth from the sun, and its first and last columns are the same
 /// direction. `HALF_WIDTH` is the half circle (0 to 180°) computed for one light source, whose sky is symmetric.
 const TRANS_MU: usize = 64;
-const TRANS_R: usize = 32;
-const MULTI_MU: usize = 32;
-const MULTI_R: usize = 16;
+const TRANS_R: usize = 64;
+const MULTI_MU: usize = 48;
+const MULTI_R: usize = 32;
 pub const VIEW_WIDTH: usize = 128;
 pub const VIEW_HEIGHT: usize = 32;
 const HALF_WIDTH: usize = VIEW_WIDTH / 2;
-/// Integration steps along a path (transmittance, multiple scattering, sky), and the number of directions per side
-/// of the grid that gathers multiple scattering.
+/// Integration steps along a path (transmittance, multiple scattering, sky).
 const TRANS_STEPS: usize = 40;
 const MULTI_STEPS: usize = 20;
-const MULTI_DIRS: usize = 8;
 const VIEW_STEPS: usize = 32;
+/// Directions that gather multiple scattering: heights from the zenith to the nadir, and directions around over half
+/// a circle. The light is the same on both sides of the sun.
+const MULTI_HEIGHTS: usize = 12;
+const MULTI_AROUND: usize = 3;
 
 /// Number of spectral bands, and the center of the first band and band width (nm). The bands cover 400 to 700 nm in
 /// steps of 30 nm.
@@ -445,10 +447,10 @@ impl Atmosphere {
             for i in 0..TRANS_MU {
                 let (r, mu) = trans_coords(fraction(i, TRANS_MU), fraction(j, TRANS_R));
                 let d = to_top(r, mu);
-                let dt = d / real(TRANS_STEPS);
                 let mut depth = [0.0; BANDS];
                 for k in 0..TRANS_STEPS {
-                    let t = (real(k) + 0.5) * dt;
+                    // Most of these rays go up from dense air into thin air, so the steps are short at the start.
+                    let (t, dt) = fine_step(k, TRANS_STEPS, d, false);
                     let h = height_along(r, mu, t);
                     depth = add(depth, scale(self.medium(h).extinct, dt));
                 }
@@ -476,17 +478,21 @@ impl Atmosphere {
     }
 
     /// Multiple-scattering table (Hillaire 2020, section 5.5). For each height and sun direction it gathers, over
-    /// all directions, the second-order light L₂ and the scattered share f, and stores L₂ / (1 − f), the sum of the
-    /// geometric series.
+    /// all directions, the second-order light L₂ and the scattered share f, and stores the logarithm of
+    /// L₂ / (1 − f), the sum of the geometric series. After sunset the light falls by powers of ten from one cell to
+    /// the next, and the logarithm of it is close to a straight line.
     fn multiple_table(&self) -> Vec<C3> {
         let mut out = Vec::with_capacity(MULTI_MU * MULTI_R);
         for j in 0..MULTI_R {
-            let r = GROUND_RADIUS + (TOP_RADIUS - GROUND_RADIUS) * fraction(j, MULTI_R).max(1e-4);
-            // Directions that cover the sphere evenly (equal steps in the cosine of the zenith angle and in azimuth).
-            let rays: [Ray; MULTI_DIRS] =
-                std::array::from_fn(|a| self.ray(r, 1.0 - 2.0 * (real(a) + 0.5) / real(MULTI_DIRS)));
+            let r = GROUND_RADIUS + (TOP_RADIUS - GROUND_RADIUS) * fraction(j, MULTI_R).powi(2).max(1e-4);
+            let rays: [Ray; MULTI_HEIGHTS] = std::array::from_fn(|a| {
+                let edge = |a: usize| signed_square(1.0 - 2.0 * real(a) / real(MULTI_HEIGHTS));
+                let (above, below) = (edge(a), edge(a + 1));
+                self.ray(r, f32::midpoint(above, below), (above - below) / 2.0)
+            });
             for i in 0..MULTI_MU {
-                out.push(self.multiple_at(r, -1.0 + 2.0 * fraction(i, MULTI_MU), &rays));
+                let mu_s = signed_square(-1.0 + 2.0 * fraction(i, MULTI_MU));
+                out.push(self.multiple_at(r, mu_s, &rays).map(|light| light.max(1e-30).ln()));
             }
         }
         out
@@ -496,31 +502,31 @@ impl Atmosphere {
         let mut light = [0.0; BANDS];
         let mut share = [0.0; BANDS];
         for ray in rays {
-            for b in 0..MULTI_DIRS {
-                let phi = std::f32::consts::TAU * (real(b) + 0.5) / real(MULTI_DIRS);
-                let sin_t = (1.0 - ray.mu * ray.mu).sqrt();
+            let sin_t = (1.0 - ray.mu * ray.mu).sqrt();
+            let mut around = [0.0; BANDS];
+            for b in 0..MULTI_AROUND {
+                let phi = std::f32::consts::PI * (real(b) + 0.5) / real(MULTI_AROUND);
                 // The sun direction is (sin θs, 0, cos θs), and the view direction is (sin θ cos φ, sin θ sin φ,
                 // cos θ).
                 let nu = sin_t * phi.cos() * (1.0 - mu_s * mu_s).sqrt() + ray.mu * mu_s;
-                light = add(light, self.light_along(r, ray, mu_s, nu));
-                share = add(share, ray.share);
+                around = add(around, self.light_along(r, ray, mu_s, nu));
             }
+            light = add(light, scale(around, ray.part / real(MULTI_AROUND)));
+            share = add(share, scale(ray.share, ray.part));
         }
-        let inv = 1.0 / real(MULTI_DIRS * MULTI_DIRS);
-        let (l2, f) = (scale(light, inv), scale(share, inv));
-        std::array::from_fn(|k| l2[k] / (1.0 - f[k]).max(1e-3))
+        std::array::from_fn(|k| light[k] / (1.0 - share[k]).max(1e-3))
     }
 
     /// The air along a ray from the radius `r`. It is the same for every direction of the sun, so the
-    /// multiple-scattering table calculates it once for all of them.
-    fn ray(&self, r: f32, mu: f32) -> Ray {
+    /// multiple-scattering table calculates it once for all of them. `part` is the part of all directions that the
+    /// ray stands for.
+    fn ray(&self, r: f32, mu: f32, part: f32) -> Ray {
         let ground = hits_ground(r, mu);
         let length = if ground { to_ground(r, mu) } else { to_top(r, mu) };
-        let dt = length / real(MULTI_STEPS);
         let mut through = [1.0; BANDS];
         let mut share = [0.0; BANDS];
         let steps = std::array::from_fn(|k| {
-            let t = (real(k) + 0.5) * dt;
+            let (t, dt) = fine_step(k, MULTI_STEPS, length, ground);
             let air = self.medium(along(r, mu, 0.0, 0.0, t).0 - GROUND_RADIUS);
             let scatter = add(air.rayleigh, air.aerosol);
             let step = air.extinct.map(|e| (-e * dt).exp());
@@ -531,7 +537,15 @@ impl Atmosphere {
             through = mul(through, step);
             RayStep { t, seen, scatter }
         });
-        Ray { mu, length, ground, steps, through, share }
+        Ray {
+            mu,
+            part,
+            length,
+            ground,
+            steps,
+            through,
+            share,
+        }
     }
 
     /// Light scattered once along `ray` with an isotropic phase function (1 / 4π). `r` is the radius where it starts.
@@ -555,9 +569,9 @@ impl Atmosphere {
     }
 
     fn multiple(&self, r: f32, mu_s: f32) -> C3 {
-        let u = f32::midpoint(mu_s, 1.0);
-        let v = (r - GROUND_RADIUS) / (TOP_RADIUS - GROUND_RADIUS);
-        bilinear(&self.multiple, MULTI_MU, MULTI_R, u, v)
+        let u = f32::midpoint(mu_s.signum() * mu_s.abs().sqrt(), 1.0);
+        let v = ((r - GROUND_RADIUS) / (TOP_RADIUS - GROUND_RADIUS)).max(0.0).sqrt();
+        bilinear(&self.multiple, MULTI_MU, MULTI_R, u, v).map(f32::exp)
     }
 
     /// Sky radiance (1/sr, for a sunlight intensity of 1) seen from `EYE_HEIGHT` above the ground at `elevation`
@@ -852,6 +866,8 @@ fn height_along(r: f32, mu: f32, t: f32) -> f32 {
 struct Ray {
     /// Cosine of the angle from the zenith.
     mu: f32,
+    /// The part of all directions that the ray stands for.
+    part: f32,
     length: f32,
     ground: bool,
     steps: [RayStep; MULTI_STEPS],
@@ -867,6 +883,22 @@ struct RayStep {
     /// The path that counts: the integral of the transmittance within the step.
     seen: C3,
     scatter: C3,
+}
+
+/// The middle and the length of step `k` of `steps` along a path of `length`. The steps get shorter towards the start,
+/// or towards the end if `end`.
+fn fine_step(k: usize, steps: usize, length: f32, end: bool) -> (f32, f32) {
+    let edge = |k: usize| {
+        let x = real(k) / real(steps);
+        length * if end { 1.0 - (1.0 - x) * (1.0 - x) } else { x * x }
+    };
+    let (from, to) = (edge(k), edge(k + 1));
+    (f32::midpoint(from, to), to - from)
+}
+
+/// `x` squared, with the sign of `x`. Even steps in `x` lie closer together around 0, the horizon.
+fn signed_square(x: f32) -> f32 {
+    x * x.abs()
 }
 
 /// Radius after a path `t`, and the sun direction there (formulas of Bruneton 2017).

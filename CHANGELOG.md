@@ -5,6 +5,13 @@ Changes that a user of the crates has to act on, newest first. The crates have n
 
 ## January 2027
 
+- **The sky at dusk is darker and less blue.** The table of light that is scattered more than once was too coarse. In the
+  samples compared, with a visibility of 20 and 100 km, the sky was up to 3.7 times as bright as its own formulas give with the
+  sun at -4 degrees, and up to 1.7 times with the sun at the horizon. It is now within 5% of them down to -6 degrees. With a
+  low sun by day the sky gets darker too: by up to about 20% with a visibility of 20 km and the sun at 5 degrees, and by more
+  than half with 5 km. With a high sun some directions get brighter, by up to 8% with 20 km and 21% with 5 km.
+  `Atmosphere::new` takes about twice as long. Record pictures of the sky again.
+  [How far off the sky can be](docs/reference/accuracy.md).
 - **Eddies behind rocks turn more slowly.** `water::vortex::strength_for` gave a vortex whose fastest water was 12% faster
   than its description says. Its result is now 0.893 times the old one, and with it the eddies of `water::flow` and
   `water::drift`. To keep the old eddies of `drift`, multiply `spin` by 1.12.

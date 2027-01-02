@@ -35,6 +35,7 @@ All results include the rounding of the computer. What else is in the difference
 | `moon-phase` | New and full moon, from `moon::age` | 2026 to 2030, all 124 | 45 minutes | PyEphem | Model | Every value: `almanac.rs` `new_and_full_moon_are_within_45_minutes` |
 | `stars` | Turn of the stars, `sidereal` | 2026 to 2030, for the places of the year 2000 | 0.33 degrees | PyEphem | Model | Samples: `almanac.rs` `the_stars_are_within_a_third_of_a_degree` |
 | `rayleigh` | `rayleigh_nm` | 360 to 830 nm | 7.9534 × 2⁻²⁴ of the value | Its own formula, in `f64` | Only rounding | Every value: `sky.rs` `every_visible_wavelength_is_within_the_measured_error` |
+| `sky-light` | Luminance of `Atmosphere::radiance` | Visibility 20 and 100 km, sun at 30 to -6 degrees, 6 directions | 5 % | The same model of the air, integrated without tables and with finer steps | Method (tables and steps) | Samples: `sky.rs` `the_light_of_the_sky_is_close_to_its_formulas` |
 | `bow-primary` | Angle at which the primary rainbow is brightest, `glow_table` | Drops of 0.3, 0.5, 1 and 2 mm | 0.15 degrees | Mie theory, calculated apart from koukan, for the same spread of sizes | Model, method | Samples: `sky.rs` `rainbows_are_where_mie_theory_puts_them` |
 | `bow-secondary` | The same for the secondary rainbow | The same | 0.15 degrees | The same | Model, method | Samples: `sky.rs` `rainbows_are_where_mie_theory_puts_them` |
 | `bow-light` | Light of the brightest part of either rainbow | The same | 0.1 of it | The same | Model, method | Samples: `sky.rs` `rainbows_are_where_mie_theory_puts_them` |
@@ -59,6 +60,16 @@ larger than that of the table.
 - Air lifts the sun near the horizon by an amount that changes with the weather. A sunrise that you see can be minutes off.
   [What you can rely on](../how-to-guides/check-the-sun.md#3-what-you-can-rely-on) has the details, also near the poles.
 - Years before 2026 and after 2030 were not compared.
+
+### Light of the sky
+
+- How far the model is from a real sky was not measured. It takes light that was scattered twice or more as equal in all
+  directions, and the ground as grey.
+- With the sun lower than -6 degrees the sky is further off, and a little too violet: about 6 % at -8 degrees, 12 % at -10 and
+  24 % at -12, before the glow of the night is added. In thicker haze it is further off too: about 6 % with a visibility of 10 km,
+  and 12 % with 5 km and the sun between 10 degrees and the horizon. Each was measured once, in some directions.
+- The limit is for the luminance. A single channel can be further off, and the test does not see a wrong colour of the same
+  luminance.
 
 ### Rain
 
