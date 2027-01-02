@@ -60,6 +60,7 @@ cpu_controls=(
     "law-moon-share|$N/sky/moon_shape.rs|s/f64::from(age)).cos()) \/ 2.0/f64::from(age)).cos()) \/ 2.1/|koukan-nature|laws|the_moon_is_a_sphere_lit_by_the_sun"
     "law-current|$N/water/current.rs|s/let r2 = radius \* radius;/let r2 = radius;/|koukan-nature|laws|the_current_of_a_pond_stays_inside"
     "law-gusts|$N/wind/gusts.rs|s/(2.0 \/ weight/(1.0 \/ weight/|koukan-nature|laws|gusts_have_the_stated_spread"
+    "season-beech|$N/season/spring.rs|s/^pub const BEECH_SENSITIVITY: f32 = 0.28;/pub const BEECH_SENSITIVITY: f32 = 0.6;/|koukan-nature|seasons|spring_climbs_the_mountain"
     "law-shimmer|$N/sky/shimmer.rs|s/6.1 \* z \/ obukhov).powf(-2.0/6.1 * z \/ obukhov).powf(-1.0/|koukan-nature|laws|heat_shimmer_of_free_convection"
     "law-mirage|$N/sky/mirage.rs|s/78e-6 \* PRESSURE \/ (t \* t) \* (gradient/70e-6 * PRESSURE \/ (t * t) * (gradient/|koukan-nature|laws|rays_turn_back_above_warm_ground"
     "law-fog|$N/sky/fog.rs|s/(2.0 \* TAPER \* h)/(TAPER * h)/|koukan-nature|laws|the_column_of_fog_sums_its_density the_depth_of_fog_sums_along_the_ray"
