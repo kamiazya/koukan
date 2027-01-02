@@ -650,7 +650,7 @@ impl Atmosphere {
     }
 
     /// The air along the view from `EYE_HEIGHT` above the ground at `elevation`. It is the same for every azimuth and
-    /// every direction of the light, so the table of the sky calculates it once for each row.
+    /// every direction of the light, so the table of the sky calculates it once for each row and light.
     fn view_ray(&self, elevation: Degrees) -> [ViewStep; VIEW_STEPS] {
         let r = GROUND_RADIUS + EYE_HEIGHT;
         let mu = elevation.clamp(Degrees(0.0), Degrees(90.0)).to_radians().sin();
