@@ -22,5 +22,5 @@ pub fn lamb_oseen(strength: f32, core: f32, (dx, dz): (f32, f32)) -> ([f32; 2], 
 /// Circulation of a vortex with core radius `core` whose peak swirl speed is `spin` times the flow speed `speed`.
 #[must_use]
 pub fn strength_for(core: f32, spin: f32, speed: f32) -> f32 {
-    TAU * core * LAMB_PEAK * spin * speed / LAMB_PEAK_SHARE
+    TAU * core * spin * speed / LAMB_PEAK_SHARE
 }

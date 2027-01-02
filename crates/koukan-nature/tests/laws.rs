@@ -4,7 +4,7 @@
 use koukan_nature::{
     sky::{aerial, almanac::civil, corona::bessel_j1, fog, mirage, moon_shape, rainbow, shimmer, stars, virga},
     water::current::{Current, SURFACE},
-    water::vortex::{LAMB_PEAK, LAMB_PEAK_SHARE, lamb_oseen},
+    water::vortex::{LAMB_PEAK, LAMB_PEAK_SHARE, lamb_oseen, strength_for},
     wind::Gusts,
 };
 use koukan_util::units::{Celsius, ClockTime, Degrees, Km, Meters, MetersPerSecond, Seconds, Share};
@@ -51,6 +51,17 @@ fn the_fastest_ring_of_a_vortex() {
     assert!((fastest - 1.1209).abs() < 0.01, "{fastest}");
     assert!((speed(1.1209) - 0.6382).abs() < 1e-4);
     assert!((LAMB_PEAK - 1.1209).abs() < 0.002 && (LAMB_PEAK_SHARE - 0.6382).abs() < 0.0005);
+}
+
+/// The water of a vortex turns at most `spin` times as fast as the flow that made it, whatever the size of the core.
+#[test]
+fn a_vortex_turns_at_the_speed_asked_for() {
+    for (core, spin, flow) in [(0.05_f32, 0.43, 0.3_f32), (0.4, 1.0, 1.2), (2.0, 0.2, 0.05)] {
+        let strength = strength_for(core, spin, flow);
+        let speed = |r: f32| -lamb_oseen(strength, core, (r * core, 0.0)).0[1];
+        let fastest = parts(0.5, 2.0, 1500).0.map(speed).fold(0.0, f32::max);
+        assert!((fastest / (spin * flow) - 1.0).abs() < 1e-3, "core {core}: {fastest}, not {}", spin * flow);
+    }
 }
 
 /// Haze redirects light without adding any: over all directions, the phase function averages to 1.

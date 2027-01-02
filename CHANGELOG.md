@@ -5,6 +5,9 @@ Changes that a user of the crates has to act on, newest first. The crates have n
 
 ## January 2027
 
+- **Eddies behind rocks turn more slowly.** `water::vortex::strength_for` gave a vortex whose fastest water was 12% faster
+  than its description says. Its result is now 0.893 times the old one, and with it the eddies of `water::flow` and
+  `water::drift`. To keep the old eddies of `drift`, multiply `spin` by 1.12.
 - **The secondary rainbow is wider and lies further out, and the primary is brighter.** `sky::rainbow::glow_table` blurs the
   rays with the Airy function in place of one Gaussian for both bows, and spreads the diameters of the drops by about 25%
   around `drop_mm`. For drops of 0.5 mm the green of the primary is 1.35 times as bright at its peak and the secondary 1.1
