@@ -584,6 +584,17 @@ impl Atmosphere {
 
     /// [`Self::radiance`] per band.
     fn spectral(&self, elevation: Degrees, delta_az: Degrees, light_elevation: Degrees) -> C3 {
+        self.spectral_through(&self.view_ray(elevation), elevation, delta_az, light_elevation)
+    }
+
+    /// [`Self::spectral`], with the air along the view from [`Self::view_ray`] for the same `elevation`.
+    fn spectral_through(
+        &self,
+        ray: &[ViewStep],
+        elevation: Degrees,
+        delta_az: Degrees,
+        light_elevation: Degrees,
+    ) -> C3 {
         let r = GROUND_RADIUS + EYE_HEIGHT;
         let el = elevation.clamp(Degrees(0.0), Degrees(90.0)).to_radians();
         let es = light_elevation.to_radians();
@@ -591,7 +602,7 @@ impl Atmosphere {
         let mu = el.sin();
         let mu_s = es.sin();
         let nu = el.cos() * es.cos() * da.cos() + mu * mu_s;
-        self.march_view(r, mu, mu_s, nu)
+        self.march_view(ray, r, mu_s, nu)
     }
 
     /// Radiance of the sky lit by the moon `moon` (for a sunlight intensity of 1). The elevation and the azimuth
@@ -629,34 +640,50 @@ impl Atmosphere {
         (0..VIEW_HEIGHT)
             .flat_map(|j| {
                 let el = view_elevation(fraction(j, VIEW_HEIGHT));
-                (0..HALF_WIDTH).map(move |i| (el, Degrees(180.0) * fraction(i, HALF_WIDTH)))
+                let ray = self.view_ray(el);
+                (0..HALF_WIDTH).map(move |i| {
+                    let da = Degrees(180.0) * fraction(i, HALF_WIDTH);
+                    to_rgb(&mul(self.spectral_through(&ray, el, da, light_elevation), *tint))
+                })
             })
-            .map(|(el, da)| to_rgb(&mul(self.spectral(el, da, light_elevation), *tint)))
             .collect()
     }
 
-    fn march_view(&self, r: f32, mu: f32, mu_s: f32, nu: f32) -> C3 {
+    /// The air along the view from `EYE_HEIGHT` above the ground at `elevation`. It is the same for every azimuth and
+    /// every direction of the light, so the table of the sky calculates it once for each row.
+    fn view_ray(&self, elevation: Degrees) -> [ViewStep; VIEW_STEPS] {
+        let r = GROUND_RADIUS + EYE_HEIGHT;
+        let mu = elevation.clamp(Degrees(0.0), Degrees(90.0)).to_radians().sin();
         let length = to_top(r, mu);
-        let phase_r = 3.0 / (16.0 * std::f32::consts::PI) * (1.0 + nu * nu);
-        let phase_m = mie_phase(nu);
         let mut through = [1.0; BANDS];
-        let mut light = [0.0; BANDS];
         let mut prev = 0.0;
-        for k in 0..VIEW_STEPS {
+        std::array::from_fn(|k| {
             // Use shorter steps near the viewer, where the air is dense.
             let next = length * fraction(k + 1, VIEW_STEPS + 1).powi(2);
             let dt = next - prev;
-            let (ri, mu_si) = along(r, mu, mu_s, nu, f32::midpoint(prev, next));
+            let t = f32::midpoint(prev, next);
             prev = next;
+            let ri = along(r, mu, 0.0, 0.0, t).0;
             let air = self.medium(ri - GROUND_RADIUS);
-            let sun = self.sun_at(ri, mu_si);
-            let single = mul(add(scale(air.rayleigh, phase_r), scale(air.aerosol, phase_m)), sun);
-            let many = mul(add(air.rayleigh, air.aerosol), self.multiple(ri, mu_si));
-            let source = add(single, many);
             let step = air.extinct.map(|e| (-e * dt).exp());
             let weight: C3 = std::array::from_fn(|c| (1.0 - step[c]) / air.extinct[c].max(1e-12));
-            light = add(light, mul(mul(through, weight), source));
+            let seen = mul(through, weight);
             through = mul(through, step);
+            ViewStep { t, ri, seen, air }
+        })
+    }
+
+    /// Light of the sky along `ray`, which starts at the radius `r`.
+    fn march_view(&self, ray: &[ViewStep], r: f32, mu_s: f32, nu: f32) -> C3 {
+        let phase_r = 3.0 / (16.0 * std::f32::consts::PI) * (1.0 + nu * nu);
+        let phase_m = mie_phase(nu);
+        let mut light = [0.0; BANDS];
+        for ViewStep { t, ri, seen, air } in ray {
+            let mu_si = ((r * mu_s + t * nu) / ri).clamp(-1.0, 1.0);
+            let sun = self.sun_at(*ri, mu_si);
+            let single = mul(add(scale(air.rayleigh, phase_r), scale(air.aerosol, phase_m)), sun);
+            let many = mul(add(air.rayleigh, air.aerosol), self.multiple(*ri, mu_si));
+            light = add(light, mul(*seen, add(single, many)));
         }
         light
     }
@@ -899,6 +926,17 @@ fn fine_step(k: usize, steps: usize, length: f32, end: bool) -> (f32, f32) {
 /// `x` squared, with the sign of `x`. Even steps in `x` lie closer together around 0, the horizon.
 fn signed_square(x: f32) -> f32 {
     x * x.abs()
+}
+
+/// A step of a view of the sky, without what depends on the light.
+struct ViewStep {
+    /// Path to the middle of the step.
+    t: f32,
+    /// Radius there.
+    ri: f32,
+    /// The path that counts: the integral of the transmittance within the step.
+    seen: C3,
+    air: Medium,
 }
 
 /// Radius after a path `t`, and the sun direction there (formulas of Bruneton 2017).
