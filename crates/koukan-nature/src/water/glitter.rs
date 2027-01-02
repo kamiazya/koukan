@@ -77,7 +77,7 @@ pub struct MoonGlitter {
     pool: Option<Pool>,
     rate: Vec<f32>,
     offset: Vec<f32>,
-    salt: u64,
+    seed: u64,
     glints: Vec<Glint>,
 }
 
@@ -95,11 +95,11 @@ impl MoonGlitter {
         (near > 0).then(|| Self::build(near, pool, stray, seed))
     }
 
-    /// Creates glints with the given `rate` and `offset` for each one. `salt` seeds the hash that places the
+    /// Creates glints with the given `rate` and `offset` for each one. `seed` seeds the hash that places the
     /// flashes. Returns `None` if the counts do not fit: `near` must be positive, `offset` as long as `rate`, and
     /// `rate` at least `near` long with a pool or exactly `near` long without one.
     #[must_use]
-    pub fn with_tempo(near: usize, pool: Option<Pool>, rate: Vec<f32>, offset: Vec<f32>, salt: u64) -> Option<Self> {
+    pub fn with_tempo(near: usize, pool: Option<Pool>, rate: Vec<f32>, offset: Vec<f32>, seed: u64) -> Option<Self> {
         let count = rate.len();
         let fits = near > 0 && offset.len() == count && if pool.is_some() { count >= near } else { count == near };
         fits.then(|| Self {
@@ -107,7 +107,7 @@ impl MoonGlitter {
             pool,
             rate,
             offset,
-            salt,
+            seed,
             glints: vec![Glint::default(); count],
         })
     }
@@ -130,7 +130,7 @@ impl MoonGlitter {
             pool,
             rate,
             offset,
-            salt: seed,
+            seed,
             glints: vec![Glint::default(); count],
         }
     }
@@ -190,7 +190,7 @@ impl MoonGlitter {
         )]
         let r = round as i64 as u64;
         mix(self
-            .salt
+            .seed
             .wrapping_add((i as u64).wrapping_mul(PRIME_A))
             .wrapping_add(r.wrapping_mul(PRIME_B)))
     }
